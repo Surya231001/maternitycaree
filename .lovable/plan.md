@@ -1,254 +1,205 @@
-# Manipal Maternity CARE Companion — Foundation Plan (Revision 2)
+# Manipal Maternity CARE Companion — Foundation Plan (Revision 3)
 
-Status: PLANNING ONLY. Synthetic-data prototype. Not clinically approved, not production-ready, not claimed to satisfy any full PRD.
+Status: PLANNING ONLY. Synthetic-data prototype. Not clinically approved, not production-ready. No code, migrations or deployment until you approve M0.
 
-## 0. Blocking finding — governing documents missing
-Attached: **PRD v2.0** ("Refined & Audited", April 2026) and the **unrevised Workflow blueprint** (no version). **Not attached:** Workflow Revised v1.0, PRD Revised v3.0.
-- Traceability below cites PRD v2.0 / Workflow (orig). Every row is "unverified against v3.0 / v1.0".
-- No milestone may be marked aligned with v3.0/v1.0 until those files are provided and this matrix is re-run. **D-01 blocks sign-off of M2 onward.**
+## 0. STOP — governing documents not accessible
+Files available to me (checked 15 Oct 2026, 12:28 IST):
+- `Manipal_Maternity_CARE_PRD_v2.pdf` — PRD **v2.0**
+- `Digital_Maternity_and_Pediatric_Care_Workflow.pdf` — **original, unversioned** workflow
+- two instruction notes (.md)
 
-## 1. Source and scope matrix
-Status key: INC included, DEF deferred by scope decision, BLK blocked by dependency, EXC excluded.
+**Workflow Revised v1.0 and PRD Revised v3.0 are NOT attached.** I cannot confirm their contents and make no claim of alignment with them. Every requirement below cites v2.0 / original and is marked `UNVERIFIED-v3`. Please upload both revised PDFs; I will then re-run §1 and §9 before M1.
 
-| ID | Requirement (source) | Milestone | Acceptance criteria | Status | Deviation / approval |
-|---|---|---|---|---|---|
-| R01 | Login is first screen; no protected route without auth (PRD F1) | M1 | Signed-out request to any app URL redirects to /login; server functions return 401 | INC | — |
-| R02 | Mobile + SMS OTP, 3 tries → 10 min lock (PRD F1) | — | — | BLK | No SMS provider (D-04). Prototype uses email+password; OTP shown "Not configured" |
-| R03 | EHR-linked account creation (PRD F1, Workflow 1.2) | R6 | — | BLK | No EHR spec/env (D-07). Synthetic MRN only |
-| R04 | 5-step onboarding (PRD audit #12) | M2 | Week/EDD, care-team intro (synthetic), notification prefs, consent, tour; resumable | INC (4 steps; tour DEF) | Product owner |
-| R05 | Comprehensive assessment: history, PHQ-9/GAD-7, SDoH (Workflow 1.2) | R4 | — | DEF | Licensed tools + clinical cut-offs (D-02) |
-| R06 | Single source for gestational week (PRD audit #3) | M2 | Identical week/trimester on every screen from one function | INC | Conventions need clinical sign-off (D-02) |
-| R07 | Weekly baby development content (PRD F2) | R2 | — | DEF | Needs approved-content registry + approved text (D-08). Shown "Not available in prototype" |
-| R08 | Personalised care plan + % completion (PRD F5, audit #11) | R2 | — | DEF | Clinician-approved plan source (D-02). No hard-coded plan shown |
-| R09 | Nausea/fatigue 1–3 tap logging (PRD F3) | M3 | Tap selects instantly; stored as integer 1–3; DB check constraint | INC | Severity **labels** unconfigured (D-02) |
-| R10 | Notes ≤500 chars (PRD F3) | M3 | Rejected >500 at UI, server and DB | INC | — |
-| R11 | Submit enabled once one rated; toast; appears in history (PRD F3, audit #8) | M3 | As stated; no duplicate on double-submit | INC | — |
-| R12 | History reverse-chronological, paginated (PRD F3) | M3 | Paginated; corrections visible | INC | — |
-| R13 | 7–14 day trend chart (PRD F3) | M3 | Missing days are gaps, never 0 | INC | — |
-| R14 | Contextual tips + "When to seek help" thresholds (PRD F3) | — | — | BLK | Clinical thresholds (D-02). Panel shows "Awaiting approved guidance" |
-| R15 | 2+ consecutive Severe → alert coordinator (PRD F3) | M5 | Rule seeded inactive; server refuses activation without approved version | INC as governed-inactive | Clinical approver (D-02) |
-| R16 | Priya AI chat, context-aware, no "AI" wording (PRD F4) | R2 | — | DEF + EXC (wording) | AI disclosure is mandatory; "no AI wording" excluded. Needs D-09 |
-| R17 | Profile details; EHR fields locked (PRD F5) | M4 | Locked fields labelled "Simulated EHR source", not editable by patient | INC | — |
-| R18 | Notification preferences persist; emergency locked on (PRD F5) | M4 | Prefs persist; emergency shown "Delivery not configured" — never "enabled" | INC (modified) | D-05 |
-| R19 | Privacy toggles; marketing on by default (PRD F5) | M2/M4 | Purpose consents opt-in, off by default | INC (modified) | Legal/DPDP (D-03) |
-| R20 | Up to 3 emergency contacts; tel: links (PRD F5) | M4 | Add/edit/delete; max 3 enforced in DB; dialer opens | INC | Hospital emergency instructions BLK (D-06) |
-| R21 | Password change / 2FA (PRD F5) | M4 (password) | Password change works; 2FA DEF | INC/DEF | — |
-| R22 | Data export (PRD F5, P2) | R2 | — | DEF | D-03 |
-| R23 | Care-plan PDF download (PRD F5, P1) | R2 | — | DEF | Depends on R08 |
-| R24 | Appointment list/detail/reminders/reschedule (PRD F6) | R2 | — | DEF | Booking/HIS integration (D-07). Route not built; nav shows "Coming later" |
-| R25 | Coordinator dashboard of assigned patients (PRD 5.2) | M5 | Lists only active assignments; enforced by RLS | INC | — |
-| R26 | Caregiver view-only without account (PRD 5.3) | — | — | BLK | Security design (D-10) |
-| R27 | Triage engine L1–L3, emergency scripts (Workflow 5.2) | R3 | — | BLK | Local protocol + India numbers (D-02, D-06). "911" excluded |
-| R28 | Session expiry after 24h inactivity (PRD 7.2) | M1 | See §5 | INC (partial) | Provider capability (D-11) |
-| R29 | English + Hindi (PRD 7.3) | R2 | — | DEF | D-12 |
-| R30 | WCAG 2.1 AA, ≥16px body, 4.5:1 contrast (PRD 7.3) | M0+ | Automated axe check per page, manual keyboard pass | INC | — |
-| R31 | Data persisted server-side, user-scoped (PRD audit #7, 7.2) | M1+ | No health data in browser storage | INC (localStorage advice EXC) | — |
-| R32 | Third trimester, postpartum, newborn, pediatric to 24 months (Workflow §2–4) | R3–R5 | — | DEF | Approved schedules/content |
+## 1. Scope reconciliation (pending v3.0)
+You state v3.0 has foundation requirements for appointments, approved content, care-plan display and transparent AI education/navigation. I cannot see their exact wording, so I propose **restoring a governed minimum of each into the foundation** (option A). If v3.0 requires more, the gap becomes a formal scope change (option B) needing your signed approval.
 
-**Statement:** M0–M5 deliver R01, R04, R06, R09–R13, R15 (inactive), R17–R21, R25, R28, R30, R31 only. Appointments, care plans, content, AI and triage are deferred and the app will say so.
+| Area | Option A — restored foundation minimum | Milestone |
+|---|---|---|
+| Appointments | Read-only list + detail of **synthetic** appointments created by staff; every record labelled "Synthetic — not a booking". Reschedule = request record to coordinator, status "Requested — not confirmed". No booking/HIS integration, no reminders sent | M4b |
+| Approved content | Content registry with draft → clinically approved → published → retired; patient sees **only published** items; empty state "No approved content yet" | M4a |
+| Care-plan display | Clinician-authored care plan items per patient with approval status; patient sees approved items only; no % completion until a calculation is approved | M4b |
+| AI education/navigation | Transparent "Assistant" page explaining it is AI, what it will and won't do, and that it is **not enabled**. No model calls. Enabling requires D-09 | M4a |
 
-## 2. Repository as inspected
-- Framework: TanStack Start v1.168 + TanStack Router 1.170 (file-based), React 19, Vite 7, Tailwind v4, shadcn/Radix UI, react-query, react-hook-form, zod, date-fns.
-- Target: Cloudflare Workers edge runtime.
-- Backend/auth: **none connected yet.** Lovable Cloud will be enabled in M1 (database, auth, row-level security). No existing backend is replaced.
-- Tests: Vitest + jsdom (`src/test`). Playwright available for browser tests. Database policy tests run as SQL under distinct test user identities.
-- Deployment: not published; no custom domain.
-- Conclusion: proposed architecture matches; no framework change.
+Formal scope change (record of what stays deferred): AI conversation, booking integration, reminders delivery, care-plan PDF, weekly baby content *text* (registry exists, content needs approval), Hindi, triage, R3–R5 phases. Approval needed: **you (Product owner)** — D-16.
 
-## 3. Architecture and URL map
-Layers: `src/domain/` pure logic (dating, rule evaluation, alert transitions, consent status); `src/server/*.functions.ts` server functions with auth middleware + role/assignment checks + zod validation; `src/routes/` UI only; `src/integrations/adapters/` controlled-state adapters.
+## 2. Requirement traceability (all `UNVERIFIED-v3`)
+INC included · DEF deferred (formal scope change D-16) · BLK blocked · EXC excluded
 
-Underscore folders are **pathless layouts** — they add no URL segment. Real URLs:
+| ID | Requirement (source) | M | Acceptance | Status / reason |
+|---|---|---|---|---|
+| R01 | Login first; no unauthenticated route (PRD F1) | M1 | Signed-out → /login; server fns 401 | INC |
+| R02 | SMS OTP + lockout (F1) | — | — | BLK D-04 (email+password in prototype) |
+| R03 | EHR-linked account (F1, WF 1.2) | — | — | BLK D-07 |
+| R04 | Onboarding (audit #12) | M2 | consent, dating, care-team intro, prefs; resumable | INC (tour DEF) |
+| R05 | PHQ-9/GAD-7/SDoH assessment (WF 1.2) | R4 | — | DEF D-02 |
+| R06 | One dating source (audit #3) | M2 | Same GA on every screen via `dating_current_for()` | INC |
+| R07 | Weekly content (F2) | M4a | Registry; only published shown | INC (registry), text BLK D-08 |
+| R08 | Care-plan display (F5) | M4b | Approved items only; no hard-coded plan | INC (minimum) |
+| R08b | Care-plan % / PDF (F5, audit #11) | R2 | — | DEF D-16 |
+| R09–R13 | Symptom 1–3, note ≤500, submit, history, chart (F3) | M3 | §7 | INC; labels BLK D-02 |
+| R14 | Tips + "When to seek help" (F3) | — | Placeholder "Awaiting approved guidance" | BLK D-02 |
+| R15 | 2+ consecutive Severe → alert (F3) | M5 | Seeded draft; global gate off; cannot fire | INC governed-inactive |
+| R16a | Transparent AI page (F4 / v3 per you) | M4a | Discloses AI, states disabled | INC |
+| R16b | AI chat (F4) | R2 | — | DEF D-09; "no AI wording" EXC |
+| R17 | Profile; EHR fields locked (F5) | M4 | "Simulated EHR source" locked | INC |
+| R18 | Notification prefs; emergency (F5) | M4 | Pref saved; delivery "Not configured" | INC (modified) |
+| R19 | Privacy toggles (F5) | M2 | Opt-in, off by default | INC (modified) D-03 |
+| R20 | ≤3 emergency contacts, tel: (F5) | M4 | DB-enforced ≤3 | INC; hospital text BLK D-06 |
+| R21 | Password change; 2FA (F5) | M4 | Password change; 2FA DEF | INC/DEF |
+| R22 | Data export (F5) | R2 | — | DEF |
+| R24a | Appointment list/detail (F6) | M4b | Synthetic, labelled | INC (minimum) |
+| R24b | Reschedule request (F6) | M4b | Request record only; never "confirmed" without staff action | INC (minimum) |
+| R24c | Reminders 24h/2h, calendar sync (F6) | — | — | BLK D-05 / DEF |
+| R25 | Coordinator dashboard (PRD 5.2) | M5 | Active assignments only | INC |
+| R26 | Caregiver access (5.3) | — | — | BLK D-10 |
+| R27 | Triage L1–L3 (WF 5.2) | — | — | BLK D-02/D-06; "911" EXC |
+| R28 | 24h inactivity expiry (7.2) | M1 | §5 | INC partial D-11 |
+| R29 | Hindi (7.3) | R2 | — | DEF D-12 |
+| R30 | WCAG 2.1 AA (7.3) | M0+ | axe clean, keyboard pass | INC |
+| R31 | Server-side persistence (audit #7) | M1+ | No health data in browser storage | INC |
+| R32 | Postpartum/newborn/pediatric (WF §3–4) | R3–R5 | — | DEF |
+
+## 3. Repository and architecture (unchanged, verified)
+TanStack Start 1.168 / Router 1.170 file-based, React 19, Vite 7, Tailwind v4, shadcn, react-query, zod; Cloudflare Workers target; Vitest + jsdom; Playwright available. No backend yet — Lovable Cloud enabled in M-PoC. Layers: `domain/` pure logic, `server/*.functions.ts`, `routes/` UI, `integrations/adapters/`.
+
+URL map (underscore folders are pathless):
 ```text
-File                                    URL                       Guard
-routes/index.tsx                        /                         public
-routes/login.tsx                        /login                    public
-routes/_authenticated/route.tsx         (layout)                  session required (managed gate)
-routes/_authenticated/_patient.tsx      (layout)                  role = patient, server-checked
-  _patient/onboarding.tsx               /onboarding
-  _patient/home.tsx                     /home
-  _patient/symptoms.tsx                 /symptoms
-  _patient/profile.tsx                  /profile
-routes/_authenticated/staff.tsx         /staff (layout)           role in coordinator|clinician|admin|protocol_approver
-  staff/index.tsx                       /staff                    work queue
-  staff/patients.$patientId.tsx         /staff/patients/:id       + active assignment
-  staff/alerts.$alertId.tsx             /staff/alerts/:id         + active assignment
-  staff/rules.tsx                       /staff/rules              view: staff; approve: protocol_approver
-  staff/integrations.tsx                /staff/integrations       admin
-  staff/audit.tsx                       /staff/audit              auditor|admin
+/                    public landing         routes/index.tsx
+/login               public                 routes/login.tsx
+(layout)             session gate           routes/_authenticated/route.tsx (managed, ssr:false)
+/onboarding /home /symptoms /profile /care-plan /appointments /learn /assistant
+                     role=patient           routes/_authenticated/_patient/*.tsx
+/staff/*             staff roles            routes/_authenticated/staff/*.tsx
+  /staff  /staff/patients/$id  /staff/alerts/$id  /staff/content  /staff/rules
+  /staff/integrations (admin)  /staff/audit (auditor)  /staff/roles (security_admin)
 ```
-Staff use a literal `/staff` prefix so patient and staff URLs cannot collide. Layout guards are UX only; every server function and table enforces access independently.
+Guards are UX only; every server fn and table enforces access independently.
 
-## 4. Schema (M1–M5)
-All tables: `id uuid pk`, `created_at`, `updated_at`, explicit GRANTs, RLS on. `is_synthetic boolean not null default true` on all patient-data tables.
-
-```text
-user_roles(user_id→auth.users, role app_role, granted_by, granted_at)  unique(user_id,role)
-  app_role = patient | coordinator | clinician | admin | protocol_approver | auditor
-profiles(user_id pk, display_name, preferred_language)
-patients(user_id unique, synthetic_mrn unique, dob, blood_type, ehr_source_state='simulated')
-care_assignments(patient_id, staff_user_id, assignment_role, active, starts_at, ends_at, assigned_by)
-pregnancies(patient_id, status: active|ended, created_by)
-pregnancy_dating_events(pregnancy_id, method: lmp|patient_edd|ultrasound|clinician_edd,
-   lmp_date?, edd_date?, scan_date?, ga_at_scan_days?, entered_by, source: patient|staff|simulated_ehr,
-   confirmation: unconfirmed|clinician_confirmed|superseded, confirmed_by?, confirmed_at?,
-   effective_from, supersedes_id?, reason)          -- append-only
-pregnancy_dating_current (view): latest clinician_confirmed event, else latest unconfirmed
-symptom_entries(patient_id, pregnancy_id, entry_date date, nausea smallint check 1..3 null,
-   fatigue smallint check 1..3 null, note varchar(500), entered_by, source: patient|staff_proxy|simulated,
-   client_request_id uuid unique, version int)
-   check (nausea is not null or fatigue is not null); unique(patient_id, entry_date)  -- policy D-13
-symptom_entry_revisions(entry_id, version, nausea, fatigue, note_changed bool, changed_by, changed_at, reason)
-consent_notices(code: terms|privacy_notice|research|marketing|data_sharing, version, language, text_hash, published_at)
-consent_events(patient_id, notice_id, purpose, event: acknowledged|granted|withdrawn, actor, channel, at)  -- append-only
-consent_current (view): latest event per patient+purpose
-notification_preferences(patient_id pk, daily_reminder, weekly_update, appointment_reminder)
-delivery_capabilities(channel: push|sms|email|in_app, state)            -- separate from preferences
-emergency_contacts(patient_id, name, relationship, phone_e164)  -- trigger enforces ≤3
-clinical_rules(key, title, description)
-clinical_rule_versions(rule_id, version, definition jsonb (schema-validated), protocol_source,
-   population, site, status: draft|submitted|approved|active|retired,
-   effective_from?, effective_to?, validation_evidence_url?, submitted_by, approved_by?, approved_at?,
-   activated_by?)  unique(rule_id,version); approved_by <> submitted_by
-alerts(patient_id, origin: manual_simulation|rule, rule_version_id?, simulation boolean not null,
-   operational_priority: routine|priority, clinical_severity: unassessed|<approved scale>,
-   status, assigned_to?, disposition?, closure_reason?)
-alert_events(alert_id, from_status, to_status, actor, actor_role, note, at)  -- append-only
-alert_deliveries(alert_id, channel, state: not_configured|queued|sent|delivered|failed, evidence_ref?, at)
-audit_log(actor, actor_role, entity, entity_id, action, changed_fields text[], request_id, at) -- append-only, no note/clinical values
-integration_adapters(key: ehr|abdm|sms_otp|push|booking|ai|paging,
-   state: simulated|not_configured|configured_unverified|connected|degraded|failed,
-   last_check_at?, last_check_result?, checked_by?)
-```
-Deferred tables (not created in M0–M5): care_plans, care_plan_items, appointments, content_registry.
-
-### Policy matrix (RLS + server function, both required)
-| Table | Patient | Assigned coordinator/clinician | Admin | Protocol approver | Auditor |
-|---|---|---|---|---|---|
-| user_roles | read own | read own | insert/delete via server fn only (not self) | read own | read |
-| patients, profiles | read own; update non-locked profile fields | read | read (no clinical) | — | — |
-| care_assignments | read own | read own | manage | — | read |
-| pregnancy_dating_events | insert unconfirmed; read own | read; clinician: insert/confirm | — | — | — |
-| symptom_entries / revisions | insert/update own (revision row) | read | — | — | — |
-| consent_events | insert own; read own | read current status | — | — | read |
-| notification_prefs, contacts | CRUD own | read contacts | — | — | — |
-| clinical_rule_versions | — | read | create draft | approve/activate/retire | read |
-| alerts / alert_events | none in M5 | read; transitions per §6 | read | — | read |
-| audit_log | — | — | read | — | read |
-No UPDATE/DELETE grants on any append-only table for any role; writes via `security definer` functions/triggers. `has_role()` security-definer helper. No service-role use for ordinary user operations.
-
-## 5. Identity, auth and sessions
-- Registration: **public sign-up disabled.** Accounts are seeded demo identities (2 patients, 2 coordinators, 1 clinician, 1 admin, 1 protocol approver) created by a seed script that refuses to run when `APP_ENV=production`.
-- Staff provisioning: admin invites via a server function; role grant recorded with `granted_by`; an admin cannot grant roles to self; last-admin removal blocked.
-- Role spoofing: roles only read from `user_roles` server-side; never from token claims edited client-side or from browser storage.
-- Session expiry: configure the auth provider's inactivity/session timeout server-side (D-11). If the provider cannot enforce 24h inactivity exactly, document the actual behaviour; a frontend timer is supplementary only.
-
-## 6. Clinical-rule and alert governance
-Rule version lifecycle (server-enforced by a `security definer` function, not UI):
-```text
-draft --submit(admin)--> submitted --approve(protocol_approver ≠ submitter, evidence required)--> approved
-approved --activate(protocol_approver, effective_from set, definition valid)--> active
-any --retire(protocol_approver)--> retired   (terminal)
-```
-Evaluator runs only `active` versions within effective dates. "2+ consecutive Severe" is seeded as **draft**, with no severity mapping configured — it cannot evaluate even if activated, because "Severe" is undefined until D-02.
-
-Alert states and actors:
-```text
-open --acknowledge(assigned coordinator|clinician)--> acknowledged
-acknowledged --start_review(clinician)--> in_review
-in_review --resolve(clinician, disposition+closure_reason)--> resolved
-open|acknowledged --dismiss(coordinator|clinician, reason)--> dismissed
-resolved|dismissed --reopen(clinician, reason)--> open
-```
-Any other transition is rejected server-side. "Acknowledged" means acknowledged **in this app by a named user**, never that a patient/clinician was notified. Every alert shows: SIMULATION badge, operational priority, clinical severity ("Unassessed"), and each delivery channel as "Not configured". Patients see no alert status in M5.
-
-## 7. Pregnancy dating conventions (proposed, need D-02 approval)
-- Gestational age = days since LMP (or EDD − 280 days), displayed as completed weeks + days ("12w 3d").
-- Authoritative value: latest clinician-confirmed dating event; otherwise latest patient entry, labelled "Unconfirmed". New patient entries never supersede a confirmed value; they appear as a pending discrepancy for staff.
-- Trimesters (proposed): T1 0w0d–13w6d, T2 14w0d–27w6d, T3 28w0d+. Configurable, labelled provisional.
-- Dates stored as `date` (no time); "today" computed in the patient's timezone (default Asia/Kolkata, D-14).
-- Past EDD: show "Past estimated due date — please contact your care team" (copy needs approval); no automatic state change. Future LMP or EDD > ~44 weeks out flagged as "Please check this date" — a data-entry prompt, not a clinical rejection.
-
-## 8. Patient experience rules
-- Every page: "Prototype – synthetic data, not for clinical use" banner.
-- AI assistant: not present; nav item absent. No AI consent asked.
-- Emergency guidance: "Emergency instructions awaiting approval" plus patient's own contacts only.
-- Save states: idle → saving → saved | error (input retained, retry) | queued-offline (not supported in M3; shows "You're offline, not saved").
-- Notification screen shows preference and, separately, "Delivery: not configured".
-
-## 9. Milestones
+## 4. Milestone sequence
 | M | Scope | Exit criteria |
 |---|---|---|
-| M0 | Design system, landing, /login shell, banner, a11y baseline | axe clean; banner everywhere; head tags |
-| M1 | Enable Cloud, roles, user_roles, seed (non-prod guarded), auth gate, /staff + patient layouts, audit_log, integration_adapters | Signed-out & wrong-role tests pass at DB + server fn layer |
-| M2 | Consent notices/events, onboarding, dating events + current view | Dating & consent tests pass; one dating source |
-| M3 | Symptom entries, revisions, history, chart | Idempotency, constraint, gap-plot tests pass |
-| M4 | Profile, contacts, prefs, delivery capability, password change | Limits enforced in DB; emergency never shown "enabled" |
-| M5 | Care assignments UI, queue, simulated alerts, rule registry & governance, audit viewer | Forbidden transitions & activation attempts rejected server-side |
+| M0 | Design system, landing, /login shell, prototype banner, a11y baseline | axe clean; banner everywhere |
+| **M-PoC** | Enable Cloud; one table `poc_notes` with owner RLS; two seeded users; one `requireSupabaseAuth` server fn reading it; deploy-shaped build on Workers runtime | User A reads own row via server fn; user B gets 0 rows; unauthenticated call 401; works after publish preview, not just dev server. Torn down before M1 |
+| M1 | Roles, seed (non-prod guard), gates, audit_log, adapters, **clinical automation gate** | Role/escalation tests pass at DB+SF |
+| M2 | Consent, onboarding, dating | §6, §8 tests |
+| M3 | Symptoms + revisions + chart | §7 tests |
+| M4a | Profile, contacts, prefs, content registry, /learn, /assistant (disabled) | Only published content visible |
+| M4b | Synthetic appointments, reschedule requests, care-plan display | Labels present; approval gating tests |
+| M5 | Assignments, queue, simulated alerts, rule governance, audit viewer | §6 tests |
 
-## 10. Acceptance-test matrix (layer: U unit, DB policy, SF server fn, B browser)
+## 5. Security model
+**Roles:** patient, coordinator, clinician, admin (ops: assignments, content drafts, adapters), protocol_approver, content_approver, auditor, **security_admin**.
+- Only `security_admin` can grant/revoke roles, via one function; cannot self-grant; two security_admins required to grant security_admin (second approves pending grant); last security_admin cannot be removed. `admin` cannot touch `user_roles`.
+- Public sign-up disabled; seeded synthetic accounts; seed refuses when `APP_ENV=production`.
+- Session: auth provider's server-side session/inactivity timeout configured (D-11); actual behaviour documented; frontend timer supplementary.
+
+**Database function privileges**
+- Read helpers (`has_role`, `is_assigned`): `SECURITY DEFINER`, `STABLE`, `SET search_path = ''`, fully-qualified names, return boolean only, `REVOKE ALL FROM PUBLIC, anon`, `GRANT EXECUTE TO authenticated`.
+- State-changing functions (rule transitions, alert transitions, role grants, consent events, dating confirm): `SECURITY DEFINER`, `SET search_path = ''`, first statement checks `auth.uid()` is not null + required role/assignment, validate inputs, write audit row; `REVOKE ALL FROM PUBLIC, anon`; execute granted only to `authenticated`. No dynamic SQL.
+- Everything else `SECURITY INVOKER` so RLS applies.
+- Server functions call these as the user (bearer client). Service role only for seed script and adapter health checks.
+
+**Current-dating and current-consent views cannot bypass RLS**
+- Implemented as views with `WITH (security_invoker = true)` over RLS-protected base tables, so the caller's policies apply. Alternative if needed: `SECURITY INVOKER` set-returning functions taking `patient_id`. Never security-definer views. Grants: `SELECT TO authenticated` only.
+- Test: patient B querying the view for patient A returns 0 rows; unassigned staff returns 0 rows.
+
+**Prototype-wide clinical automation gate**
+- Single row `system_flags.clinical_automation_enabled = false`, changeable only by a function requiring **two** protocol_approvers + `APP_ENV != prototype`. In the prototype environment the function always refuses.
+- Rule evaluator, alert creation from rules, and any future auto-messaging check the flag **server-side in the database function** (`create_rule_alert` raises if false). Manual "simulated alert" creation by staff remains allowed and is labelled simulation.
+
+Policy matrix — as Revision 2 §4, plus: content_registry (patient: published only; admin: draft; content_approver: approve/publish), care_plan_items (patient: approved own; clinician assigned: author; approve by a different clinician), appointments + reschedule_requests (patient: own read + create request; coordinator assigned: manage), system_flags (read authenticated; write via gated function only), user_roles (write only via security_admin function).
+
+## 6. Clinical rule and alert governance
+- `clinical_rule_versions`: once status ≥ `submitted`, columns `definition, protocol_source, population, site, version` are **immutable** — enforced by a BEFORE UPDATE trigger that rejects changes to them; changes require a new version. Only `status`, approval/activation metadata may change, and only through the transition function. DELETE revoked for all roles.
+- Lifecycle: draft → submitted (admin) → approved (protocol_approver ≠ submitter, evidence URL required) → active (protocol_approver, effective dates, **and** automation gate on) → retired (terminal).
+- "2+ consecutive Severe": seeded draft, severity mapping null; evaluation impossible (gate off, undefined "Severe", not approved).
+- Alert transitions, actors, delivery states: unchanged from Revision 2 §6.
+
+## 7. Symptom policy
+- **One entry per patient per local calendar day** (unique patient_id + entry_date). A second submit that day **updates** that entry.
+- `client_request_id` makes retries idempotent; `version` gives optimistic concurrency (stale version → conflict, nothing overwritten).
+- **Correction history:** every update inserts the previous values into `symptom_entry_revisions` (version, nausea, fatigue, **full previous note**, changed_by, changed_at, reason). Revisions are append-only, readable by the patient and assigned clinicians, never by admin/auditor. Audit log records only "entry X updated, fields changed" — no values or note text.
+- Backdated entries allowed for up to 7 days (proposed, D-13); entry_date never in the future.
+- Chart: missing days are gaps.
+
+## 8. Pregnancy dating
+Timezone: all "today" calculations use the patient's configured timezone, default **Asia/Kolkata** (D-14). Dates stored as `date`, timestamps as `timestamptz` (UTC).
+
+Each dating event resolves to one **anchor EDD**:
+| Method | Inputs | Anchor EDD |
+|---|---|---|
+| lmp | lmp_date | lmp + 280 d |
+| patient_edd | edd | edd |
+| ultrasound | scan_date, GA at scan (w+d) | scan_date + (280 − GA_days) |
+| clinician_edd | edd, clinician id, reason | edd |
+GA(today) = 280 − (anchor EDD − today) days, shown as "Xw Yd".
+
+Authority (single function `dating_current_for(patient)`):
+1. Latest **clinician_confirmed** event (any method; a clinician may confirm an LMP, ultrasound or own EDD event) wins.
+2. Else latest unconfirmed event, labelled "Unconfirmed".
+3. Later patient entries never supersede a confirmed event; they create a discrepancy for staff.
+4. Clinician re-dating creates a new confirmed event that supersedes the old; history kept.
+Which method should be preferred when LMP and ultrasound disagree is a **clinical decision (D-02)**; the system does not auto-redate.
+Trimesters (provisional): T1 0w0d–13w6d, T2 14w0d–27w6d, T3 ≥28w0d. Past EDD: neutral message, no state change. Implausible dates: prompt, not rejection.
+
+## 9. Acceptance tests (additions to Revision 2 §10)
 | Area | Case | Expected | Layer |
 |---|---|---|---|
-| Dating | LMP only | GA from LMP, "Unconfirmed" | U |
-| Dating | LMP and EDD conflict | Both stored; discrepancy flagged; no overwrite | U, SF |
-| Dating | Patient edit after clinician confirm | Confirmed value unchanged; pending discrepancy | SF, DB |
-| Dating | Patient tries to confirm | Rejected | DB |
-| Dating | Past EDD / far-future date | Prompt shown, saved | U, B |
-| Access | Patient A reads B's symptoms | 0 rows | DB |
-| Access | Unassigned coordinator reads patient | 0 rows / 403 | DB, SF |
-| Access | Assignment revoked mid-session | Next request denied | DB, SF |
-| Access | Patient inserts own user_roles row | Denied | DB |
-| Access | Admin grants self role | Denied | SF |
-| Access | Patient opens /staff | Redirect + server fn 403 | B, SF |
-| Consent | Grant, withdraw, re-grant | 3 events; current = granted; history readable | DB, SF |
-| Consent | Withdraw research | Excluded from research processing flag | U |
-| Symptoms | Double submit same client_request_id | One row | SF, DB |
-| Symptoms | Second entry same day | Updates (revision row) per D-13 | SF |
-| Symptoms | Value 0 or 4; note 501 chars; none rated | Rejected at UI, SF, DB | U, SF, DB |
-| Symptoms | Missing days in chart | Gaps, not zero | U |
-| Symptoms | Save fails (simulated 500) | Error shown, input kept, retry works | B |
-| Alerts | open → resolved directly | Rejected | SF, DB |
-| Alerts | Patient changes alert | Denied | DB |
-| Alerts | Delivery view | "Not configured", no sent/delivered | U, B |
-| Rules | Activate draft/submitted/retired | Rejected | SF, DB |
-| Rules | Approver = submitter | Rejected | DB |
-| Rules | Malformed definition | Rejected by schema validation | U, SF |
-| Rules | Severe-days rule evaluated | No alert produced | U |
-| Audit | Update/delete audit_log row (any role) | Denied | DB |
-| Audit | Audit payload | No note text / clinical values | U |
-| Session | Expired token calls server fn | 401; UI to /login | SF, B |
-| Concurrency | Two edits same entry (stale version) | Second gets conflict, no silent overwrite | SF |
-| Network | Offline submit | "Not saved" state; no false success | B |
-| Seed | Seed script with APP_ENV=production | Refuses | U |
-| Integrations | Status page without real check | Never shows "connected" | U |
+| PoC | User B reads A's poc row via server fn | 0 rows | SF, DB |
+| PoC | Server fn without bearer | 401 | SF |
+| PoC | Same on Workers preview build | Same results | Integration |
+| Views | Patient B selects dating/consent view for A | 0 rows | DB |
+| Views | Unassigned staff selects view | 0 rows | DB |
+| Functions | anon executes any definer function | permission denied | DB |
+| Functions | authenticated patient calls rule-transition fn | raises | DB |
+| Roles | admin inserts user_roles | denied | DB, SF |
+| Roles | security_admin grants self | denied | SF |
+| Roles | single security_admin grants security_admin | pending until 2nd approval | SF |
+| Rules | Update definition of submitted/approved version | trigger rejects | DB |
+| Rules | Delete any rule version | denied | DB |
+| Gate | Activate approved rule while gate off | rejected | DB |
+| Gate | `create_rule_alert` called directly with gate off | raises | DB |
+| Gate | Attempt to enable gate in prototype env | refused | DB |
+| Dating | Ultrasound 8w0d on 2026-03-01 | EDD = 2026-03-01 + 224 d = 2026-10-11 | U |
+| Dating | Confirmed ultrasound then patient LMP | Current = ultrasound; discrepancy flagged | U, SF |
+| Dating | Clinician re-dates | New confirmed current; old superseded, retained | SF, DB |
+| Dating | Day boundary 23:30 vs 00:30 IST | GA uses IST date | U |
+| Symptoms | Second submit same IST day | Same row updated; 1 revision with prior note | SF, DB |
+| Symptoms | Admin/auditor reads revisions | 0 rows | DB |
+| Symptoms | Future entry_date / >7 days back | rejected | U, SF, DB |
+| Content | Patient reads draft content | 0 rows | DB |
+| Care plan | Patient reads unapproved item | 0 rows | DB |
+| Care plan | Author approves own item | rejected | DB |
+| Appointments | Every appointment UI shows "Synthetic" label | present | B |
+| Appointments | Reschedule shows "Requested — not confirmed" until staff action | as stated | B, SF |
+| Assistant | /assistant makes no model network call | none | B |
 
-## 11. Dependency and decision register
-| ID | Item | Owner | Status | Blocks | Evidence needed |
+## 10. Unresolved decision register
+| ID | Decision / dependency | Owner | Status | Blocks | Evidence |
 |---|---|---|---|---|---|
-| D-01 | Provide PRD v3.0 + Workflow v1.0 | Product | Open | M2 sign-off | Documents |
-| D-02 | Clinical approvals: dating conventions, trimester bounds, severity labels, thresholds, severe-days rule | Clinical lead | Open | R14, R15 activation, R27 | Signed protocol |
-| D-03 | DPDP: notice text, purposes, defaults, retention, deletion, data-subject requests, audit access | Legal/DPO | Open | Pilot | Legal memo |
-| D-04 | SMS OTP provider | IT | Open | R02 | Contract + test env |
-| D-05 | Emergency/notification delivery channel | IT + Clinical | Open | R18 | Tested channel |
-| D-06 | Local emergency numbers and instructions | Clinical | Open | R20 text, R27 | Approved copy |
-| D-07 | EHR/ABDM/booking interface specs + sandbox | IT | Open | R03, R24 | Spec + credentials |
-| D-08 | Content approval workflow | Clinical + Content | Open | R07 | Process doc |
-| D-09 | AI provider, disclosure wording, scope, safety routing | Product + Clinical | Open | R16 | Approved spec |
+| D-01 | Upload PRD v3.0 + Workflow v1.0 | You | **Open — blocking** | M1 start (re-trace) | PDFs |
+| D-16 | Approve option A scope + formal deferrals in §1 | You | Open | M1 | Written approval |
+| D-02 | Clinical: dating method precedence, trimester bounds, severity labels, thresholds, severe-days rule, care-plan approval roles | Clinical lead | Open | R14, R15, R27, M4b sign-off | Signed protocol |
+| D-03 | DPDP: notices, purposes, defaults, retention, deletion, DSR, audit access | Legal/DPO | Open | Pilot | Legal memo |
+| D-04 | SMS OTP provider | IT | Open | R02 | Contract + sandbox |
+| D-05 | Notification/emergency delivery channel | IT + Clinical | Open | R18, R24c | Tested channel |
+| D-06 | Local emergency numbers + instructions | Clinical | Open | R20, R27 | Approved copy |
+| D-07 | EHR/ABDM/booking specs + sandbox | IT | Open | R03, booking | Spec + creds |
+| D-08 | Content authoring/approval workflow + first items | Clinical + Content | Open | R07 text | Process doc |
+| D-09 | AI provider, disclosure, scope, safety routing | Product + Clinical | Open | R16b | Approved spec |
 | D-10 | Caregiver access model | Security | Open | R26 | Design review |
-| D-11 | Session inactivity enforcement capability | Engineering | Open | R28 | Config test |
-| D-12 | Hindi translation and review | Content | Open | R29 | Reviewed strings |
-| D-13 | Daily-entry policy (one per day, edit vs multiple) | Product + Clinical | Proposed: one/day, editable | M3 | Decision |
-| D-14 | Timezone policy | Product | Proposed: Asia/Kolkata default | M2 | Decision |
-| D-15 | Care-team coverage hours | Operations | Open | Any availability copy | Staffing plan |
+| D-11 | Session inactivity enforcement capability | Engineering | To verify in M-PoC | R28 | Config test |
+| D-12 | Hindi translation | Content | Open | R29 | Reviewed strings |
+| D-13 | One entry/day, update-in-place, 7-day backdating | You + Clinical | Proposed | M3 | Approval |
+| D-14 | Timezone: patient setting, default Asia/Kolkata | You | Proposed | M2 | Approval |
+| D-15 | Care-team coverage hours | Operations | Open | Availability copy | Staffing plan |
+| D-17 | Two-person rule for security_admin and automation gate | You + Security | Proposed | M1 | Approval |
 
-## 12. Assumptions needing your approval
-1. Proceed on PRD v2.0 / original Workflow until D-01, with the "unverified" label on every requirement.
-2. Appointments, care plans, weekly content and AI deferred to R2 (not foundation).
-3. Email + password sign-in with public sign-up disabled; seeded demo accounts only.
-4. Staff URLs under literal `/staff`; patient URLs at top level.
-5. `protocol_approver` and `auditor` are roles separate from `admin`.
-6. One symptom entry per day, editable with revision history (D-13).
-7. Proposed trimester boundaries and GA display used provisionally, labelled as such.
-8. Marketing and research consent off by default.
-9. Patients see no alert status in the foundation.
-10. Lovable Cloud enabled in M1 as the backend.
+## 11. Assumptions awaiting your approval
+1. Work proceeds to M0 and M-PoC only until D-01 is resolved; M1+ re-traced against v3.0 first.
+2. Option A minimum for appointments, content, care plan and AI page (§1).
+3. Email + password, no public sign-up, synthetic seeded accounts.
+4. Role set in §5, including separate security_admin, protocol_approver, content_approver.
+5. Clinical automation gate permanently off in the prototype environment.
+6. Symptom policy §7 and dating method §8 used provisionally, labelled.
+7. Patients see no alert status in the foundation.
