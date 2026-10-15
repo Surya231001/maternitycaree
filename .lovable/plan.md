@@ -1,6 +1,6 @@
-# Manipal Maternity CARE Companion — Foundation Plan (Revision 4)
+# Manipal Maternity CARE Companion — Foundation Plan (Revision 5)
 
-Status: PLANNING ONLY. Synthetic-data prototype. Not clinically approved, not production-ready. No code, migrations or deployment until you approve M0.
+Status: **M0 approved (UI-only; no backend, no migrations, no Cloud, no deploy).** M-PoC and later await separate approval. PLANNING ONLY beyond M0. Synthetic-data prototype. Not clinically approved, not production-ready. No code, migrations or deployment until you approve M0.
 
 ## 0. STOP — governing documents not accessible
 Files available to me (re-checked 15 Oct 2026, 13:13 IST — unchanged):
@@ -86,9 +86,9 @@ Guards are UX only; every server fn and table enforces access independently.
 ## 4. Milestone sequence
 | M | Scope | Exit criteria |
 |---|---|---|
-| M0 | Design system, landing, /login shell, prototype banner, a11y baseline | axe clean; banner everywhere |
+| M0 | Design system, landing, /login shell (non-functional, labelled "Sign-in not yet connected"), prototype banner, a11y baseline. No data, no backend | See §4a |
 | **M-PoC** | Enable Cloud; one table `poc_notes` with owner RLS; two seeded users; one `requireSupabaseAuth` server fn reading it; deploy-shaped build on Workers runtime | User A reads own row via server fn; user B gets 0 rows; unauthenticated call 401; works after publish preview, not just dev server |
-| M-PoC close | Cleanup + evidence | Evidence pack retained (test output, RLS policy text, request/response logs with tokens redacted, build hash) in `docs/evidence/poc/`; `poc_notes` table, policies, server fn and PoC users removed; verification query confirms none remain; sign-off before M1 |
+| M-PoC close | Cleanup + evidence (see Appendix A.9) | Evidence pack retained (test output, RLS policy text, request/response logs with tokens redacted, build hash) in `docs/evidence/poc/`; `poc_notes` table, policies, server fn and PoC users removed; verification query confirms none remain; sign-off before M1 |
 | M1 | Roles, seed (non-prod guard), gates, audit_log, adapters, **clinical automation gate** | Role/escalation tests pass at DB+SF |
 | M2 | Consent, onboarding, dating | §6, §8 tests |
 | M3 | Symptoms + revisions + chart | §7 tests |
@@ -96,11 +96,28 @@ Guards are UX only; every server fn and table enforces access independently.
 | M4b | Synthetic appointments, reschedule requests, care-plan display | Labels present; approval gating tests |
 | M5 | Assignments, queue, simulated alerts, rule governance, audit viewer | §6 tests |
 
+## 4a. M0 accessibility and acceptance criteria
+- Automated: axe-core (Playwright) on every M0 page at 375px and 1280px — **zero** serious/critical violations; results saved to `docs/evidence/m0/`.
+- Contrast: all text ≥ 4.5:1, large text and UI component boundaries/focus rings ≥ 3:1, verified per design token pair in a token contrast table.
+- Typography: body ≥ 16px on mobile; content usable at 200% zoom and 320px width without horizontal scroll (WCAG 1.4.10 reflow).
+- Keyboard: every interactive element reachable in logical order, visible focus indicator, skip-to-content link, no keyboard traps.
+- Semantics: one `h1` per page, landmark regions, labelled form fields with programmatic error association, `lang="en"`, meaningful page titles.
+- Motion: animations respect `prefers-reduced-motion`.
+- Screen reader: manual pass with VoiceOver (Safari) and NVDA or TalkBack on landing and /login; findings logged.
+- Prototype banner: present on every page, announced as a region, not dismissible.
+- No network call to any backend, analytics or AI service from M0 pages (verified by Playwright request log).
+- Head metadata unique per page; no "Lovable App" placeholders.
+
 ## 5. Security model
 **Roles:** patient, coordinator, clinician, admin (ops: assignments, content drafts, adapters), protocol_approver, content_approver, auditor, **security_admin**.
 - Only `security_admin` can grant/revoke roles, via one function; cannot self-grant; two security_admins required to grant security_admin (second approves pending grant); last security_admin cannot be removed. `admin` cannot touch `user_roles`.
 - Public sign-up disabled; seeded synthetic accounts; seed refuses when `APP_ENV=production`.
-- **Bootstrap (one-time, non-production only):** a migration-time bootstrap seeds exactly **two** synthetic security_admins as a recorded genesis pair (`role_grants.origin = 'bootstrap'`, both listed, audit row). The bootstrap function then permanently disables itself (`system_flags.bootstrap_complete = true`, function dropped). All later roles — protocol_approver (×2, so self-approval can be tested), content_approver (×2), auditor, admin, clinicians, coordinators — are granted **through the normal security_admin grant function**, and any security_admin grant goes through the two-person pending/approve flow. Test confirms bootstrap cannot be re-run.
+- **Controlled provisioning of the two initial synthetic security_admins (genesis pair):**
+  1. Identities: two synthetic accounts `sec-admin-a@synthetic.invalid`, `sec-admin-b@synthetic.invalid` (reserved `.invalid` TLD — cannot receive mail, cannot be real people). Passwords generated at seed time, stored only as Lovable Cloud secrets, never in code or logs.
+  2. Execution: run once by the engineer through the seed script using service role, **only** when `APP_ENV` ∈ {prototype, test} **and** the database is tagged `synthetic_only = true` in `system_flags`; refuses otherwise.
+  3. The bootstrap function inserts both `user_roles` rows in one transaction with `origin='bootstrap'`, `granted_by = null`, `bootstrap_batch_id`, writes two audit rows, sets `system_flags.bootstrap_complete = true`, then the migration drops the function. A check constraint allows `granted_by is null` **only** when `origin='bootstrap'`; a trigger rejects any further `origin='bootstrap'` insert once `bootstrap_complete` is true.
+  4. Evidence: bootstrap batch id, timestamp, operator, and verification query output stored in `docs/evidence/m1/`.
+  5. All other roles are granted afterwards via `grant_role()` by a security_admin; security_admin grants require the second security_admin's approval.
 - Session: auth provider's server-side session/inactivity timeout configured (D-11); actual behaviour documented; frontend timer supplementary.
 
 **Database function privileges**
@@ -199,6 +216,14 @@ Trimesters (provisional): T1 0w0d–13w6d, T2 14w0d–27w6d, T3 ≥28w0d. Past E
 | Appointments | Reschedule shows "Requested — not confirmed" until staff action | as stated | B, SF |
 | Assistant | /assistant makes no model network call | none | B |
 
+## 9a. Seed and cleanup criteria (M-PoC, M1+)
+- Seed refuses unless `APP_ENV` ∈ {prototype, test} **and** `system_flags.synthetic_only = true`; refusal is a tested case.
+- Every seeded row has `is_synthetic = true`; seeded accounts use `@synthetic.invalid`; names are obviously fictional ("Synthetic Patient 01").
+- Seed is idempotent (re-run creates no duplicates) and records a `seed_batch_id` on every row.
+- Cleanup removes by `seed_batch_id` in dependency order, including auth users; append-only audit rows are retained but reference only ids.
+- Post-cleanup verification query returns zero rows for the batch across all tables and `auth.users`; output stored as evidence.
+- A production-tagged environment rejects any insert with `is_synthetic = true` (trigger) — prevents synthetic data leaking into a real environment later.
+
 ## 10. Unresolved decision register
 Remaining blockers: **D-01** (revised documents) and **D-16** (your scope approval) block M1+. M0 and M-PoC can proceed once you approve them.
 
@@ -232,3 +257,115 @@ Remaining blockers: **D-01** (revised documents) and **D-16** (your scope approv
 8. All approvals in the prototype are simulated and labelled.
 6. Symptom policy §7 and dating method §8 used provisionally, labelled.
 7. Patients see no alert status in the foundation.
+
+
+## Appendix A. Complete database schema (M-PoC → M5, proposed, not created)
+Conventions: every table has `id uuid primary key default gen_random_uuid()` (unless stated), `created_at timestamptz not null default now()`, `updated_at timestamptz not null default now()` (except append-only tables). RLS enabled on all; GRANTs exactly as listed; `anon` granted nothing on any table. FKs `on delete restrict` unless stated. Patient-data tables carry `is_synthetic boolean not null default true` and `seed_batch_id uuid null`.
+
+### A.1 Enums
+`app_role`: patient, coordinator, clinician, admin, protocol_approver, content_approver, auditor, security_admin
+`approval_kind`: simulated, clinical (clinical rejected in prototype by check `approval_kind = 'simulated'`)
+`rule_status`: draft, submitted, approved, retired
+`alert_status`: open, acknowledged, in_review, resolved, dismissed
+`content_status` / `care_item_status`: draft, submitted, approved, published, retired
+`dating_method`: lmp, patient_edd, ultrasound, clinician_edd
+`dating_confirmation`: unconfirmed, clinician_confirmed, superseded
+`consent_event_type`: acknowledged, granted, withdrawn
+`adapter_state`: simulated, not_configured, configured_unverified, connected, degraded, failed
+`delivery_state`: not_configured, queued, sent, delivered, failed
+
+### A.2 Identity and access
+| Table | Columns (constraints) | Grants | Policies |
+|---|---|---|---|
+| system_flags | key text pk, value jsonb not null, updated_by uuid | SELECT authenticated | select all; no write grants (definer fns only) |
+| profiles | user_id uuid pk → auth.users on delete cascade, display_name text not null check len 1–100, preferred_language text not null default 'en', timezone text not null default 'Asia/Kolkata' | S/U authenticated | own row select/update |
+| user_roles | user_id → auth.users, role app_role, origin text not null check in ('bootstrap','grant'), granted_by uuid null → auth.users, bootstrap_batch_id uuid null, granted_at; unique(user_id, role); check ((origin='bootstrap' and granted_by is null and bootstrap_batch_id is not null) or (origin='grant' and granted_by is not null and granted_by <> user_id)) | SELECT authenticated | own rows; security_admin & auditor all |
+| role_grant_requests | target_user_id, role, requested_by not null, approved_by null, status check in (pending, approved, rejected), check (approved_by is null or approved_by <> requested_by), check (status <> 'approved' or approved_by is not null) | SELECT authenticated | security_admin only |
+| care_assignments | patient_id → patients, staff_user_id → auth.users, assignment_role app_role check in (coordinator, clinician), active bool, starts_at, ends_at null check (ends_at is null or ends_at > starts_at), assigned_by not null; unique partial (patient_id, staff_user_id) where active | SELECT authenticated | patient own; staff own rows; admin, auditor all; writes via fn (admin) |
+
+### A.3 Patient record
+| Table | Columns | Policies |
+|---|---|---|
+| patients | user_id unique → auth.users, synthetic_mrn text unique not null check like 'SYN-%', dob date not null check (dob < current_date), blood_type text null, ehr_source_state text not null default 'simulated' | patient own; assigned staff select |
+| emergency_contacts | patient_id, name 1–100, relationship 1–50, phone_e164 check '^\+[1-9][0-9]{7,14}$'; trigger max 3 per patient | patient CRUD own; assigned staff select |
+| notification_preferences | patient_id pk, daily_reminder, weekly_update, appointment_reminder bool not null default false | patient own |
+| delivery_capabilities | channel text pk, state delivery_state not null default 'not_configured' | select authenticated; no write grants |
+
+### A.4 Pregnancy dating
+| Table | Columns | Policies |
+|---|---|---|
+| pregnancies | patient_id, status check in (active, ended), created_by; unique partial (patient_id) where active | patient own; assigned staff |
+| pregnancy_dating_events (append-only) | pregnancy_id, method dating_method, lmp_date, edd_date, scan_date, ga_at_scan_days int check 0–300, anchor_edd date not null (computed in insert fn), entered_by not null, source text check in (patient, staff, simulated_ehr), confirmation dating_confirmation, confirmed_by null, confirmed_at null, supersedes_id null → self, reason text; check method-specific inputs present (lmp→lmp_date; ultrasound→scan_date+ga; *_edd→edd_date); check (confirmation <> 'clinician_confirmed' or (confirmed_by is not null and confirmed_at is not null)); no UPDATE/DELETE grant; status changes by insert of a superseding event | patient insert unconfirmed own + select; assigned clinician insert/confirm via fn |
+| view dating_current (security_invoker) | patient_id, pregnancy_id, anchor_edd, method, confirmation | inherits base RLS |
+
+### A.5 Consent
+| Table | Columns | Policies |
+|---|---|---|
+| consent_notices | code text, version int, language text, text_hash text not null, published_at; unique(code, version, language) | select authenticated |
+| consent_events (append-only) | patient_id, notice_id, purpose text check in (terms, privacy_notice, research, marketing, data_sharing), event consent_event_type, actor uuid not null, channel text, at | patient insert own/select own; assigned staff select; auditor select |
+| view consent_current (security_invoker) | latest event per patient+purpose | inherits base RLS |
+
+### A.6 Symptoms
+| Table | Columns | Policies |
+|---|---|---|
+| symptom_entries | patient_id, pregnancy_id, entry_date date not null, nausea smallint null check 1–3, fatigue smallint null check 1–3, note varchar(500) null, entered_by not null, source text check in (patient, staff_proxy, simulated), client_request_id uuid unique not null, version int not null default 1; check (nausea is not null or fatigue is not null); unique(patient_id, entry_date); trigger: entry_date ≤ patient-local today and ≥ today − 7 | patient insert/update own via fn; assigned clinician/coordinator select |
+| symptom_entry_revisions (append-only) | entry_id, version, nausea, fatigue, note, changed_by not null, changed_at, reason; unique(entry_id, version) | patient own select; assigned clinician select; nobody else |
+
+### A.7 Content, care plan, appointments
+| Table | Columns | Policies |
+|---|---|---|
+| content_items | slug unique, title, body_md, audience text, gestational_week_from/to int null, status content_status, authored_by not null, approved_by null, approved_at null, approval_kind not null default 'simulated' | patient select where status='published'; admin draft CRUD; content_approver approve via fn |
+| care_plan_items | patient_id, category text check in (nutrition, activity, checkups, wellness), title, detail, status care_item_status, authored_by not null (clinician), approved_by null, approved_at null, approval_kind default 'simulated' | patient own where approved/published; assigned clinician author; approve via fn |
+| appointments | patient_id, kind text, clinician_name text, starts_at timestamptz, location text, notes, is_synthetic true **check (is_synthetic)** in prototype, created_by not null | patient own select; assigned coordinator CRUD |
+| reschedule_requests | appointment_id, requested_by not null, preferred_window tstzrange, status check in (requested, accepted_internal, declined, withdrawn), handled_by null, check (status = 'requested' or status='withdrawn' or handled_by is not null) | patient own insert/select/withdraw; assigned coordinator handle |
+
+**Approval constraints (NULL-safe), applied to content_items, care_plan_items, clinical_rule_versions, role_grant_requests:**
+- `check (status not in ('approved','published') or (approved_by is not null and approved_at is not null))`
+- `check (approved_by is null or approved_by <> authored_by)` — with `authored_by not null`, so `<>` can never evaluate to NULL when an approver is set.
+- `check (status in ('approved','published') or (approved_by is null and approved_at is null))` — no stray approver on unapproved rows.
+- Approval functions additionally verify `current_user_has_role(required role)`, approver ≠ author, and write an audit row; direct UPDATE of approval columns is not granted.
+
+### A.8 Rules, alerts, audit, integrations
+| Table | Columns | Policies |
+|---|---|---|
+| clinical_rules | key unique, title, description | staff select |
+| clinical_rule_versions | rule_id, version int, definition jsonb not null, protocol_source text not null, population text, site text, status rule_status, effective_from/to date null, validation_evidence_url text, authored_by (=submitter) not null, approved_by null, approved_at null, approval_kind default 'simulated'; unique(rule_id, version); approval checks A.7; immutability trigger once status ≥ submitted; no DELETE grant | staff select; transitions via fn |
+| alerts | patient_id, origin text check (origin = 'manual_simulation') in prototype, rule_version_id null, simulation bool not null check (simulation), operational_priority text check in (routine, priority), clinical_severity text not null default 'unassessed', status alert_status, assigned_to null, disposition null, closure_reason null, created_by not null; check (status not in ('resolved','dismissed') or closure_reason is not null) | assigned staff select; transitions via fn; patient none |
+| alert_events (append-only) | alert_id, from_status, to_status, actor not null, actor_role app_role, note, at | assigned staff, auditor select |
+| alert_deliveries | alert_id, channel, state delivery_state default 'not_configured', evidence_ref null, check (state not in ('sent','delivered') or evidence_ref is not null) | assigned staff select; no write grants |
+| audit_log (append-only) | actor uuid, actor_role, entity text, entity_id uuid, action text, changed_fields text[], request_id uuid, at; no value/note columns | auditor, security_admin select; inserts only by definer triggers; no UPDATE/DELETE grant to any role |
+| integration_adapters | key text pk check in (ehr, abdm, sms_otp, push, booking, ai, paging), state adapter_state default 'not_configured', last_check_at null, last_check_result jsonb null, checked_by null; check (state <> 'connected' or (last_check_at is not null and last_check_result is not null)) | select staff; update admin via fn only |
+
+### A.9 M-PoC only (removed at close)
+`poc_notes(id, owner_id → auth.users, body text check len ≤ 200, seed_batch_id)` — GRANT S/I to authenticated; policy owner_id = auth.uid(). Cleanup: drop policies, table, server fn and the two PoC users; verification query against `pg_tables`, `pg_policies`, `auth.users` for the batch returns 0; evidence retained in `docs/evidence/poc/`.
+
+### A.10 Function privilege summary
+| Function | Security | Callable by | Internal checks |
+|---|---|---|---|
+| current_user_has_role(role), current_user_assigned_to(patient) | definer, stable, search_path='' | authenticated | binds auth.uid() |
+| grant_role / request_security_admin / approve_role_request | definer | authenticated | security_admin; not self; approver ≠ requester |
+| assign_care_team | definer | authenticated | admin |
+| record_dating_event / confirm_dating | definer | authenticated | patient own (unconfirmed) / assigned clinician |
+| record_consent_event | definer | authenticated | patient own |
+| upsert_symptom_entry | definer | authenticated | patient own; idempotency; version check; writes revision |
+| submit/approve/retire rule version | definer | authenticated | role, approver ≠ author; `active` unreachable |
+| create_rule_alert, evaluate_rules | stub | none (EXECUTE revoked) | always raises |
+| create_simulated_alert / transition_alert | definer | authenticated | assigned staff; allowed transition table |
+| approve_content / approve_care_item | definer | authenticated | content_approver / clinician+content_approver; ≠ author |
+| bootstrap_security_admins | definer, dropped after use | service role only, once | env + synthetic_only + not complete |
+All: `REVOKE ALL ... FROM PUBLIC, anon`; `SET search_path = ''`.
+
+### A.11 Additional tests from this revision
+| Case | Expected | Layer |
+|---|---|---|
+| Insert approved content with approved_by NULL | rejected | DB |
+| Approve with approved_by = authored_by | rejected | DB |
+| Unapproved row with approved_by set | rejected | DB |
+| user_roles insert origin='grant', granted_by NULL | rejected | DB |
+| Second bootstrap insert after completion | rejected | DB |
+| Seed in env without synthetic_only flag | refuses | Integration |
+| Cleanup leaves rows for batch | 0 rows verified | DB |
+| alert_deliveries 'sent' without evidence | rejected | DB |
+| Adapter 'connected' without check result | rejected | DB |
+| M0 pages axe scan 375/1280px | 0 serious/critical | B |
+| M0 pages make backend/AI requests | none | B |
