@@ -41,13 +41,13 @@ INC included · DEF deferred (formal scope change D-16) · BLK blocked · EXC ex
 | R04 | Onboarding (audit #12) | M2 | consent, dating, care-team intro, prefs; resumable | INC (tour DEF) |
 | R05 | PHQ-9/GAD-7/SDoH assessment (WF 1.2) | R4 | — | DEF D-02 |
 | R06 | One dating source (audit #3) | M2 | Same GA on every screen via `dating_current_for()` | INC |
-| R07 | Weekly content (F2) | M4a | Registry; only published shown | INC (registry), text BLK D-08 |
-| R08 | Care-plan display (F5) | M4b | Approved items only; no hard-coded plan | INC (minimum) |
+| R07 | Weekly content (F2) | M4a | Registry; only published shown; simulated-approval label | INC (registry, simulated approvals), genuine content BLK D-08 |
+| R08 | Care-plan display (F5) | M4b | Approved items only; author ≠ approver; simulated label | INC (synthetic, simulated approval) |
 | R08b | Care-plan % / PDF (F5, audit #11) | R2 | — | DEF D-16 |
 | R09–R13 | Symptom 1–3, note ≤500, submit, history, chart (F3) | M3 | §7 | INC; labels BLK D-02 |
 | R14 | Tips + "When to seek help" (F3) | — | Placeholder "Awaiting approved guidance" | BLK D-02 |
-| R15 | 2+ consecutive Severe → alert (F3) | M5 | Seeded draft; global gate off; cannot fire | INC governed-inactive |
-| R16a | Transparent AI page (F4 / v3 per you) | M4a | Discloses AI, states disabled | INC |
+| R15 | 2+ consecutive Severe → alert (F3) | M5 | Seeded draft; no enable path exists; cannot fire | INC governed-inactive |
+| R16a | Transparent AI page (F4 / v3 per you) | M4a | Discloses AI, states disabled | INC — explainer only, not an AI assistant |
 | R16b | AI chat (F4) | R2 | — | DEF D-09; "no AI wording" EXC |
 | R17 | Profile; EHR fields locked (F5) | M4 | "Simulated EHR source" locked | INC |
 | R18 | Notification prefs; emergency (F5) | M4 | Pref saved; delivery "Not configured" | INC (modified) |
@@ -56,7 +56,7 @@ INC included · DEF deferred (formal scope change D-16) · BLK blocked · EXC ex
 | R21 | Password change; 2FA (F5) | M4 | Password change; 2FA DEF | INC/DEF |
 | R22 | Data export (F5) | R2 | — | DEF |
 | R24a | Appointment list/detail (F6) | M4b | Synthetic, labelled | INC (minimum) |
-| R24b | Reschedule request (F6) | M4b | Request record only; never "confirmed" without staff action | INC (minimum) |
+| R24b | Reschedule request (F6) | M4b | Request record only; never "confirmed" without staff action | INC — internal synthetic request, not a hospital booking |
 | R24c | Reminders 24h/2h, calendar sync (F6) | — | — | BLK D-05 / DEF |
 | R25 | Coordinator dashboard (PRD 5.2) | M5 | Active assignments only | INC |
 | R26 | Caregiver access (5.3) | — | — | BLK D-10 |
