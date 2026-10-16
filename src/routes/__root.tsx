@@ -73,39 +73,36 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
     // own banner and footer to keep every page consistently labelled.
     <div className="flex min-h-screen flex-col">
       <PrototypeBanner />
-      <main
-        id="main-content"
-        className="flex flex-1 items-center justify-center px-4 py-16"
-      >
+      <main id="main-content" className="flex flex-1 items-center justify-center px-4 py-16">
         <div className="max-w-md text-center">
           <h1 className="text-3xl text-foreground">This page didn&apos;t load</h1>
-        <p className="mt-4 text-base text-muted-foreground">
-          Something went wrong while displaying this page. You can try again or return to the home
-          page.
-        </p>
-        <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              // Router-free retry: this boundary can render before a router
-              // context exists, so reload instead of using router hooks.
-              try {
-                reset();
-              } catch {
-                window.location.reload();
-              }
-            }}
-            className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            Try again
-          </button>
-          <a
-            href="/"
-            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border bg-card px-6 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            Back to home
-          </a>
-        </div>
+          <p className="mt-4 text-base text-muted-foreground">
+            Something went wrong while displaying this page. You can try again or return to the home
+            page.
+          </p>
+          <div className="mt-8 flex flex-wrap justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                // Router-free retry: this boundary can render before a router
+                // context exists, so reload instead of using router hooks.
+                try {
+                  reset();
+                } catch {
+                  window.location.reload();
+                }
+              }}
+              className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              Try again
+            </button>
+            <a
+              href="/"
+              className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border bg-card px-6 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              Back to home
+            </a>
+          </div>
         </div>
       </main>
       <footer className="mt-auto border-t border-border bg-secondary/40">
