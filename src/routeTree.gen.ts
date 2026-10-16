@@ -19,6 +19,9 @@ import { Route as DemoIndexRouteImport } from './routes/demo.index'
 import { Route as DemoCareRouteImport } from './routes/demo.care'
 import { Route as DemoCaregiverRouteImport } from './routes/demo.caregiver'
 import { Route as DemoPatientRouteImport } from './routes/demo.patient'
+import { Route as DemoCareIndexRouteImport } from './routes/demo.care.index'
+import { Route as DemoCareAlertsRouteImport } from './routes/demo.care.alerts'
+import { Route as DemoCareIncidentsRouteImport } from './routes/demo.care.incidents'
 import { Route as DemoPatientIndexRouteImport } from './routes/demo.patient.index'
 import { Route as DemoPatientAppointmentsRouteImport } from './routes/demo.patient.appointments'
 import { Route as DemoPatientConsentRouteImport } from './routes/demo.patient.consent'
@@ -27,6 +30,7 @@ import { Route as DemoPatientHelpRouteImport } from './routes/demo.patient.help'
 import { Route as DemoPatientLearnRouteImport } from './routes/demo.patient.learn'
 import { Route as DemoPatientPlanRouteImport } from './routes/demo.patient.plan'
 import { Route as DemoPatientSymptomsRouteImport } from './routes/demo.patient.symptoms'
+import { Route as DemoCarePatientPatientIdRouteImport } from './routes/demo.care.patient.$patientId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -77,6 +81,21 @@ const DemoPatientRoute = DemoPatientRouteImport.update({
   path: '/patient',
   getParentRoute: () => DemoRoute,
 } as any)
+const DemoCareIndexRoute = DemoCareIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => DemoCareRoute,
+} as any)
+const DemoCareAlertsRoute = DemoCareAlertsRouteImport.update({
+  id: '/alerts',
+  path: '/alerts',
+  getParentRoute: () => DemoCareRoute,
+} as any)
+const DemoCareIncidentsRoute = DemoCareIncidentsRouteImport.update({
+  id: '/incidents',
+  path: '/incidents',
+  getParentRoute: () => DemoCareRoute,
+} as any)
 const DemoPatientIndexRoute = DemoPatientIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -117,6 +136,12 @@ const DemoPatientSymptomsRoute = DemoPatientSymptomsRouteImport.update({
   path: '/symptoms',
   getParentRoute: () => DemoPatientRoute,
 } as any)
+const DemoCarePatientPatientIdRoute =
+  DemoCarePatientPatientIdRouteImport.update({
+    id: '/patient/$patientId',
+    path: '/patient/$patientId',
+    getParentRoute: () => DemoCareRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -124,10 +149,12 @@ export interface FileRoutesByFullPath {
   '/demo': typeof DemoRouteWithChildren
   '/login': typeof LoginRoute
   '/account': typeof AuthenticatedAccountRoute
-  '/demo/care': typeof DemoCareRoute
+  '/demo/care': typeof DemoCareRouteWithChildren
   '/demo/caregiver': typeof DemoCaregiverRoute
   '/demo/patient': typeof DemoPatientRouteWithChildren
   '/demo/': typeof DemoIndexRoute
+  '/demo/care/alerts': typeof DemoCareAlertsRoute
+  '/demo/care/incidents': typeof DemoCareIncidentsRoute
   '/demo/patient/appointments': typeof DemoPatientAppointmentsRoute
   '/demo/patient/consent': typeof DemoPatientConsentRoute
   '/demo/patient/family': typeof DemoPatientFamilyRoute
@@ -135,16 +162,19 @@ export interface FileRoutesByFullPath {
   '/demo/patient/learn': typeof DemoPatientLearnRoute
   '/demo/patient/plan': typeof DemoPatientPlanRoute
   '/demo/patient/symptoms': typeof DemoPatientSymptomsRoute
+  '/demo/care/': typeof DemoCareIndexRoute
   '/demo/patient/': typeof DemoPatientIndexRoute
+  '/demo/care/patient/$patientId': typeof DemoCarePatientPatientIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/login': typeof LoginRoute
   '/account': typeof AuthenticatedAccountRoute
-  '/demo/care': typeof DemoCareRoute
   '/demo/caregiver': typeof DemoCaregiverRoute
   '/demo': typeof DemoIndexRoute
+  '/demo/care/alerts': typeof DemoCareAlertsRoute
+  '/demo/care/incidents': typeof DemoCareIncidentsRoute
   '/demo/patient/appointments': typeof DemoPatientAppointmentsRoute
   '/demo/patient/consent': typeof DemoPatientConsentRoute
   '/demo/patient/family': typeof DemoPatientFamilyRoute
@@ -152,7 +182,9 @@ export interface FileRoutesByTo {
   '/demo/patient/learn': typeof DemoPatientLearnRoute
   '/demo/patient/plan': typeof DemoPatientPlanRoute
   '/demo/patient/symptoms': typeof DemoPatientSymptomsRoute
+  '/demo/care': typeof DemoCareIndexRoute
   '/demo/patient': typeof DemoPatientIndexRoute
+  '/demo/care/patient/$patientId': typeof DemoCarePatientPatientIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -162,10 +194,12 @@ export interface FileRoutesById {
   '/demo': typeof DemoRouteWithChildren
   '/login': typeof LoginRoute
   '/_authenticated/account': typeof AuthenticatedAccountRoute
-  '/demo/care': typeof DemoCareRoute
+  '/demo/care': typeof DemoCareRouteWithChildren
   '/demo/caregiver': typeof DemoCaregiverRoute
   '/demo/patient': typeof DemoPatientRouteWithChildren
   '/demo/': typeof DemoIndexRoute
+  '/demo/care/alerts': typeof DemoCareAlertsRoute
+  '/demo/care/incidents': typeof DemoCareIncidentsRoute
   '/demo/patient/appointments': typeof DemoPatientAppointmentsRoute
   '/demo/patient/consent': typeof DemoPatientConsentRoute
   '/demo/patient/family': typeof DemoPatientFamilyRoute
@@ -173,7 +207,9 @@ export interface FileRoutesById {
   '/demo/patient/learn': typeof DemoPatientLearnRoute
   '/demo/patient/plan': typeof DemoPatientPlanRoute
   '/demo/patient/symptoms': typeof DemoPatientSymptomsRoute
+  '/demo/care/': typeof DemoCareIndexRoute
   '/demo/patient/': typeof DemoPatientIndexRoute
+  '/demo/care/patient/$patientId': typeof DemoCarePatientPatientIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -187,6 +223,8 @@ export interface FileRouteTypes {
     | '/demo/caregiver'
     | '/demo/patient'
     | '/demo/'
+    | '/demo/care/alerts'
+    | '/demo/care/incidents'
     | '/demo/patient/appointments'
     | '/demo/patient/consent'
     | '/demo/patient/family'
@@ -194,16 +232,19 @@ export interface FileRouteTypes {
     | '/demo/patient/learn'
     | '/demo/patient/plan'
     | '/demo/patient/symptoms'
+    | '/demo/care/'
     | '/demo/patient/'
+    | '/demo/care/patient/$patientId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/auth'
     | '/login'
     | '/account'
-    | '/demo/care'
     | '/demo/caregiver'
     | '/demo'
+    | '/demo/care/alerts'
+    | '/demo/care/incidents'
     | '/demo/patient/appointments'
     | '/demo/patient/consent'
     | '/demo/patient/family'
@@ -211,7 +252,9 @@ export interface FileRouteTypes {
     | '/demo/patient/learn'
     | '/demo/patient/plan'
     | '/demo/patient/symptoms'
+    | '/demo/care'
     | '/demo/patient'
+    | '/demo/care/patient/$patientId'
   id:
     | '__root__'
     | '/'
@@ -224,6 +267,8 @@ export interface FileRouteTypes {
     | '/demo/caregiver'
     | '/demo/patient'
     | '/demo/'
+    | '/demo/care/alerts'
+    | '/demo/care/incidents'
     | '/demo/patient/appointments'
     | '/demo/patient/consent'
     | '/demo/patient/family'
@@ -231,7 +276,9 @@ export interface FileRouteTypes {
     | '/demo/patient/learn'
     | '/demo/patient/plan'
     | '/demo/patient/symptoms'
+    | '/demo/care/'
     | '/demo/patient/'
+    | '/demo/care/patient/$patientId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -314,6 +361,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DemoPatientRouteImport
       parentRoute: typeof DemoRoute
     }
+    '/demo/care/': {
+      id: '/demo/care/'
+      path: '/'
+      fullPath: '/demo/care/'
+      preLoaderRoute: typeof DemoCareIndexRouteImport
+      parentRoute: typeof DemoCareRoute
+    }
+    '/demo/care/alerts': {
+      id: '/demo/care/alerts'
+      path: '/alerts'
+      fullPath: '/demo/care/alerts'
+      preLoaderRoute: typeof DemoCareAlertsRouteImport
+      parentRoute: typeof DemoCareRoute
+    }
+    '/demo/care/incidents': {
+      id: '/demo/care/incidents'
+      path: '/incidents'
+      fullPath: '/demo/care/incidents'
+      preLoaderRoute: typeof DemoCareIncidentsRouteImport
+      parentRoute: typeof DemoCareRoute
+    }
     '/demo/patient/': {
       id: '/demo/patient/'
       path: '/'
@@ -370,6 +438,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DemoPatientSymptomsRouteImport
       parentRoute: typeof DemoPatientRoute
     }
+    '/demo/care/patient/$patientId': {
+      id: '/demo/care/patient/$patientId'
+      path: '/patient/$patientId'
+      fullPath: '/demo/care/patient/$patientId'
+      preLoaderRoute: typeof DemoCarePatientPatientIdRouteImport
+      parentRoute: typeof DemoCareRoute
+    }
   }
 }
 
@@ -383,6 +458,24 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
 
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
+
+interface DemoCareRouteChildren {
+  DemoCareAlertsRoute: typeof DemoCareAlertsRoute
+  DemoCareIncidentsRoute: typeof DemoCareIncidentsRoute
+  DemoCareIndexRoute: typeof DemoCareIndexRoute
+  DemoCarePatientPatientIdRoute: typeof DemoCarePatientPatientIdRoute
+}
+
+const DemoCareRouteChildren: DemoCareRouteChildren = {
+  DemoCareAlertsRoute: DemoCareAlertsRoute,
+  DemoCareIncidentsRoute: DemoCareIncidentsRoute,
+  DemoCareIndexRoute: DemoCareIndexRoute,
+  DemoCarePatientPatientIdRoute: DemoCarePatientPatientIdRoute,
+}
+
+const DemoCareRouteWithChildren = DemoCareRoute._addFileChildren(
+  DemoCareRouteChildren,
+)
 
 interface DemoPatientRouteChildren {
   DemoPatientAppointmentsRoute: typeof DemoPatientAppointmentsRoute
@@ -411,14 +504,14 @@ const DemoPatientRouteWithChildren = DemoPatientRoute._addFileChildren(
 )
 
 interface DemoRouteChildren {
-  DemoCareRoute: typeof DemoCareRoute
+  DemoCareRoute: typeof DemoCareRouteWithChildren
   DemoCaregiverRoute: typeof DemoCaregiverRoute
   DemoPatientRoute: typeof DemoPatientRouteWithChildren
   DemoIndexRoute: typeof DemoIndexRoute
 }
 
 const DemoRouteChildren: DemoRouteChildren = {
-  DemoCareRoute: DemoCareRoute,
+  DemoCareRoute: DemoCareRouteWithChildren,
   DemoCaregiverRoute: DemoCaregiverRoute,
   DemoPatientRoute: DemoPatientRouteWithChildren,
   DemoIndexRoute: DemoIndexRoute,
