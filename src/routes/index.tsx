@@ -150,7 +150,9 @@ function SignInCta({ variant }: { variant?: "hero" }) {
   const [signedIn, setSignedIn] = useState(false);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSignedIn(Boolean(data.session)));
+    // Validate with the server (getSession would trust a stale cached
+    // session); a failed check also clears the stale session client-side.
+    supabase.auth.getUser().then(({ data }) => setSignedIn(Boolean(data.user)));
   }, []);
 
   const base =
