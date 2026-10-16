@@ -1,6 +1,6 @@
-# Manipal Maternity CARE Companion — Foundation Plan (Revision 8, consolidated)
+# Manipal Maternity CARE Companion — Foundation Plan (Revision 9, consolidated)
 
-Revision 8 is made of three files that together replace Revisions 1–7: this plan, `.lovable/plan-schema-appendix.md` (Appendix A) and `.lovable/plan-test-matrix.md` (Appendix B). It is the only governing plan. Planning only: nothing is clinically approved, compliant, production-ready or fit for live patient use.
+Revision 9 is made of three files that together replace Revisions 1–8: this plan, `.lovable/plan-schema-appendix.md` (Appendix A) and `.lovable/plan-test-matrix.md` (Appendix B). It is the only governing plan. Planning only: nothing is clinically approved, compliant, production-ready or fit for live patient use.
 
 ## 0. Status and change log
 | Milestone | Status |
@@ -9,7 +9,7 @@ Revision 8 is made of three files that together replace Revisions 1–7: this pl
 | M-PoC | **Not authorized.** Needs your explicit approval plus agreement on D-19 |
 | M1–M5 | **Blocked** by the entry gates in §7 |
 
-Change log: R1 initial plan · R2 traceability, roles, rule governance · R3 PoC, definer functions, automation gate, dating · R4 Option A labels, no enable path, genesis pair · R5 schema appendix, NULL-safe approvals, seed/cleanup, M0 accessibility · R6 PRD v3.0 ingestion · **R7** one traceability row per ID, §15 regression reconciliation, alert lifecycle separated from delivery, explicit approval constraints, AUTH-04c kept as an open exception, per-milestone gates, consolidated document · **R8** AAL matrix per role and operation, helpers moved to a private schema, safety review as a separate record, test for every one of the 105 IDs (Appendix B), accessibility checks repeated each milestone, scope wording corrected.
+Change log: R1 initial plan · R2 traceability, roles, rule governance · R3 PoC, definer functions, automation gate, dating · R4 Option A labels, no enable path, genesis pair · R5 schema appendix, NULL-safe approvals, seed/cleanup, M0 accessibility · R6 PRD v3.0 ingestion · **R7** one traceability row per ID, §15 regression reconciliation, alert lifecycle separated from delivery, explicit approval constraints, AUTH-04c kept as an open exception, per-milestone gates, consolidated document · **R8** AAL matrix per role and operation, helpers moved to a private schema, safety review as a separate record, test for every one of the 105 IDs (Appendix B), accessibility checks repeated each milestone, scope wording corrected · **R9** AAL enforced per action (removes the blanket AAL2 rule for state-changing functions), server-verified TOTP step-up for security_admin, service role limited to provisioning and seed only, companion files reconciled.
 
 ## 1. Sources
 | Document | Available | Use |
@@ -40,7 +40,7 @@ PRD Foundation pilot gates (signed rules, staffed escalation, proven downtime/ro
 
 ## 3. Architecture (consolidated)
 - **Stack (verified in repo):** TanStack Start 1.168 and Router 1.170 (file-based routing), React 19, Vite 7, Tailwind v4, shadcn/Radix, react-query, zod, date-fns. Runs on Cloudflare Workers. Vitest + jsdom for unit tests; Playwright for browser tests. Lovable Cloud (database, auth, row-level security) is enabled at M-PoC. No framework change.
-- **Layers:** `src/domain/` holds pure logic (dating, transitions, consent status); `src/server/*.functions.ts` holds server functions using `requireSupabaseAuth` with role, AAL2, assignment and zod checks; `src/routes/` holds UI only; `src/integrations/adapters/` holds controlled-state adapters.
+- **Layers:** `src/domain/` holds pure logic (dating, transitions, consent status); `src/server/*.functions.ts` holds server functions using `requireSupabaseAuth` with role, AAL (per the matrix), assignment and zod checks; `src/routes/` holds UI only; `src/integrations/adapters/` holds controlled-state adapters.
 - **URLs:** pathless layouts add no URL segment.
 ```text
 /  /login                                   public
@@ -58,7 +58,17 @@ routes/_authenticated/route.tsx             managed session gate (ssr:false)
   | patient | AAL1 | AAL1 (own symptoms, consent, contacts, prefs, requests, unconfirmed dating) | AAL2 optional, never required |
   | coordinator, clinician | AAL2 | AAL2 | AAL1 session gets 0 rows; staff writes raise `aal2_required` |
   | admin, content roles, protocol_approver, auditor | AAL2 | AAL2 | — |
-  | security_admin | AAL2 | AAL2 **and** an authentication event within the last 15 minutes (`auth.jwt()->>'iat'` / amr) for grant, revoke and decide | re-authentication window proposed (D-27) |
+  | security_admin | AAL2 | AAL2 **and** a server-verified TOTP step-up within the last 15 minutes for grant, revoke and decide | see step-up below; D-27 open |
+
+  **Enforcement rule:** each function declares its required AAL from this matrix. Patient-scoped functions (`upsert_symptom_entry`, `record_consent_event`, unconfirmed `record_dating_event`, `create_appointment_request`/withdraw, contact and preference writes) accept AAL1. Staff-scoped functions require AAL2. Security-admin functions additionally require a step-up. Tests: T-MFA-01–10.
+
+  **Security-admin step-up (D-27, open pending Security approval):**
+  1. The client runs the platform's own MFA challenge and verify for the user's enrolled TOTP factor. It does this immediately before the privileged action, even if the session is already AAL2.
+  2. The privileged function (e.g. `grant_role`) calls `private.recent_totp_stepup()`. That function reads the **server-side auth record** of MFA verifications for the caller's current session id (`auth.mfa_amr_claims`, where `session_id` matches the JWT `session_id`, `authentication_method='totp'`, and `created_at > now() - interval '15 minutes'`). It also confirms the session row still exists and is not revoked. JWT `iat`/`amr` values are never used as the proof.
+  3. **Failure:** raise `reauth_required`, write nothing (no partial grant), audit the failed attempt (actor, action, reason; no payload). The UI then prompts for a TOTP challenge and lets the user retry.
+  4. **Freshness:** 15 minutes from the verification time, checked at execution time. A step-up is per session, never shared across sessions.
+  5. **Platform dependency:** read access to the MFA verification record from a definer function must be confirmed in M-PoC (T-POC-07). If it isn't available, D-27 needs an alternative (a dedicated short-lived step-up record written by a server function after server-side factor verification) before M1.
+  Tests: T-MFA-07a–f.
 
   A user holding both patient and staff roles is not allowed in the prototype (seed and grant both refuse), which avoids ambiguous assurance levels.
 - **Identity:** public sign-up is disabled. Synthetic accounts use `@synthetic.invalid`. Staff are provisioned by a security_admin through `grant_role()`. Nobody can grant themselves a role. Granting security_admin needs approval from a second security_admin. The last security_admin cannot be removed.
@@ -67,10 +77,11 @@ routes/_authenticated/route.tsx             managed session gate (ssr:false)
 - **Database functions:**
   - Authorization helpers live in a **`private` schema that the Data API does not expose**: `private.has_role(role)`, `private.is_assigned(patient)`, `private.current_aal()`. They take no user argument (always bound to `auth.uid()`), use `SECURITY DEFINER STABLE SET search_path=''`, return only a boolean, and have EXECUTE granted to `authenticated` only so RLS policies can call them. They cannot be called over RPC because their schema is not exposed. Public definer functions call them internally.
   - The only client-callable access check is `public.check_patient_access(patient_id, entity_type)`. It returns true only when the caller is that patient, or is an assigned staff member at AAL2, and logs denials. For any patient ID other than the caller's own, a patient always gets false, so it reveals nothing about anyone else's assignments.
-  - Every state-changing function is `SECURITY DEFINER SET search_path=''`. It re-checks `auth.uid()`, role, AAL2 and assignment, validates input, and writes an audit row.
+  - Every state-changing function is `SECURITY DEFINER SET search_path=''`. It re-checks `auth.uid()`, role, **the AAL required for that action by the matrix** (AAL1 for patient self-service, AAL2 for staff, AAL2 + step-up for security_admin) and assignment, validates input, and writes an audit row.
   - `REVOKE ALL FROM PUBLIC, anon` on everything. No dynamic SQL. Other functions are `SECURITY INVOKER`.
   - Views use `security_invoker = true`.
-  - The service role is used only by the seed script and adapter checks.
+  - **Service role:** used only by operator-run provisioning scripts (bootstrap, seed, cleanup) bound to the prototype project ID. It never appears in app runtime code: no server function or route imports the admin client (enforced by T-SEC-10, a lint/grep check in CI).
+  - **Adapter health checks:** in the prototype no adapter has an endpoint, so no check runs and state stays `not_configured`/`simulated`. When a real adapter exists (pilot), an admin at AAL2 triggers the check through a server function. It calls the external endpoint and writes the result only through `record_adapter_check(key, state, result)`, which is definer, AAL2 admin only, and updates `integration_adapters` alone. No patient-record access and no RLS bypass. Scheduled checks are designed at the pilot under D-24.
 - **Clinical automation (prototype):**
   - No enable flag, function, API or UI exists.
   - `evaluate_rules` and `create_rule_alert` are stubs that always raise, with EXECUTE revoked.
@@ -121,7 +132,7 @@ Codes:
 - **Status:** COV covered by design · PART partial · BLK blocked · DEF deferred · EXC excluded.
 - **Authority (Auth):** PO product owner · OB obstetrics/MFM/triage · PED pediatrics/neonatology · MH perinatal mental health · OPS clinical operations · CG clinical governance · IT integration · SEC security · PRV privacy/legal · REG regulatory.
 - **Evidence layer (Ev):** U unit · DB policy · SF server function · B browser · I integration · SO sign-off.
-- **Unique test:** every ID has full acceptance tests (precondition, action, expected result, layer, release, sign-off) in **Appendix B** (`.lovable/plan-test-matrix.md`), including the deferred Release 1, Release 2 and optional-module rows. §9 below is a summary of the prototype tests.
+- **Unique test:** every ID has full acceptance tests (precondition, action, expected result, layer, release, sign-off) in **Appendix B** (`.lovable/plan-test-matrix.md`), including the deferred Release 1, Release 2 and optional-module rows. §9 points to it.
 
 | ID | Pri | Requirement / acceptance (abridged) | Rel | Deps | Status | Auth | Ev |
 |---|---|---|---|---|---|---|---|
@@ -292,7 +303,7 @@ UI shows the lifecycle state and each channel's delivery state side by side, e.g
 | D-17 | Two-person security_admin; genesis pair | PO + SEC | Proposed | M1 |
 | D-19 | Synthetic isolation (§3) | SEC + IT | Proposed | M-PoC |
 | D-11 | Session timeout, global logout, AAL2 support, token storage | SEC | Verify in M-PoC | M1 |
-| D-27 | security_admin re-authentication window (15 min) and single-role-type rule | SEC + PO | Proposed | M1 |
+| D-27 | security_admin TOTP step-up mechanism (server-verified, 15 min), fallback design, single-role-type rule | SEC (+PO) | **Open — pending Security approval** | M1 |
 | D-26 | AUTH-04c option (a) or (b) | SEC + PO | Open | Pilot (exception recorded for M1) |
 | D-14 | Timezone per user, default Asia/Kolkata | PO | Proposed | M2 |
 | D-14b | Week hidden until clinician confirmation (X-06) | PO + OB | Proposed | M2 |
@@ -320,8 +331,8 @@ UI shows the lifecycle state and each channel's delivery state side by side, e.g
 | M | Entry gate (all required) | Scope | Exit evidence |
 |---|---|---|---|
 | M0 | Authorized | Design system, landing, /login shell (non-functional, labelled "Sign-in not yet connected"), banner | §8 M0 criteria; `docs/evidence/m0/` |
-| M-PoC | Your approval; D-19 agreed | Enable Cloud; `poc_notes` + owner RLS; 2 synthetic users; one auth server fn; Workers build; AAL2 check; global logout | A reads own row; B 0 rows; anon 401; AAL1 staff denied; revoked refresh token rejected; D-11 findings recorded; cleanup verified (App. A.10) |
-| M1 | PoC signed off; **D-01, D-16, D-17** closed; **D-27** decided; D-11 verified (incl. AAL2 and re-auth claims); D-26 exception recorded | Roles, bootstrap, helpers, audit, access_denials, adapters, data_source_registry, isolation constraints, gates/layouts | T-AUTH-*, T-SEC-* pass |
+| M-PoC | Your approval; D-19 agreed | Enable Cloud; `poc_notes` + owner RLS; 2 synthetic users; one auth server fn; Workers build; AAL2 check; **step-up verification check (T-POC-07)**; global logout | A reads own row; B 0 rows; anon 401; AAL1 staff denied; revoked refresh token rejected; D-11 findings recorded; cleanup verified (App. A.10) |
+| M1 | PoC signed off; **D-01, D-16, D-17** closed; **D-27** decided; D-11 verified (incl. AAL2); T-POC-07 result recorded; D-26 exception recorded | Roles, bootstrap, helpers, audit, access_denials, adapters, data_source_registry, isolation constraints, gates/layouts | T-AUTH-*, T-SEC-* pass |
 | M2 | M1 exit; **D-14, D-14b** decided | Consent, onboarding sections, pregnancies, dating | T-ID-02, T-CONS-*, T-ONB-* |
 | M3 | M2 exit; **D-13, D-20** decided | Symptom catalog (synthetic), entries, revisions, chart | T-SYM-*, T-INT-02/04 |
 | M4a | M3 exit | Profile, contacts, prefs, delivery capability, content registry, /learn, /assistant explainer | T-GOV-01, T-AI-01, T-PRIV-04 |
@@ -329,7 +340,7 @@ UI shows the lifecycle state and each channel's delivery state side by side, e.g
 | M5 | M4b exit | Assignments, queue, simulated alerts, dispositions, rule registry, audit viewer | T-OPS-*, T-GOV-02/03, T-SYM-05 |
 
 ## 8. M0 and operational criteria (consolidated from R5)
-- **Accessibility applies to every milestone.** Each milestone's exit repeats the full WCAG 2.2 AA set below on **every route that exists at that point**, plus the §9.1 regressions for those routes. M0 covers the routes M0 actually builds: `/`, `/login` (shell), the 404 page and the error page. Later milestones add their own routes to the list.
+- **Accessibility applies to every milestone.** Each milestone's exit repeats the full WCAG 2.2 AA set below on **every route that exists at that point**, plus the Appendix B.13 regressions for those routes. M0 covers the routes M0 actually builds: `/`, `/login` (shell), the 404 page and the error page. Later milestones add their own routes to the list.
 - **WCAG 2.2 AA criteria:**
   - axe (Playwright) shows zero serious/critical issues at 320, 375 and 1280 px.
   - Contrast: text ≥ 4.5:1; large text and UI parts ≥ 3:1, per token pair.
@@ -354,92 +365,8 @@ UI shows the lifecycle state and each channel's delivery state side by side, e.g
   - Verify against the database catalog and the auth user list.
   - Keep redacted evidence in `docs/evidence/poc/`.
 
-## 9. Acceptance tests (prototype)
-Format: test · precondition → action → expected · layer. Access tests always use distinct signed-in identities.
-
-**Access/security**
-- T-AUTH-01a signed out → each app URL → /login (B). T-AUTH-01b no bearer → every server fn → 401 (SF). T-AUTH-01c anon → every table/view → denied (DB).
-- T-AUTH-03 logout → old refresh token rejected; Back shows /login; cache empty (SF B). T-AUTH-03b expired token → server fn 401 → /login (SF B).
-- T-AUTH-04a patient B → A's records and views → 0 rows (DB). T-AUTH-04b unassigned staff → 0 rows; by-id server fn → 404 + `access_denials` row with no content (DB SF). T-AUTH-04c assignment revoked → next call denied (DB SF).
-- T-SEC-01 AAL1 staff → 0 rows (DB).
-- T-SEC-02 patient or admin inserts user_roles → denied; self-grant → denied; one security_admin grants security_admin → pending (DB SF).
-- T-SEC-03 patient calls each definer function by RPC → `not_authorized`; no helper accepts a user id (DB).
-- T-SEC-04 bootstrap re-run → fails (DB).
-- T-SEC-05 prototype DB: non-SYN / non-synthetic insert → rejected. T-SEC-06 production-baseline schema on a scratch DB: SYN / `.invalid` / `is_synthetic` insert → rejected (DB). T-SEC-07 seed against another project → refuses (I).
-- T-SEC-08 UPDATE/DELETE on any append-only table (audit, events, revisions, consent, dating, denials) by any role → denied (DB).
-- T-SEC-09 approver role granted to a product/eng account → denied (SF).
-- T-SEC-10 catalog search finds no automation-enable function; evaluator RPC raises (DB).
-
-**Dating/consent/onboarding**
-- T-ID-02a LMP only → "Needs confirmation" on every screen, no week (U B).
-- T-ID-02b clinician confirms ultrasound 8w0d on 2026-03-01 → EDD 2026-10-11, same everywhere (U B).
-- T-ID-02c patient LMP after confirmation → current unchanged; discrepancy task (SF DB).
-- T-ID-02d re-date → old version superseded but readable (DB).
-- T-ID-02e 23:30 vs 00:30 IST boundary → IST date used (U).
-- T-DASH-02 status delivered/loss/transferred → week and routine content hidden (U).
-- T-ID-03 locked fields labelled "Simulated EHR source · no sync"; patient update rejected (B DB).
-- T-CONS-01 research/marketing off by default; grant→withdraw→re-grant → 3 events; current = granted (B DB).
-- T-CONS-02 change creates propagation rows `not_configured`; support route shown (DB B).
-- T-ONB-02 resume at the first incomplete section after re-login; skip where allowed (B).
-- T-ONB-01 late presenter sees "for clinician review", no catch-up advice (B).
-
-**Symptoms**
-- T-SYM-01a simulated-approval label shown (B). T-SYM-01b severity outside catalog, note > 500, future onset → rejected (U SF DB).
-- T-SYM-02a slow network → "Saving…" until 200, then listed with time + "Self-reported" (B). T-SYM-02b 500 or offline → "Not saved", input kept, retry saves once (B).
-- T-INT-02 same idempotency key / double tap → one row (SF DB).
-- T-SYM-03a edit → revision with previous values, editor, reason (DB B). T-SYM-03b stale version → conflict (SF). T-SYM-03c admin/auditor read revisions → 0 rows (DB).
-- T-SYM-06 fewer than D-20 entries → truthful empty chart; gaps not zeros (U).
-- T-SYM-08 rule registry empty (DB).
-
-**Content/plan/tasks/appointments**
-- T-GOV-01a draft/submitted/rejected/withdrawn/expired/retired → patient 0 rows (DB). T-GOV-01b publish, then rollback → prior version republished, events audited (DB).
-- T-APR-01..08: Appendix A.8 constraint and transition cases for each versioned table (DB).
-- T-CARE-01 plan shows all CARE-01 fields plus simulated label (B). T-CARE-02 new approved version supersedes; old readable; immutable after submit (DB).
-- T-DASH-04 patient-marked done → clinical status unchanged; dismissing a reminder changes nothing (DB).
-- T-TASK-01 the five terminal statuses are distinct and audited (DB).
-- T-APPT-01 every item labelled "Synthetic — not a booking" with source (B).
-- T-APPT-03a reschedule or cancel → "Requested"; staff handling → never "Confirmed"; appointment row unchanged (SF DB B). T-APPT-03b `status='confirmed'` insert/update → rejected (DB).
-- T-AI-01 disclosure in onboarding and /assistant; no model request; copy never offers to answer (B).
-- T-PRIV-04 emergency contacts grant no data access (DB).
-
-**Alerts**
-- T-OPS-02a each illegal transition (table in §5) → rejected (DB).
-- T-OPS-02b routed → acknowledged with `in_app_queue` while delivery `not_configured` → allowed; with `external` → rejected (DB).
-- T-OPS-02c delivery attempt `sent`/`delivered` → rejected in prototype; without evidence → rejected everywhere (DB).
-- T-OPS-03 coordinator lowers priority → rejected; clinician with reason → allowed + audited (DB).
-- T-OPS-05 close without disposition → rejected (DB).
-- T-OPS-01 filters return only assigned patients (DB B).
-- T-AI-06 / T-OPS-04 patient-facing string scan finds no notified/reviewed/resolved claims (U).
-- T-SYM-05 saving a symptom never changes alert state (DB).
-- T-GOV-02 `origin='rule'` without rule_version_id → rejected; `origin='rule'` in prototype → rejected (DB).
-
-**NFR**
-- T-NFR-07 axe on all pages + manual assistive-tech log (B).
-- T-NFR-02 Lighthouse mobile p95 recorded (B).
-- T-NFR-10 audit rows contain no values or notes (U).
-- T-PRIV-03 storage, URLs and console contain no health data (B).
-
-### 9.1 PRD §15 reconciliation
-| PRD §15 item | Test | Release | Covered in prototype? |
-|---|---|---|---|
-| No sign-in/protected routes (AUTH-01/02) | T-AUTH-01a–c; OTP T-AUTH-02 | F / P | AUTH-01 yes; **AUTH-02 no (pilot)** |
-| Sign-out without sign-in (AUTH-03) | T-AUTH-03 | F | Yes |
-| Gestational inconsistency (ID-02/DASH-02) | T-ID-02a–e, T-DASH-02 | F | Yes |
-| AI identity hidden (AI-01) | T-AI-01; comprehension test T-AI-01b | F / P | Disclosure yes; **comprehension usability test: pilot** |
-| Vague chat (AI-02/05/08) | T-AI-02/05/08 | P | **No** |
-| Toggles/call buttons (validated dialer) | T-PROF-01 prefs persist; T-PROF-02 patient's own contacts open `tel:` with stored E.164; T-PROF-03 hospital contact action | F / P | Own contacts yes; **hospital contact no (D-06)** |
-| Persistence across sessions (SYM-02, INT-02, PRIV-03) | T-SYM-02a/b, T-INT-02, T-PRIV-03, T-SYM-02c cross-session reload | F | Yes |
-| Submit always disabled (SYM-01/02) | T-SYM-01a/b, T-SYM-02a/b | F | Yes |
-| Static insights (DASH-03) | T-SYM-06 | F | Yes (chart only; no insights) |
-| Reschedule/cancel (APPT-03) | T-APPT-03a/b; failed booking T-APPT-03c, unavailable slot T-APPT-03d, cancellation confirmation T-APPT-03e | F / P | Request states yes; **03c–e no (need scheduler, D-07)** |
-| Progress hard-coded (CARE-01/DASH-04) | T-CARE-01, T-DASH-04, T-CARE-03 no % shown | F | Yes |
-| Populated dashboard on first run (ONB-01) | T-ONB-01, T-ONB-02 | F | Yes |
-| **Regressions:** back button, deep links, logout, token expiry, new device | T-REG-01 back/deep-link, T-AUTH-03/03b, T-REG-02 new browser profile requires sign-in | F | Yes |
-| Duplicate tap/retry — symptom / booking / alert | T-INT-02 / T-APPT-03f / T-OPS-07 (manual alert idempotency key) | F / P / F | Symptom and alert yes; **booking pilot** |
-| Patient vs child records, twins | T-HAND-02 | R1 | **No** |
-| Emergency instruction despite LLM timeout or EHR down | T-SYM-04b | P | **No** (no rules/AI). Prototype proxy T-REG-03: integrations down → no false "OK", contact copy still shown |
-| No delivery/ack/resolution claims without event | T-AI-06/T-OPS-04, T-OPS-02b/c | F | Yes |
-| Rule rollback keeps triggering version on alert | T-GOV-02b | P | **No** (activation unreachable); prototype covers constraint T-GOV-02 only |
+## 9. Acceptance tests
+The complete matrix is in **Appendix B** (`.lovable/plan-test-matrix.md`): every PRD ID, the security controls (AAL, step-up, helpers, service role, isolation, approvals) and the PRD §15 regression reconciliation (B.13). No test has been run yet.
 
 ## 10. Deferred-requirement gates (summary)
 - Pilot: AUTH-02, ID-01, ID-03 full, ONB-04, CONS-02 full, SYM-04, SYM-08 activation, AI-02–10, APPT-02 full, APPT-03 full, APPT-04, OPS-03/04 full, OPS-06, GOV-02 activation, GOV-04, INT-01/02/04/05 full, PRIV-01, NFR-01/03/04/05/11/12.
@@ -476,9 +403,10 @@ The gate for each is in its row's Deps and Auth columns, and each test is define
 ---
 
 ## Appendix A. Database schema
-Appendix A (`.lovable/plan-schema-appendix.md`) and Appendix B (`.lovable/plan-test-matrix.md`) are part of Revision 8 and binding. It is kept in the companion file `.lovable/plan-schema-appendix.md` because together they exceed the size limit for a single plan file. All three files together form one consolidated Revision 8.
+Appendix A (`.lovable/plan-schema-appendix.md`) and Appendix B (`.lovable/plan-test-matrix.md`) are part of Revision 9 and binding. It is kept in the companion file `.lovable/plan-schema-appendix.md` because together they exceed the size limit for a single plan file. All three files together form one consolidated Revision 9.
 
 ## Remaining exceptions and approvals
 - **Exceptions:** X-07 (auth token in browser storage), X-08/D-26 (direct-API denials not logged), AUTH-04 PART, all PART/BLK rows in §4.
+- **Unresolved technical issues:** availability of the server-side MFA verification record (T-POC-07 / D-27); platform session inactivity enforcement (D-11); direct-API denial logging (D-26).
 - **Open approvals:** D-01, D-16, D-17, D-19, D-27 (yours or joint); D-11 verification; all clinical, ops, privacy, IT and regulatory items in §6.3.
 - **Validation status:** the schema, RLS, grants and functions are **designed only**. No schema validation or security test has run; there is no evidence yet.

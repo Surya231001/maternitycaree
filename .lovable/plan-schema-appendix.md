@@ -1,9 +1,10 @@
-# Foundation Plan Revision 8 — Appendix A: Database schema
-Part of Revision 8. Read with `.lovable/plan.md` and `.lovable/plan-test-matrix.md`. **Status: designed only — not validated, migrated or security-tested.**
+# Foundation Plan Revision 9 — Appendix A: Database schema
+Part of Revision 9. Read with `.lovable/plan.md` and `.lovable/plan-test-matrix.md`. **Status: designed only — not validated, migrated or security-tested.**
 
-Consistency reconciliation against the main plan (R8):
+Consistency reconciliation against the main plan (R8, R9). This is a **manual review, not an automated validation**:
 - Helpers are moved to the `private` schema (§3); `check_patient_access` is the only public access check.
-- The AAL matrix (§3) is applied through `private.current_aal()` in every staff policy and function. Patient policies need no AAL2.
+- The AAL matrix (§3) is applied per function: each definer function states its required AAL (column added to A.11). Patient self-service accepts AAL1; staff requires AAL2; security_admin requires AAL2 plus `private.recent_totp_stepup()`.
+- Service role is only for bootstrap, seed and cleanup scripts; adapter results are written via `record_adapter_check()` (admin, AAL2).
 - Safety review is the separate `alert_safety_reviews` table plus `alerts.safety_review_status`. `safety_reviewed` is removed from the lifecycle states.
 - `access_denials` is written by `check_patient_access`.
 - Single-role-type rule: a user cannot hold both patient and staff roles.
@@ -116,7 +117,7 @@ NULL-safe CHECKs (`authored_by NOT NULL` on all four tables):
 7. `submitted_at IS NOT NULL` for every status except draft
 8. `approval_kind = 'simulated'` (prototype)
 
-Each `A ⇒ B` is written as `NOT A OR B`; all operands are NOT NULL-tested, so no clause can evaluate to NULL. The approve, reject, publish and retire functions also verify role, AAL2 and assignment (care plans), and write an audit row.
+Each `A ⇒ B` is written as `NOT A OR B`; all operands are NOT NULL-tested, so no clause can evaluate to NULL. The approve, reject, publish and retire functions also verify role, AAL2 (all are staff actions) and assignment (care plans), and write an audit row.
 
 T-APR cases: approve with NULL approver → rejected · approver = author → rejected · unapproved row carrying an approver → rejected · retire keeps approved_by/at · reject without reason → rejected · illegal transition (e.g. draft→approved, rejected→submitted) → rejected · unlisted status value → rejected · role_grant_requests pending with decided_by, approved without decided_at, decider = requester or target → each rejected.
 
@@ -139,22 +140,28 @@ T-APR cases: approve with NULL approver → rejected · approver = author → re
 `poc_notes(id, owner_id→auth.users, body ≤ 200, seed_batch_id)`: S/I granted to authenticated; policy `owner_id = auth.uid()`. Removed at PoC close per §8.
 
 ### A.11 Function privileges
-| Function | Callable by | Internal checks |
+| Function | Callable by | Internal checks (required AAL) |
 |---|---|---|
 | private.has_role, private.is_assigned, private.current_aal | authenticated, policies only (schema not exposed; no RPC) | bound to auth.uid() |
-| public.check_patient_access(patient_id, entity_type) | authenticated | true only for self or assigned AAL2 staff; logs denials (no content) |
+| private.recent_totp_stepup() | definer callers only (not exposed) | reads auth MFA verification record for current session_id ≤ 15 min; requires platform confirmation (T-POC-07) |
+| public.check_patient_access(patient_id, entity_type) | authenticated | true only for self (AAL1) or assigned staff (AAL2); logs denials (no content) |
+| record_adapter_check(key, state, result) | authenticated | admin, AAL2; updates integration_adapters only |
 | request_safety_review, record_safety_review | authenticated | clinician/protocol_approver; reviewer ≠ closer/disposition author |
-| grant_role, request_role, decide_role_request | authenticated | security_admin; A.2 separation |
-| assign_care_team | authenticated | admin |
-| record_dating_event, confirm_dating | authenticated | patient own (unconfirmed) / assigned clinician |
-| record_consent_event | authenticated | patient own |
-| upsert_symptom_entry | authenticated | patient own; idempotency; version; writes revision |
-| submit/approve/reject/publish/retire/withdraw_version (C, P, S, R) | authenticated | A.8 roles and transitions |
-| create_simulated_alert, transition_alert, record_disposition | authenticated | assigned staff; §5 table |
+| grant_role, request_role, decide_role_request, revoke_role | authenticated | security_admin; AAL2 + step-up; A.2 separation; failed step-up audited, nothing written |
+| assign_care_team | authenticated | admin (AAL2) |
+| record_dating_event, confirm_dating | authenticated | patient own unconfirmed (AAL1) / assigned clinician (AAL2) |
+| record_consent_event | authenticated | patient own (AAL1) |
+| create_appointment_request, withdraw_appointment_request | authenticated | patient own (AAL1); handling by assigned coordinator (AAL2) |
+| upsert_contact, set_notification_prefs | authenticated | patient own (AAL1) |
+| upsert_symptom_entry | authenticated | patient own (AAL1); idempotency; version; writes revision |
+| submit/approve/reject/publish/retire/withdraw_version (C, P, S, R) | authenticated | A.8 roles and transitions (AAL2) |
+| create_simulated_alert, transition_alert, record_disposition, request_safety_review | authenticated | assigned staff; §5 table (AAL2) |
 | evaluate_rules, create_rule_alert | nobody | stubs that always raise |
-| bootstrap_security_admins | service role, once | registered project ID; dropped after use |
+| bootstrap_security_admins | service role (operator script), once | registered project ID; dropped after use |
 
-AAL enforcement: every staff-scoped policy and definer function includes `private.current_aal() = 'aal2'`. Patient-only policies do not. security_admin grant functions also require the authentication time to be within the D-27 window.
+AAL enforcement: every staff-scoped policy and function includes `private.current_aal() = 'aal2'`. Patient self-service policies and functions accept AAL1. security_admin functions also require `private.recent_totp_stepup()`; JWT `iat`/`amr` values are never relied on.
+
+**service_role column below:** the platform grants it by default, but only operator scripts (bootstrap, seed, cleanup) use it. App runtime never does.
 
 ### A.11b Grants and RLS summary
 | Table group | authenticated grants | service_role | Policies (summary) |
@@ -165,14 +172,16 @@ AAL enforcement: every staff-scoped policy and definer function includes `privat
 | content, care plans, catalogs, rules | S | ALL | patient: approved/published own only; staff at AAL2 |
 | alerts, attempts, dispositions, tasks | S (writes via functions) | ALL | assigned staff at AAL2; patient none (tasks: own S) |
 | user_roles, role_grant_requests, care_assignments | S | ALL | A.2 |
-| system_flags, delivery_capabilities, adapters, data_source_registry | S | ALL | read-only |
+| system_flags, delivery_capabilities, data_source_registry | S | ALL | read-only |
+| integration_adapters | S | ALL | read staff AAL2; write only via `record_adapter_check` |
+| privileged_action_failures (append-only: actor, action, reason, at) | none (insert via functions) | ALL | security_admin and auditor read, AAL2 |
 `anon`: no grants anywhere.
 
 All functions: `REVOKE ALL FROM PUBLIC, anon`; `SET search_path = ''`.
 
 ### A.12 Migration order
 1. value-set checks
-2. `private` schema, roles, bootstrap, helpers
+2. `private` schema, roles, bootstrap, helpers (incl. `recent_totp_stepup`, after T-POC-07)
 3. audit_log, access_denials, adapters, data_source_registry
 4. profiles, patients, care_assignments
 5. pregnancies, dating, consent, onboarding, reconciliation
