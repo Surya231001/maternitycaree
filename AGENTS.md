@@ -19,3 +19,5 @@
 - Privileged role assignment (care_team, future admin roles) is intentionally not implemented in app code; it awaits the plan's security-admin provisioning governance. Do not add a role-editing UI.
 - The single `onAuthStateChange` subscriber lives in `src/routes/__root.tsx`, filtered to SIGNED_IN/SIGNED_OUT/USER_UPDATED. Sign-out follows the four-step hygiene in `_authenticated/account.tsx` (cancel queries, clear cache, signOut, navigate with replace).
 - Root error and 404 fallbacks must stay router-free (plain `<a>`, no `Link`/`useRouter`) — they render before the router context exists.
+- Demo-mode business logic lives in `src/domain/` (pure TS store + services, tested in `src/test/demo-domain.test.ts`); `/demo/*` routes are `ssr: false` and only render/call it. Why: one tested source of rules, swappable for a database adapter later without UI rewrites; SSR would share in-memory state across visitors.
+- Demo data is in-browser memory only (never localStorage, never sent anywhere). Why: health records must not live in browser storage, and demo mode must make no backend/AI/analytics requests.

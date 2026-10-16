@@ -339,6 +339,13 @@ Full read of the 23-page Revised baseline v1.0 against the 105-ID matrix (§4), 
 
 Informational (no action): the workflow's production rollout places approved education and symptom capture in Phase 2, while the prototype Foundation builds them earlier; this is build order for a synthetic prototype, not a production phase claim, and the workflow's rollout gates still bind any live release.
 
+**PO dispositions (16 Oct 2026, master execution brief) and implementation status — demo mode only:**
+- W-01 decided: separate `triage_class` (4 values) from operational priority. Implemented in `src/domain/types.ts`/`store.ts`, queue + badges (icon + text, not colour alone); tests pass. Reconciled in the demo; Appendix A schema still needs updating before any migration. OPS-02/03 PART until backend.
+- W-02 decided: immutable patient-message presentation record (message id, version, language, exact text, channel, time, outcome; acknowledgement as separate record). Implemented and tested; queue entry is explicitly not evidence of patient presentation.
+- W-03 accepted as an intentional deviation: safety review is a separate linked record; closure requires one. Implemented and tested.
+- W-04 decided: bereavement review (mother/child) suppresses linked reminders, holds sharing, sends nothing, deletes nothing; caregiver revocation needs a second authorized person; wrong-record/caregiver-identity concerns freeze sharing immediately and need an independent resolver. Retention and family-communication policy remain configurable pending governance. Implemented and tested.
+- D-01 closed for the workflow trace. D-17, D-19, D-27 and M-PoC remain open; step-up and genesis provisioning exist only as mock harnesses.
+
 ## 7. Milestones and gates
 | M | Entry gate (all required) | Scope | Exit evidence |
 |---|---|---|---|
