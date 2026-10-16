@@ -15,7 +15,7 @@ Change log: R1 initial plan · R2 traceability, roles, rule governance · R3 PoC
 | Document | Available | Use |
 |---|---|---|
 | PRD Revised v3.0 (18 pp, "Draft for cross-functional review; not approved for clinical deployment") | Yes, all 18 pages read | Requirements baseline |
-| Workflow Revised baseline v1.0 (dated 15 Oct 2026, 23 pp) | **No** — only the original unversioned workflow (25 pp) is present | Workflow stage mapping uses PRD §5 instead → **D-01 open** |
+| Workflow Revised baseline v1.0 (dated 15 Oct 2026, 23 pp) | **Yes** — received 16 Oct 2026, all 23 pages read | Authoritative patient journey; workflow→PRD→plan trace rerun 16 Oct 2026 (see §6.4) → **D-01 trace done, closure pending PO disposition of W-01–W-04** |
 | PRD v2.0 | Yes | Superseded; history only |
 
 105 requirement IDs: AUTH-01–05, ID-01–03, ONB-01–04, CONS-01–02, DASH-01–04, CARE-01–02, SYM-01–08, MON-01–04, AI-01–10, APPT-01–05, TASK-01, RES-01–02, REF-01, OPS-01–06, HAND-01–06, MAT-01–05, NEW-01–05, PED-01–05, GOV-01–05, INT-01–05, PRIV-01–05, NFR-01–12.
@@ -298,7 +298,7 @@ UI shows the lifecycle state and each channel's delivery state side by side, e.g
 ### 6.3 Decision register
 | ID | Decision | Authority | Status | Gates |
 |---|---|---|---|---|
-| D-01 | Upload Workflow Revised v1.0; rerun workflow→PRD→plan trace | PO | **Open** (PRD received) | M1 |
+| D-01 | Upload Workflow Revised v1.0; rerun workflow→PRD→plan trace | PO | **Trace rerun 16 Oct 2026** — 4 findings (§6.4, W-01–W-04); closes when PO dispositions each finding | M1 |
 | D-16 | Approve Option A and X-01–X-03 deferrals in writing | PO | **Closed — approved by PO 16 Oct 2026** | — |
 | D-17 | Two-person security_admin; genesis pair | PO + SEC | Proposed | M1 |
 | D-19 | Synthetic isolation (§3) | SEC + IT | Proposed | M-PoC |
