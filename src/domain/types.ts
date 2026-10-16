@@ -170,7 +170,8 @@ export interface ContentAck {
   at: string;
 }
 
-export type CarePlanStatus = "draft" | "pending_approval" | "published" | "superseded" | "withdrawn";
+export type CarePlanStatus =
+  "draft" | "pending_approval" | "published" | "superseded" | "withdrawn";
 
 export interface CarePlan {
   id: string;
@@ -192,7 +193,8 @@ export interface Task {
   status: "open" | "done";
 }
 
-export type AppointmentStatus = "requested" | "forwarded_to_scheduling" | "declined" | "confirmed_by_hospital";
+export type AppointmentStatus =
+  "requested" | "forwarded_to_scheduling" | "declined" | "confirmed_by_hospital";
 
 export interface AppointmentRequest {
   id: string;
@@ -214,7 +216,8 @@ export interface Reminder {
   suppressReason?: string | undefined;
 }
 
-export type IncidentKind = "wrong_record" | "caregiver_identity" | "bereavement_mother" | "bereavement_child";
+export type IncidentKind =
+  "wrong_record" | "caregiver_identity" | "bereavement_mother" | "bereavement_child";
 
 export interface Incident {
   id: string;

@@ -33,7 +33,9 @@ function DemoHome() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {state.personas.map((p) => (
           <Panel key={p.id}>
-            <p className="text-xs font-semibold tracking-wide text-primary uppercase">{p.role.replace("_", " ")}</p>
+            <p className="text-xs font-semibold tracking-wide text-primary uppercase">
+              {p.role.replace("_", " ")}
+            </p>
             <h2 className="mt-1 text-lg">{p.name}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{BLURB[p.role]}</p>
             <button
@@ -46,7 +48,11 @@ function DemoHome() {
           </Panel>
         ))}
       </div>
-      <button type="button" className="mt-6 text-sm font-semibold text-primary underline" onClick={() => run(() => store.reset(), "Demo data reset")}>
+      <button
+        type="button"
+        className="mt-6 text-sm font-semibold text-primary underline"
+        onClick={() => run(() => store.reset(), "Demo data reset")}
+      >
         Reset demo data
       </button>
     </>
