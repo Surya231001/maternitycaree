@@ -7,8 +7,11 @@ import { supabase } from "@/integrations/supabase/client";
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async () => {
-    const { data } = await supabase.auth.getUser();
-    if (!data.user) {
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !data.user) {
+      // The cached session may be stale (revoked server-side): clear it so
+      // the rest of the app stops treating the visitor as signed in.
+      await supabase.auth.signOut();
       throw redirect({ to: "/auth" });
     }
   },
