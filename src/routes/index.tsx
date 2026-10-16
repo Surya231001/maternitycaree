@@ -1,24 +1,169 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import {
+  Baby,
+  CalendarHeart,
+  ClipboardList,
+  HeartPulse,
+  ShieldCheck,
+} from "lucide-react";
 
-// No head() here: the home route inherits title/description/og/twitter from
-// __root.tsx, and ships no og:image so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
+  head: () => ({
+    meta: [
+      { title: "Manipal Maternity CARE Companion — Care, coordinated" },
+      {
+        name: "description",
+        content:
+          "A development prototype exploring how maternity, postpartum, newborn and early pediatric care can be coordinated in one companion experience.",
+      },
+      {
+        property: "og:title",
+        content: "Manipal Maternity CARE Companion — Care, coordinated",
+      },
+      {
+        property: "og:description",
+        content:
+          "A development prototype exploring how maternity, postpartum, newborn and early pediatric care can be coordinated in one companion experience.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: Index,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
+const journeyStages = [
+  {
+    icon: HeartPulse,
+    title: "Pregnancy",
+    description:
+      "Follow the antenatal journey with visit milestones, education and check-ins shaped around each trimester.",
+  },
+  {
+    icon: ClipboardList,
+    title: "Delivery & recovery",
+    description:
+      "Support for the transition from delivery into postpartum recovery, with structured follow-up and guidance.",
+  },
+  {
+    icon: Baby,
+    title: "Newborn care",
+    description:
+      "Early-days support for feeding, sleep and newborn wellbeing as the family settles in.",
+  },
+  {
+    icon: CalendarHeart,
+    title: "Early pediatric care",
+    description:
+      "Continuity into the first 24 months, with growth check-ins and age-appropriate care topics.",
+  },
+];
+
 function Index() {
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
+    <main id="main-content" className="flex-1">
+      {/* Hero */}
+      <section className="px-4 pt-14 pb-16 sm:pt-20 sm:pb-24">
+        <div className="mx-auto w-full max-w-5xl text-center">
+          <p className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-1.5 text-xs font-semibold tracking-wide text-primary uppercase">
+            <ShieldCheck className="size-4" aria-hidden="true" />
+            Development prototype
+          </p>
+          <h1 className="mx-auto mt-6 max-w-3xl text-4xl leading-tight text-foreground sm:text-5xl md:text-6xl">
+            Maternity and pediatric care, gently coordinated
+          </h1>
+          <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-muted-foreground">
+            The Manipal Maternity CARE Companion explores how patients and care
+            teams could stay connected across pregnancy, delivery, postpartum
+            recovery, newborn care and the first 24 months of a child&apos;s
+            life.
+          </p>
+          <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <Link
+              to="/login"
+              className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-primary px-8 py-2.5 text-base font-semibold text-primary-foreground shadow-[var(--shadow-soft)] transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:w-auto"
+            >
+              Sign in to the prototype
+            </Link>
+            <a
+              href="#journey"
+              className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-border bg-card px-8 py-2.5 text-base font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:w-auto"
+            >
+              Explore the journey
+            </a>
+          </div>
+        </div>
+      </section>
+
+      {/* Journey stages */}
+      <section
+        id="journey"
+        aria-labelledby="journey-heading"
+        className="border-t border-border bg-secondary/40 px-4 py-16 sm:py-20"
+      >
+        <div className="mx-auto w-full max-w-5xl">
+          <h2
+            id="journey-heading"
+            className="text-center text-3xl text-foreground sm:text-4xl"
+          >
+            One continuous journey
+          </h2>
+          <p className="mx-auto mt-4 max-w-2xl text-center text-base leading-relaxed text-muted-foreground">
+            The companion is being designed around four connected stages of
+            care. These describe the direction of the product — the features
+            shown here are not yet operational.
+          </p>
+          <ul className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {journeyStages.map((stage) => (
+              <li
+                key={stage.title}
+                className="rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow-soft)]"
+              >
+                <div
+                  className="flex size-11 items-center justify-center rounded-xl bg-secondary text-primary"
+                  aria-hidden="true"
+                >
+                  <stage.icon className="size-6" />
+                </div>
+                <h3 className="mt-4 text-xl text-foreground">{stage.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                  {stage.description}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* Honest status */}
+      <section
+        aria-labelledby="status-heading"
+        className="px-4 py-16 sm:py-20"
+      >
+        <div className="mx-auto w-full max-w-3xl rounded-2xl border border-border bg-card p-8 text-center shadow-[var(--shadow-soft)] sm:p-10">
+          <h2
+            id="status-heading"
+            className="text-2xl text-foreground sm:text-3xl"
+          >
+            An early prototype, honestly labelled
+          </h2>
+          <p className="mt-4 text-base leading-relaxed text-muted-foreground">
+            This is a development prototype built with synthetic sample data
+            only. It is not clinically validated, it is not connected to any
+            hospital system, and it is not a substitute for care from a
+            qualified clinician. Features are added incrementally as they are
+            designed, reviewed and approved.
+          </p>
+          <div className="mt-8">
+            <Link
+              to="/login"
+              className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-8 py-2.5 text-base font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              Go to sign-in
+            </Link>
+          </div>
+        </div>
+      </section>
+    </main>
   );
 }
