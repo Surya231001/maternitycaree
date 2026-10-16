@@ -327,6 +327,18 @@ UI shows the lifecycle state and each channel's delivery state side by side, e.g
 | D-24 | RTO/RPO, restore test, runbook | IT + SEC | Open | Pilot |
 | D-25 | Metrics dictionary and baseline | PO | Open | Pilot |
 
+### 6.4 Workflow v1.0 → PRD v3.0 → plan trace (rerun 16 Oct 2026)
+Full read of the 23-page Revised baseline v1.0 against the 105-ID matrix (§4), §5 lifecycle and Appendix A schema. Everything not listed here traced clean, including: 112/India emergency config (D-06), closed-loop acknowledgement/fallback (OPS-01–06), deterministic-over-LLM boundary (AI-04/05, GOV-03), no-false-claims copy rule (AI-06), purpose-specific consent and withdrawal propagation (CONS-01/02, PRIV-02), single clinician-sourced dating service with uncertainty state (ID-02, X-06), symptom provenance/timestamps (SYM-01/03, X-05), care-plan versioning and clinician-only approval (CARE-01/02), UIP-vs-IAP-vs-administered immunization separation (PED-01/02, NEW-05), loss/NICU/multiples/transfer exceptions (HAND-06, NEW-04), non-app fallback (ONB-04), EHR source-of-truth contracts (INT-01–05, D-07), metrics/balancing measures (OPS-06, D-25), and all 13 workflow §17 sign-off items, each of which maps to an existing register entry (D-02, D-03, D-06, D-07, D-08, D-09, D-15, D-21, D-25). Material findings:
+
+| ID | Severity | Finding | Disposition needed |
+|---|---|---|---|
+| W-01 | HIGH | Workflow §13 triage model has 4 classes (Routine, Non-urgent review, Urgent clinical contact, Emergency now). Appendix A `alerts.operational_priority CHECK IN (routine, priority)` plus `clinical_severity default 'unassessed'` cannot represent them, yet OPS-02/OPS-03 are marked COV. | Reconcile the enum/mapping with the 4-class model before M5 schema finalization; clinical trigger-to-class mapping itself stays with D-02. Downgrade OPS-02/03 to PART until done. |
+| W-02 | MEDIUM | Workflow §13 "Presented" requires recording the exact patient-facing message/version, language, timestamp and direct-call action. Plan §5 `presented` only marks staff-queue insert; no ID or schema field captures the patient-facing message version. OPS-02 COV overclaims. | Add a requirement + schema field (or record a scoped exception); adjust OPS-02 status accordingly. |
+| W-03 | MEDIUM | Workflow lists "Reviewed" as a lifecycle state; the plan deliberately separates safety review into `alert_safety_reviews` (R8). Substance is covered; the lifecycle model deviates from the workflow. | PO confirms the documented deviation is accepted. |
+| W-04 | MEDIUM | Workflow §15 "Death of mother or child" (reminder suppression, account permissions, linked records, governed family communication) has no plan ID — HAND-06 covers loss/stillbirth (pregnancy events), not death after enrollment. The §15 "freeze sensitive sharing" response to wrong-record/caregiver-access concerns is also not explicit (PRIV-04 covers revocation only). | Add ID(s) at R1 scope, or record an explicit deferral. |
+
+Informational (no action): the workflow's production rollout places approved education and symptom capture in Phase 2, while the prototype Foundation builds them earlier; this is build order for a synthetic prototype, not a production phase claim, and the workflow's rollout gates still bind any live release.
+
 ## 7. Milestones and gates
 | M | Entry gate (all required) | Scope | Exit evidence |
 |---|---|---|---|
