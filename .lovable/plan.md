@@ -303,7 +303,7 @@ UI shows the lifecycle state and each channel's delivery state side by side, e.g
 | D-17 | Two-person security_admin; genesis pair | PO + SEC | Proposed | M1 |
 | D-19 | Synthetic isolation (§3) | SEC + IT | Proposed | M-PoC |
 | D-11 | Session timeout, global logout, AAL2 support, token storage | SEC | Verify in M-PoC | M1 |
-| D-27 | security_admin TOTP step-up mechanism (server-verified, 15 min), fallback design, single-role-type rule | SEC (+PO) | **Open — pending Security approval** | M1 |
+| D-27 | security_admin TOTP step-up mechanism (server-verified, 15 min), fallback design, single-role-type rule. Addendum 1: Option 2 design strengthened per Security review; Option 1 conditional on T-POC-07a–f evidence, Option 2 conditional on Security approval + T-STEP-01–13 | SEC (+PO) | **Open — pending Security approval; neither option approved or validated** | M1 |
 | D-26 | AUTH-04c option (a) or (b) | SEC + PO | Open | Pilot (exception recorded for M1) |
 | D-14 | Timezone per user, default Asia/Kolkata | PO | Proposed | M2 |
 | D-14b | Week hidden until clinician confirmation (X-06) | PO + OB | Proposed | M2 |
