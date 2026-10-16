@@ -104,8 +104,7 @@ function AccountPage() {
             role="alert"
             className="mt-10 rounded-lg border border-border bg-card p-6 text-sm text-foreground"
           >
-            Your account details could not be loaded. Please try signing out and
-            back in.
+            Your account details could not be loaded. Please try signing out and back in.
           </div>
         )}
 
@@ -120,27 +119,20 @@ function AccountPage() {
               </h2>
               <dl className="mt-4 space-y-2 text-sm">
                 <div className="flex flex-col gap-1 sm:flex-row sm:gap-4">
-                  <dt className="w-28 shrink-0 font-medium text-muted-foreground">
-                    Email
-                  </dt>
+                  <dt className="w-28 shrink-0 font-medium text-muted-foreground">Email</dt>
                   <dd className="text-foreground">{accountQuery.data.email}</dd>
                 </div>
                 <div className="flex flex-col gap-1 sm:flex-row sm:gap-4">
-                  <dt className="w-28 shrink-0 font-medium text-muted-foreground">
-                    Role
-                  </dt>
+                  <dt className="w-28 shrink-0 font-medium text-muted-foreground">Role</dt>
                   <dd className="text-foreground">
                     {accountQuery.data.roles.length > 0
-                      ? accountQuery.data.roles
-                          .map((r) => ROLE_LABELS[r] ?? r)
-                          .join(", ")
+                      ? accountQuery.data.roles.map((r) => ROLE_LABELS[r] ?? r).join(", ")
                       : "No role assigned yet"}
                   </dd>
                 </div>
               </dl>
               <p className="mt-3 text-xs text-muted-foreground">
-                Roles are assigned by the care-team administrators and cannot be
-                changed here.
+                Roles are assigned by the care-team administrators and cannot be changed here.
               </p>
 
               <form className="mt-6 space-y-4" onSubmit={handleSave}>
