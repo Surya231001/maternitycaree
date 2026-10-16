@@ -1,9 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
-  Link,
   createRootRouteWithContext,
-  useRouter,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -51,12 +49,13 @@ function NotFoundComponent() {
           Manipal Maternity CARE Companion home page below.
         </p>
         <div className="mt-8">
-          <Link
-            to="/"
+          {/* Plain anchor: this fallback can render without a router context. */}
+          <a
+            href="/"
             className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             Back to home
-          </Link>
+          </a>
         </div>
       </div>
     </main>
@@ -65,7 +64,6 @@ function NotFoundComponent() {
 
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
-  const router = useRouter();
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
@@ -82,8 +80,13 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
           <button
             type="button"
             onClick={() => {
-              router.invalidate();
-              reset();
+              // Router-free retry: this boundary can render before a router
+              // context exists, so reload instead of using router hooks.
+              try {
+                reset();
+              } catch {
+                window.location.reload();
+              }
             }}
             className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
