@@ -8,3 +8,14 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+# AGENTS.md
+
+## Architecture rules
+
+- Auth UI lives at `/auth` (email/password + Google + Lovable); `/login` is a permanent redirect kept for the M0 URL. Why: the integration-managed `_authenticated` gate redirects to `/auth`.
+- Protected pages go under `src/routes/_authenticated/`; the pathless `route.tsx` gate is client-only (`ssr: false`) because the session lives in localStorage. Never add a second gate or an SSR auth check.
+- Roles live only in `public.user_roles` (enum `app_role`), never on the profile or in user metadata; users get `patient` by default via the `handle_new_user` trigger and cannot modify roles. Why: roles in user-editable places are a privilege-escalation vector.
+- Privileged role assignment (care_team, future admin roles) is intentionally not implemented in app code; it awaits the plan's security-admin provisioning governance. Do not add a role-editing UI.
+- The single `onAuthStateChange` subscriber lives in `src/routes/__root.tsx`, filtered to SIGNED_IN/SIGNED_OUT/USER_UPDATED. Sign-out follows the four-step hygiene in `_authenticated/account.tsx` (cancel queries, clear cache, signOut, navigate with replace).
+- Root error and 404 fallbacks must stay router-free (plain `<a>`, no `Link`/`useRouter`) — they render before the router context exists.
