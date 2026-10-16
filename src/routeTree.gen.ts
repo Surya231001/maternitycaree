@@ -12,8 +12,12 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as DemoRouteImport } from './routes/demo'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
+import { Route as DemoIndexRouteImport } from './routes/demo.index'
+import { Route as DemoCareRouteImport } from './routes/demo.care'
+import { Route as DemoPatientRouteImport } from './routes/demo.patient'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -29,6 +33,11 @@ const AuthRoute = AuthRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DemoRoute = DemoRouteImport.update({
+  id: '/demo',
+  path: '/demo',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -39,45 +48,91 @@ const AuthenticatedAccountRoute = AuthenticatedAccountRouteImport.update({
   path: '/account',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const DemoIndexRoute = DemoIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => DemoRoute,
+} as any)
+const DemoCareRoute = DemoCareRouteImport.update({
+  id: '/care',
+  path: '/care',
+  getParentRoute: () => DemoRoute,
+} as any)
+const DemoPatientRoute = DemoPatientRouteImport.update({
+  id: '/patient',
+  path: '/patient',
+  getParentRoute: () => DemoRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/demo': typeof DemoRouteWithChildren
   '/login': typeof LoginRoute
   '/account': typeof AuthenticatedAccountRoute
+  '/demo/care': typeof DemoCareRoute
+  '/demo/patient': typeof DemoPatientRoute
+  '/demo/': typeof DemoIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/login': typeof LoginRoute
   '/account': typeof AuthenticatedAccountRoute
+  '/demo/care': typeof DemoCareRoute
+  '/demo/patient': typeof DemoPatientRoute
+  '/demo': typeof DemoIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
+  '/demo': typeof DemoRouteWithChildren
   '/login': typeof LoginRoute
   '/_authenticated/account': typeof AuthenticatedAccountRoute
+  '/demo/care': typeof DemoCareRoute
+  '/demo/patient': typeof DemoPatientRoute
+  '/demo/': typeof DemoIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth' | '/login' | '/account'
+  fullPaths:
+    | '/'
+    | '/auth'
+    | '/demo'
+    | '/login'
+    | '/account'
+    | '/demo/care'
+    | '/demo/patient'
+    | '/demo/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/login' | '/account'
+  to:
+    | '/'
+    | '/auth'
+    | '/login'
+    | '/account'
+    | '/demo/care'
+    | '/demo/patient'
+    | '/demo'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
     | '/auth'
+    | '/demo'
     | '/login'
     | '/_authenticated/account'
+    | '/demo/care'
+    | '/demo/patient'
+    | '/demo/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  DemoRoute: typeof DemoRouteWithChildren
   LoginRoute: typeof LoginRoute
 }
 
@@ -104,6 +159,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/demo': {
+      id: '/demo'
+      path: '/demo'
+      fullPath: '/demo'
+      preLoaderRoute: typeof DemoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
@@ -117,6 +179,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/account'
       preLoaderRoute: typeof AuthenticatedAccountRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/demo/': {
+      id: '/demo/'
+      path: '/'
+      fullPath: '/demo/'
+      preLoaderRoute: typeof DemoIndexRouteImport
+      parentRoute: typeof DemoRoute
+    }
+    '/demo/care': {
+      id: '/demo/care'
+      path: '/care'
+      fullPath: '/demo/care'
+      preLoaderRoute: typeof DemoCareRouteImport
+      parentRoute: typeof DemoRoute
+    }
+    '/demo/patient': {
+      id: '/demo/patient'
+      path: '/patient'
+      fullPath: '/demo/patient'
+      preLoaderRoute: typeof DemoPatientRouteImport
+      parentRoute: typeof DemoRoute
     }
   }
 }
@@ -132,10 +215,25 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
+interface DemoRouteChildren {
+  DemoCareRoute: typeof DemoCareRoute
+  DemoPatientRoute: typeof DemoPatientRoute
+  DemoIndexRoute: typeof DemoIndexRoute
+}
+
+const DemoRouteChildren: DemoRouteChildren = {
+  DemoCareRoute: DemoCareRoute,
+  DemoPatientRoute: DemoPatientRoute,
+  DemoIndexRoute: DemoIndexRoute,
+}
+
+const DemoRouteWithChildren = DemoRoute._addFileChildren(DemoRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  DemoRoute: DemoRouteWithChildren,
   LoginRoute: LoginRoute,
 }
 export const routeTree = rootRouteImport
