@@ -21,6 +21,7 @@ import { Route as DemoCareRouteImport } from './routes/demo.care'
 import { Route as DemoCaregiverRouteImport } from './routes/demo.caregiver'
 import { Route as DemoOpsRouteImport } from './routes/demo.ops'
 import { Route as DemoPatientRouteImport } from './routes/demo.patient'
+import { Route as ApiPublicLearnChatRouteImport } from './routes/api/public/learn-chat'
 import { Route as DemoCareIndexRouteImport } from './routes/demo.care.index'
 import { Route as DemoCareAlertsRouteImport } from './routes/demo.care.alerts'
 import { Route as DemoCareIncidentsRouteImport } from './routes/demo.care.incidents'
@@ -92,6 +93,11 @@ const DemoPatientRoute = DemoPatientRouteImport.update({
   id: '/patient',
   path: '/patient',
   getParentRoute: () => DemoRoute,
+} as any)
+const ApiPublicLearnChatRoute = ApiPublicLearnChatRouteImport.update({
+  id: '/api/public/learn-chat',
+  path: '/api/public/learn-chat',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const DemoCareIndexRoute = DemoCareIndexRouteImport.update({
   id: '/',
@@ -167,6 +173,7 @@ export interface FileRoutesByFullPath {
   '/demo/ops': typeof DemoOpsRoute
   '/demo/patient': typeof DemoPatientRouteWithChildren
   '/demo/': typeof DemoIndexRoute
+  '/api/public/learn-chat': typeof ApiPublicLearnChatRoute
   '/demo/care/alerts': typeof DemoCareAlertsRoute
   '/demo/care/incidents': typeof DemoCareIncidentsRoute
   '/demo/patient/appointments': typeof DemoPatientAppointmentsRoute
@@ -189,6 +196,7 @@ export interface FileRoutesByTo {
   '/demo/caregiver': typeof DemoCaregiverRoute
   '/demo/ops': typeof DemoOpsRoute
   '/demo': typeof DemoIndexRoute
+  '/api/public/learn-chat': typeof ApiPublicLearnChatRoute
   '/demo/care/alerts': typeof DemoCareAlertsRoute
   '/demo/care/incidents': typeof DemoCareIncidentsRoute
   '/demo/patient/appointments': typeof DemoPatientAppointmentsRoute
@@ -216,6 +224,7 @@ export interface FileRoutesById {
   '/demo/ops': typeof DemoOpsRoute
   '/demo/patient': typeof DemoPatientRouteWithChildren
   '/demo/': typeof DemoIndexRoute
+  '/api/public/learn-chat': typeof ApiPublicLearnChatRoute
   '/demo/care/alerts': typeof DemoCareAlertsRoute
   '/demo/care/incidents': typeof DemoCareIncidentsRoute
   '/demo/patient/appointments': typeof DemoPatientAppointmentsRoute
@@ -243,6 +252,7 @@ export interface FileRouteTypes {
     | '/demo/ops'
     | '/demo/patient'
     | '/demo/'
+    | '/api/public/learn-chat'
     | '/demo/care/alerts'
     | '/demo/care/incidents'
     | '/demo/patient/appointments'
@@ -265,6 +275,7 @@ export interface FileRouteTypes {
     | '/demo/caregiver'
     | '/demo/ops'
     | '/demo'
+    | '/api/public/learn-chat'
     | '/demo/care/alerts'
     | '/demo/care/incidents'
     | '/demo/patient/appointments'
@@ -291,6 +302,7 @@ export interface FileRouteTypes {
     | '/demo/ops'
     | '/demo/patient'
     | '/demo/'
+    | '/api/public/learn-chat'
     | '/demo/care/alerts'
     | '/demo/care/incidents'
     | '/demo/patient/appointments'
@@ -311,6 +323,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   DemoRoute: typeof DemoRouteWithChildren
   LoginRoute: typeof LoginRoute
+  ApiPublicLearnChatRoute: typeof ApiPublicLearnChatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -398,6 +411,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/demo/patient'
       preLoaderRoute: typeof DemoPatientRouteImport
       parentRoute: typeof DemoRoute
+    }
+    '/api/public/learn-chat': {
+      id: '/api/public/learn-chat'
+      path: '/api/public/learn-chat'
+      fullPath: '/api/public/learn-chat'
+      preLoaderRoute: typeof ApiPublicLearnChatRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/demo/care/': {
       id: '/demo/care/'
@@ -567,6 +587,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   DemoRoute: DemoRouteWithChildren,
   LoginRoute: LoginRoute,
+  ApiPublicLearnChatRoute: ApiPublicLearnChatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
