@@ -72,12 +72,7 @@ function Index() {
             months of a child&apos;s life.
           </p>
           <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <Link
-              to="/login"
-              className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-primary px-8 py-2.5 text-base font-semibold text-primary-foreground shadow-[var(--shadow-soft)] transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:w-auto"
-            >
-              Sign in to the prototype
-            </Link>
+            <SignInCta variant="hero" />
             <a
               href="#journey"
               className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-border bg-card px-8 py-2.5 text-base font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:w-auto"
@@ -137,12 +132,7 @@ function Index() {
             are designed, reviewed and approved.
           </p>
           <div className="mt-8">
-            <Link
-              to="/login"
-              className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-8 py-2.5 text-base font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              Go to sign-in
-            </Link>
+            <SignInCta />
           </div>
         </div>
       </section>
