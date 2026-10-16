@@ -76,6 +76,12 @@ function Index() {
           </p>
           <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <SignInCta variant="hero" />
+            <Link
+              to="/demo"
+              className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-primary bg-card px-8 py-2.5 text-base font-semibold text-primary transition-colors hover:bg-secondary sm:w-auto"
+            >
+              Try the synthetic demo
+            </Link>
             <a
               href="#journey"
               className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-border bg-card px-8 py-2.5 text-base font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:w-auto"
