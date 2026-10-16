@@ -6,3 +6,5 @@
 - [ ] Phase 2: move demo domain onto the database (schema update for W-01/W-02/W-04, migrations) — blocked on D-19 + M-PoC approval
 - [ ] Production step-up (D-27) and security-admin genesis (D-17) — blocked on Security approval
 - [ ] Clinical content, rules, immunization schedules — blocked on clinical approval
+
+- [ ] Learn tab AI assistant (Lovable AI): general pregnancy education + answers about using the app; open to all demo users
