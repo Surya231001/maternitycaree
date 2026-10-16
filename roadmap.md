@@ -4,4 +4,5 @@
 - [x] Add sign-up and login with Lovable Cloud; persist per-user data across sessions (user request 08:44 UTC)
   - Done: email/password + Google + Lovable sign-in at /auth; profiles + user_roles tables with trigger; /account page; RLS verified per-user
   - Note: user chose "Profile + role"; roles are read-only for users (default `patient`); care_team/admin provisioning still awaits plan governance decisions (D-19, genesis security-admin process)
-- [ ] Open plan decisions unchanged: D-01 (revised workflow v1.0 not attached), D-16 (Option A), D-19 (M-PoC agreement), D-27 (step-up design) — no further milestones started
+- [x] D-16 (Option A prototype scope) approved by user 16 Oct 2026; recorded in plan §2, §6.3, §12
+- [ ] Open plan decisions: D-01 (revised workflow v1.0 not attached — user to upload), D-17 (security-admin provisioning, needs SEC), D-19 (M-PoC agreement), D-27 (step-up design, needs SEC) — M1 still blocked; no further milestones started

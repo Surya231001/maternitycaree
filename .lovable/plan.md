@@ -23,7 +23,7 @@ Change log: R1 initial plan · R2 traceability, roles, rule governance · R3 PoC
 ## 2. Scope
 **A. Full product:** all 105 IDs across Foundation, Release 1 (delivery and fourth trimester), Release 2 (early pediatrics) and the optional controlled modules.
 
-**B. Proposed prototype scope: Option A, awaiting your explicit written approval under D-16.** M0 is separately authorized for UI-only work. Synthetic data only. It includes:
+**B. Prototype scope: Option A, approved in writing by the PO on 16 Oct 2026 (D-16 closed), including the X-01–X-03 deferrals.** M0 is separately authorized for UI-only work. Synthetic data only. It includes:
 - email/password sign-in with no public sign-up
 - consent and onboarding
 - dating (week shown only after clinician confirmation)
@@ -299,7 +299,7 @@ UI shows the lifecycle state and each channel's delivery state side by side, e.g
 | ID | Decision | Authority | Status | Gates |
 |---|---|---|---|---|
 | D-01 | Upload Workflow Revised v1.0; rerun workflow→PRD→plan trace | PO | **Open** (PRD received) | M1 |
-| D-16 | Approve Option A and X-01–X-03 deferrals in writing | PO | **Open** | M1 |
+| D-16 | Approve Option A and X-01–X-03 deferrals in writing | PO | **Closed — approved by PO 16 Oct 2026** | — |
 | D-17 | Two-person security_admin; genesis pair | PO + SEC | Proposed | M1 |
 | D-19 | Synthetic isolation (§3) | SEC + IT | Proposed | M-PoC |
 | D-11 | Session timeout, global logout, AAL2 support, token storage | SEC | Verify in M-PoC | M1 |
@@ -392,7 +392,7 @@ The gate for each is in its row's Deps and Auth columns, and each test is define
 |---|---|---|
 | M0 | **Ready, authorized** (UI only) | — |
 | M-PoC | **Ready to request approval** | Your approval; D-19 |
-| M1 | **Blocked** | PoC exit; D-01; D-16; D-17; D-27; D-11 verification; D-26 exception recorded |
+| M1 | **Blocked** | PoC exit; D-01; D-17; D-27; D-11 verification; D-26 exception recorded |
 | M2 | Blocked | M1; D-14; D-14b |
 | M3 | Blocked | M2; D-13; D-20 |
 | M4a | Blocked | M3 |
