@@ -408,5 +408,5 @@ Appendix A (`.lovable/plan-schema-appendix.md`) and Appendix B (`.lovable/plan-t
 ## Remaining exceptions and approvals
 - **Exceptions:** X-07 (auth token in browser storage), X-08/D-26 (direct-API denials not logged), AUTH-04 PART, all PART/BLK rows in §4.
 - **Unresolved technical issues:** availability of the server-side MFA verification record (T-POC-07 / D-27); platform session inactivity enforcement (D-11); direct-API denial logging (D-26).
-- **Open approvals:** D-01, D-16, D-17, D-19, D-27 (yours or joint); D-11 verification; all clinical, ops, privacy, IT and regulatory items in §6.3.
+- **Open approvals:** D-01, D-17, D-19, D-27 (yours or joint); D-11 verification; all clinical, ops, privacy, IT and regulatory items in §6.3. D-16 closed (PO approved 16 Oct 2026).
 - **Validation status:** the schema, RLS, grants and functions are **designed only**. No schema validation or security test has run; there is no evidence yet.
