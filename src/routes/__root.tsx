@@ -1,13 +1,14 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
+  Link,
   createRootRouteWithContext,
   useRouter,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -38,6 +39,57 @@ function SkipLink() {
     >
       Skip to main content
     </a>
+  );
+}
+
+// Session-aware header: signed-in users always have somewhere to go next.
+// Rendered with a stable signed-out default to avoid hydration mismatch; the
+// session is validated against the server after mount (getSession would trust
+// a stale cached session — a failed getUser also clears it client-side).
+function AppHeader() {
+  const [signedIn, setSignedIn] = useState(false);
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => setSignedIn(Boolean(data.user)));
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_IN" || event === "SIGNED_OUT") {
+        setSignedIn(Boolean(session?.user));
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const linkClass =
+    "inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-semibold whitespace-nowrap text-muted-foreground hover:bg-secondary hover:text-foreground";
+  const activeClass = "bg-secondary text-foreground";
+
+  return (
+    <header className="border-b border-border bg-card">
+      <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-2 gap-y-1 px-4 py-3 sm:px-6">
+        <Link to="/" className="mr-2 text-base font-bold text-foreground">
+          Manipal Maternity <span className="text-primary">CARE</span> Companion
+        </Link>
+        <nav aria-label="Main" className="ml-auto flex items-center gap-1">
+          <Link to="/demo" className={linkClass} activeProps={{ className: activeClass }}>
+            Demo workspace
+          </Link>
+          {signedIn ? (
+            <Link to="/account" className={linkClass} activeProps={{ className: activeClass }}>
+              Your account
+            </Link>
+          ) : (
+            <Link
+              to="/auth"
+              className="inline-flex min-h-10 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+            >
+              Sign in
+            </Link>
+          )}
+        </nav>
+      </div>
+    </header>
   );
 }
 
@@ -188,6 +240,7 @@ function RootComponent() {
       <div className="flex min-h-screen flex-col">
         <SkipLink />
         <PrototypeBanner />
+        <AppHeader />
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <Outlet />
         <footer className="mt-auto border-t border-border bg-secondary/40">
