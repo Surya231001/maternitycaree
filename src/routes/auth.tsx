@@ -47,8 +47,10 @@ function AuthPage() {
 
   // Already signed in? Go straight to the account page.
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session) navigate({ to: "/account", replace: true });
+    // Validate against the server (getSession would trust a stale cached
+    // session). A failed check also clears the stale session client-side.
+    supabase.auth.getUser().then(({ data }) => {
+      if (data.user) navigate({ to: "/account", replace: true });
     });
   }, [navigate]);
 
