@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -171,6 +171,33 @@ function AccountPage() {
               >
                 Sign out
               </Button>
+            </section>
+
+            <section
+              aria-labelledby="next-steps-heading"
+              className="rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow-soft)] sm:p-8"
+            >
+              <h2 id="next-steps-heading" className="text-xl text-foreground">
+                Where to next
+              </h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Your account and profile are saved. The working features today live in the demo
+                workspace, which uses synthetic sample data in this browser only.
+              </p>
+              <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+                <Link
+                  to="/demo"
+                  className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  Open the demo workspace
+                </Link>
+                <Link
+                  to="/"
+                  className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border bg-card px-6 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  Back to home
+                </Link>
+              </div>
             </section>
           </div>
         )}
