@@ -106,8 +106,14 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
             Back to home
           </a>
         </div>
-      </div>
-    </main>
+        </div>
+      </main>
+      <footer className="mt-auto border-t border-border bg-secondary/40">
+        <div className="mx-auto w-full max-w-5xl px-4 py-6 text-sm text-muted-foreground sm:px-6">
+          <p>{APP_NAME} — development prototype</p>
+        </div>
+      </footer>
+    </div>
   );
 }
 
