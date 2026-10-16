@@ -1,0 +1,162 @@
+# Revision 7 — Appendix A (companion to the Foundation Plan)
+
+## Appendix A. Database schema (proposed; nothing created)
+**Conventions:**
+- `id uuid pk default gen_random_uuid()`, `created_at`, `updated_at` (mutable tables only).
+- RLS on every table. GRANTs exactly as listed; `anon` gets nothing.
+- FKs `on delete restrict`.
+- Patient-data tables carry `is_synthetic boolean not null` (prototype check: true) and `seed_batch_id`.
+- Append-only tables: INSERT via definer functions or triggers only; no UPDATE/DELETE grant.
+- Approval and status columns have no column-level UPDATE grant; only transition functions change them.
+- Status columns use `text` with a per-table `CHECK (status IN (...))`, so a state that isn't listed can't be stored and approval rules can't be bypassed.
+
+### A.1 Enum-like value sets
+- **provenance:** ehr_confirmed, clinician_entered, patient_reported, caregiver_reported, device_generated, model_derived, synthetic
+- **task_status:** open, in_progress, completed, not_applicable, declined, unreachable, cancelled
+- **completion_source:** patient_marked, coordinator_confirmed, ehr_confirmed, not_applicable
+- **pregnancy_status:** active, delivered, loss, transferred, ended_other
+- **dating_method:** lmp, patient_edd, ultrasound, clinician_edd
+- **dating_confirmation:** unconfirmed, clinician_confirmed, superseded
+- **consent_event:** acknowledged, granted, withdrawn
+- **adapter_state:** simulated, not_configured, configured_unverified, connected, degraded, failed
+- **app_role:** as in §3
+
+### A.2 Identity and access
+- **system_flags**(key pk, value jsonb): SELECT authenticated; written only by migrations.
+- **profiles**(user_id pk→auth.users, display_name 1–100, locale default 'en', timezone default 'Asia/Kolkata'): own row S/U.
+- **user_roles**(user_id, role, origin, granted_by, bootstrap_batch_id, granted_at), unique(user_id, role).
+  - CHECK `(origin='bootstrap' AND granted_by IS NULL AND bootstrap_batch_id IS NOT NULL) OR (origin='grant' AND granted_by IS NOT NULL AND granted_by <> user_id AND bootstrap_batch_id IS NULL)`.
+  - SELECT: own rows; security_admin and auditor see all.
+- **role_grant_requests**(target_user_id, role, requested_by NOT NULL, status CHECK IN ('pending','approved','rejected'), decided_by, decided_at, decision_reason). CHECKs:
+  - `status <> 'pending' OR (decided_by IS NULL AND decided_at IS NULL AND decision_reason IS NULL)`
+  - `status NOT IN ('approved','rejected') OR (decided_by IS NOT NULL AND decided_at IS NOT NULL)`
+  - `status <> 'rejected' OR decision_reason IS NOT NULL`
+  - `requested_by <> target_user_id`
+  - `decided_by IS NULL OR (decided_by <> requested_by AND decided_by <> target_user_id)`
+  - Transitions: pending → approved | rejected only (trigger).
+  - SELECT: security_admin only.
+- **care_assignments**(patient_id, staff_user_id, assignment_role CHECK IN (coordinator, clinician), active, starts_at, ends_at CHECK > starts_at, assigned_by NOT NULL), partial unique on active rows. Patient sees own; staff see own; admin/auditor see all; writes via `assign_care_team()` (admin).
+- **access_denials**(actor, actor_role, patient_id, entity_type, request_id, at): append-only; auditor and security_admin read.
+
+### A.3 Patient, dating, consent, onboarding
+- **patients**(user_id unique, synthetic_mrn unique CHECK LIKE 'SYN-%', dob CHECK < current_date, blood_type, timezone): own; assigned staff read.
+- **emergency_contacts**(patient_id, name 1–100, relationship 1–50, phone_e164 CHECK E.164): trigger enforces ≤ 3. Patient CRUD own; assigned staff read; grants no access rights.
+- **notification_preferences**(patient_id pk, daily, weekly, appointment; all default false).
+- **delivery_capabilities**(channel pk, state default 'not_configured'): SELECT only.
+- **pregnancies**(patient_id, status, status_source provenance, status_changed_at), partial unique active.
+- **pregnancy_dating_events** (append-only): pregnancy_id, method, lmp_date, edd_date, scan_date, ga_at_scan_days 0–300, anchor_edd NOT NULL, entered_by, provenance, confirmation, confirmed_by, confirmed_at, supersedes_id, reason. CHECKs:
+  - method-specific inputs are present
+  - `confirmation <> 'clinician_confirmed' OR (confirmed_by IS NOT NULL AND confirmed_at IS NOT NULL)`
+  - Patients insert unconfirmed rows only; assigned clinicians confirm via function.
+- **dating_current** (view, security_invoker): returns `needs_confirmation` when no confirmed event exists.
+- **consent_notices**(code, version, language, text_hash, published_at), unique(code, version, language).
+- **consent_events** (append-only): patient_id, notice_id, purpose CHECK IN (terms, privacy_notice, research, marketing, data_sharing), event, actor, channel, at.
+- **consent_current** (view, security_invoker).
+- **consent_propagation**(consent_event_id, target, state CHECK IN (not_configured, pending, done, failed), error, at).
+- **onboarding_sections**(patient_id, section_key, state CHECK IN (not_started, in_progress, completed, skipped, declined)), unique(patient_id, section_key).
+- **reconciliation_items**(patient_id, kind, ref, status, owner): designed, unused until D-07.
+
+### A.4 Symptoms
+- **symptom_catalog_versions**: versioned (A.8).
+- **symptom_types**(catalog_version_id, code, label, scale jsonb, schema-validated).
+- **symptom_entries**(patient_id, pregnancy_id, symptom_type_id, severity_code, onset_at ≤ now(), recorded_at, recorded_tz NOT NULL, note varchar(500), entered_by, provenance, idempotency_key unique, version).
+  - Trigger: severity_code must be valid for the type, and the type's catalog version must be approved.
+  - Patient writes own via `upsert_symptom_entry()`; assigned staff read.
+- **symptom_entry_revisions** (append-only): entry_id, version, previous values incl. note, changed_by, changed_at, reason; unique(entry_id, version). Readable by the patient and assigned clinicians only.
+
+### A.5 Content
+- **content_items**(slug unique, owner_role, risk_level CHECK IN (standard, high)).
+- **content_versions**(item_id, version, language, title, body_md, source_ref NOT NULL, target_population, stage_from/to, exclusions, approved_surfaces text[], authored_by NOT NULL, submitted_at, approved_by, approved_at, rejected_by, rejected_at, rejection_reason, published_by, published_at, review_due, expires_at, retired_by, retired_at, retire_reason, status, approval_kind CHECK = 'simulated'), unique(item_id, version, language).
+- Content is immutable once status leaves draft. High-risk items require `expires_at`.
+- Patients see `status='published' AND (expires_at IS NULL OR expires_at > current_date)` only.
+- Role duties: content_editor authors, submits and withdraws. clinical_content_approver approves or rejects (≠ author) and may retire high-risk content. content_publisher publishes approved versions, retires and rolls back.
+
+### A.6 Care plan and tasks
+- **care_plans**(patient_id, pregnancy_id, clinical_owner_id NOT NULL).
+- **care_plan_versions**(care_plan_id, version, authored_by NOT NULL, submitted_at, approved_by, approved_at, rejected_by, rejected_at, rejection_reason, retired_by, retired_at, next_review_date, supersedes_version_id, status, approval_kind = 'simulated'), unique(care_plan_id, version). Approver must be an assigned clinician ≠ author.
+- **care_plan_actions**(version_id, category, title, detail, due_date, task_owner_role, task_owner_id): immutable with the version.
+- **care_tasks**(patient_id, child_id NULL reserved, plan_action_id, owner_queue, owner_id, due_at, priority, status, completion_source, provenance, idempotency_key unique).
+- **task_events** (append-only).
+- Patient reads own approved plan and own tasks, and may set `completion_source='patient_marked'` only. Assigned staff manage.
+
+### A.7 Appointments
+- **appointments**(patient_id, kind, clinician_or_service, starts_at, location_ref, booking_state, provenance CHECK = 'synthetic' in prototype, last_sync_at, created_by).
+- **appointment_requests**(appointment_id, kind CHECK IN (reschedule, cancel), requested_by NOT NULL, preferred_window tstzrange, status CHECK IN (requested, under_review, rejected, failed, withdrawn) in prototype; `confirmed` added only in the pilot schema, handled_by, handled_at, reason, idempotency_key unique). CHECKs:
+  - `status IN ('requested','withdrawn') OR (handled_by IS NOT NULL AND handled_at IS NOT NULL)`
+  - `status NOT IN ('rejected','failed') OR reason IS NOT NULL`
+- Patient: own read, insert, withdraw. Assigned coordinator handles.
+
+### A.8 Versioned tables: statuses, transitions, constraints
+Applies to content_versions (C), care_plan_versions (P), symptom_catalog_versions (S), clinical_rule_versions (R).
+
+| Table | Allowed statuses |
+|---|---|
+| C | draft, submitted, rejected, withdrawn, approved, published, superseded, retired |
+| P, S, R | draft, submitted, rejected, withdrawn, approved, superseded, retired (no `published`; R's `active` does not exist in the prototype schema) |
+
+Legal transitions (trigger compares old → new against this list; anything else raises):
+`draft→submitted` · `draft|submitted→withdrawn` · `submitted→approved|rejected` · C: `approved→published`, `published→superseded|retired`, `approved→retired`, `superseded→published` (rollback) · P/S/R: `approved→superseded|retired`, `superseded→approved` (rollback, R only after the pilot). `rejected`, `withdrawn` and `retired` are terminal.
+
+NULL-safe CHECKs (`authored_by NOT NULL` on all four tables):
+1. `status IN ('draft','submitted','rejected','withdrawn') ⇒ approved_by IS NULL AND approved_at IS NULL`
+2. `status IN ('approved','published','superseded','retired') ⇒ approved_by IS NOT NULL AND approved_at IS NOT NULL` (retirement and supersession keep the approver)
+3. `approved_by IS NULL OR approved_by <> authored_by`
+4. `status = 'rejected' ⇒ rejected_by IS NOT NULL AND rejected_at IS NOT NULL AND rejection_reason IS NOT NULL AND rejected_by <> authored_by`; `status <> 'rejected' ⇒ rejected_by IS NULL`
+5. `status = 'retired' ⇒ retired_by IS NOT NULL AND retired_at IS NOT NULL`
+6. C only: `status IN ('published','superseded') ⇒ published_by IS NOT NULL AND published_at IS NOT NULL`; `published_by IS NULL OR published_by <> authored_by`
+7. `submitted_at IS NOT NULL` for every status except draft
+8. `approval_kind = 'simulated'` (prototype)
+
+Each `A ⇒ B` is written as `NOT A OR B`; all operands are NOT NULL-tested, so no clause can evaluate to NULL. The approve, reject, publish and retire functions also verify role, AAL2 and assignment (care plans), and write an audit row.
+
+T-APR cases: approve with NULL approver → rejected · approver = author → rejected · unapproved row carrying an approver → rejected · retire keeps approved_by/at · reject without reason → rejected · illegal transition (e.g. draft→approved, rejected→submitted) → rejected · unlisted status value → rejected · role_grant_requests pending with decided_by, approved without decided_at, decider = requester or target → each rejected.
+
+### A.9 Rules, alerts, integrations, audit
+- **clinical_rules**(key unique, title, description).
+- **clinical_rule_versions**(rule_id, version, definition jsonb schema-validated NOT NULL, protocol_source NOT NULL, population, site, exclusions, units, effective_from/to, prior_version_id, rollback_version_id, patient_action jsonb, ops_response jsonb, validation_evidence_url, test_evidence_ref, next_review, A.8 approval columns), unique(rule_id, version). Content fields are immutable once submitted. No DELETE. Seed is empty.
+- **alerts**(patient_id, origin CHECK = 'manual_simulation' in prototype, rule_version_id, simulation CHECK true, operational_priority CHECK IN (routine, priority), clinical_severity default 'unassessed', state CHECK IN (§5 states), queue, assigned_to, ack_channel CHECK IN (in_app_queue, external), acknowledged_by, acknowledged_at, idempotency_key unique, created_by). CHECKs:
+  - `origin <> 'rule' OR rule_version_id IS NOT NULL`
+  - `state` at or past acknowledged ⇒ acknowledged_by, acknowledged_at and ack_channel are set
+  - prototype: `ack_channel IS NULL OR ack_channel = 'in_app_queue'`
+- **alert_events** (append-only): alert_id, from_state, to_state, actor, actor_role, reason, at.
+- **alert_delivery_attempts**(alert_id, channel, attempt_no, state CHECK IN (not_configured, queued, sent, delivered, failed), evidence_ref, at). CHECKs: `state NOT IN ('sent','delivered') OR evidence_ref IS NOT NULL`; prototype `state = 'not_configured'`.
+- **alert_dispositions**(alert_id, contact_attempted, reached, outcome CHECK IN (advice, referral, appointment, emergency_routing, no_action, other), next_owner, next_due_at, note varchar(1000), recorded_by). `closed` / `handed_off` require a row.
+- **integration_adapters**(key pk CHECK IN (ehr, abdm, sms_otp, push, booking, ai, paging), state, last_check_at, last_check_result, checked_by). CHECK `state <> 'connected' OR (last_check_at IS NOT NULL AND last_check_result IS NOT NULL)`.
+- **data_source_registry**(data_type pk, system_of_record, contract_ref, state): prototype rows are all `synthetic`.
+- **audit_log** (append-only): actor, actor_role, entity, entity_id, action, changed_fields text[], request_id, at; no values or notes. Auditor and security_admin read (AAL2).
+
+### A.10 M-PoC
+`poc_notes(id, owner_id→auth.users, body ≤ 200, seed_batch_id)`: S/I granted to authenticated; policy `owner_id = auth.uid()`. Removed at PoC close per §8.
+
+### A.11 Function privileges
+| Function | Callable by | Internal checks |
+|---|---|---|
+| current_user_has_role, current_user_assigned_to | authenticated | bound to auth.uid(); AAL2 for staff roles |
+| authorize_patient_access | authenticated | logs denials (no content) |
+| grant_role, request_role, decide_role_request | authenticated | security_admin; A.2 separation |
+| assign_care_team | authenticated | admin |
+| record_dating_event, confirm_dating | authenticated | patient own (unconfirmed) / assigned clinician |
+| record_consent_event | authenticated | patient own |
+| upsert_symptom_entry | authenticated | patient own; idempotency; version; writes revision |
+| submit/approve/reject/publish/retire/withdraw_version (C, P, S, R) | authenticated | A.8 roles and transitions |
+| create_simulated_alert, transition_alert, record_disposition | authenticated | assigned staff; §5 table |
+| evaluate_rules, create_rule_alert | nobody | stubs that always raise |
+| bootstrap_security_admins | service role, once | registered project ID; dropped after use |
+
+All functions: `REVOKE ALL FROM PUBLIC, anon`; `SET search_path = ''`.
+
+### A.12 Migration order
+1. value-set checks
+2. roles, bootstrap, helpers
+3. audit_log, access_denials, adapters, data_source_registry
+4. profiles, patients, care_assignments
+5. pregnancies, dating, consent, onboarding, reconciliation
+6. symptom catalog → entries → revisions
+7. content
+8. care plans → actions → tasks
+9. appointments → requests
+10. rules → alerts → events, attempts, dispositions
+11. security_invoker views
+12. prototype isolation constraints
+
+The production baseline (§3 isolation) is a separate future migration set.
