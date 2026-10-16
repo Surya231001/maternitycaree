@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Bot } from "lucide-react";
+import { LearnAssistant } from "@/components/demo/LearnAssistant";
 
 import { Gated, Panel, PageHeader, Pill } from "@/components/demo/kit";
 import { btnGhost } from "@/components/demo/btn";
@@ -56,12 +56,8 @@ function Learn() {
             </div>
           ))}
         </Panel>
-        <Panel title="Ask a question (AI assistant)">
-          <p className="flex items-center gap-2 text-sm">
-            <Bot className="size-4" aria-hidden /> This assistant would be AI-powered and could only
-            explain approved content. It can't diagnose or decide urgency.
-          </p>
-          <Gated>Not connected — awaiting approval. No AI requests are made.</Gated>
+        <Panel title="Ask a question (AI assistant)" className="md:col-span-2">
+          <LearnAssistant />
         </Panel>
       </div>
     </>
