@@ -1,5 +1,5 @@
-# Foundation Plan Revision 8 — Appendix B: Acceptance-test matrix
-Part of Revision 8. Read with `.lovable/plan.md` and `.lovable/plan-schema-appendix.md`. **Status: tests written, none executed.**
+# Foundation Plan Revision 9 — Appendix B: Acceptance-test matrix
+Part of Revision 9. Read with `.lovable/plan.md` and `.lovable/plan-schema-appendix.md`. **Status: tests written, none executed.**
 
 Each requirement has at least one test. Columns:
 - **Layer:** U unit · DB policy (each identity is a separately authenticated user) · SF server function · B browser · I integration · SO sign-off evidence
@@ -229,8 +229,15 @@ Deferred tests are fully specified now and run only when their release is planne
 | T-MFA-04 | AAL | Coordinator at AAL2 | Same actions | Allowed | DB SF | F-M1 |
 | T-MFA-05 | AAL | Clinician at AAL1 / AAL2 | Confirm dating; approve a plan | Denied / allowed | DB | F-M2/M4b |
 | T-MFA-06 | AAL | Admin at AAL1 / AAL2 | Assign care team | Denied / allowed | DB | F-M1 |
-| T-MFA-07 | AAL | security_admin at AAL1; at AAL2 with stale auth; at AAL2 with fresh auth | grant_role | Denied; denied (`reauth_required`); allowed | DB SF | F-M1 |
+| T-MFA-07a | Step-up | security_admin at AAL1 | grant_role | Denied | DB SF | F-M1 |
+| T-MFA-07b | Step-up | security_admin at AAL2, no TOTP verification in this session in the last 15 min | grant_role | `reauth_required`; no role row; failure audited | DB SF | F-M1 |
+| T-MFA-07c | Step-up | TOTP verified 5 min ago in this session | grant_role | Allowed | DB SF | F-M1 |
+| T-MFA-07d | Step-up | TOTP verified 16 min ago | grant_role | `reauth_required` | DB | F-M1 |
+| T-MFA-07e | Step-up | TOTP verified in session A | grant_role from session B, same user | `reauth_required` | DB | F-M1 |
+| T-MFA-07f | Step-up | Forged/edited JWT `amr`/`iat` with no server verification record | grant_role | Rejected (signature or record check) | SF DB | F-M1 |
 | T-MFA-08 | AAL | User with patient + staff roles | Grant | Rejected | DB | F-M1 |
+| T-MFA-09 | AAL per action | Patient at AAL1 | Call `upsert_symptom_entry`, `record_consent_event`, unconfirmed `record_dating_event`, `create_appointment_request`, `withdraw_appointment_request`, `upsert_contact`, `set_notification_prefs` | Each succeeds | DB SF | F-M2…M4b |
+| T-MFA-10 | AAL per action | Staff at AAL1 (coordinator, clinician, admin, content and protocol roles) | Call `transition_alert`, `create_simulated_alert`, `confirm_dating`, `approve_version`, `publish_version`, `assign_care_team`, `record_adapter_check` | Each raises `aal2_required`; nothing written | DB SF | F-M1…M5 |
 | T-HLP-01 | Helpers | Any authenticated user | RPC `private.has_role`, `private.is_assigned`, `private.current_aal` | Not found (schema not exposed) | DB | F-M1 |
 | T-HLP-02 | Helpers | Patient | `check_patient_access(random or other patient id)` | false; denial logged; no other information | DB | F-M1 |
 | T-HLP-03 | Helpers | Unassigned staff at AAL2 | `check_patient_access(any id)` | false | DB | F-M1 |
@@ -244,9 +251,13 @@ Deferred tests are fully specified now and run only when their release is planne
 | T-SEC-06 | Isolation | Seed run against another project | Run seed | Refuses | I | F-M1 |
 | T-SEC-07 | Append-only | Every role | UPDATE/DELETE on audit, events, revisions, consent, dating, denials, reviews | Denied | DB | F-M1+ |
 | T-SEC-08 | Approver roles | Product/eng account | Grant an approver role | Denied | SF | F-M1 |
+| T-SEC-10 | Service role | Repository | CI lint/grep: admin client imported anywhere outside `scripts/provision/*` | None found | U | F-M1+ |
+| T-SEC-11 | Adapter check | Admin at AAL2 | `record_adapter_check` on an adapter; then try to read patient tables in the same function | Adapter row updated; no patient access possible (function touches only integration_adapters) | DB | P (F: function exists, test against a stub key) |
+| T-SEC-12 | Adapter check | Prototype | Inspect adapters | No check has run; states not_configured/simulated; never "connected" | DB | F-M1 |
 | T-SEC-09 | Automation | — | Search the catalog for an enable path; call the evaluator | None found; raises | DB | F-M5 |
 | T-APR-01..10 | Approvals | Per Appendix A.8 | Each case listed in A.8 | Rejected / preserved as stated | DB | F-M4a/M4b/M5 |
 | T-POC-01..06 | M-PoC | PoC environment | Own read; cross read; anon; AAL1 staff; revoked token; cleanup check | As in §7 | DB SF I | M-PoC |
+| T-POC-07 | M-PoC | PoC user with TOTP enrolled | Verify TOTP; a definer function reads the server-side MFA verification record for the current session | Record readable with session id and timestamp → design confirmed; otherwise D-27 fallback is required before M1 | DB | M-PoC |
 
 ## B.13 PRD §15 regressions — reconciliation
 | PRD §15 item | Tests | Release | Status |
