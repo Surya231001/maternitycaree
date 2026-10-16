@@ -1,5 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Baby, CalendarHeart, ClipboardList, HeartPulse, ShieldCheck } from "lucide-react";
+import { useEffect, useState } from "react";
+
+import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -137,5 +140,27 @@ function Index() {
         </div>
       </section>
     </main>
+  );
+}
+
+// Session-aware sign-in affordance: shows "Go to your account" once signed in.
+// Rendered with a stable signed-out default to avoid hydration mismatch; the
+// session is read from localStorage only after mount.
+function SignInCta({ variant }: { variant?: "hero" }) {
+  const [signedIn, setSignedIn] = useState(false);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setSignedIn(Boolean(data.session)));
+  }, []);
+
+  const base =
+    "inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-8 py-2.5 text-base font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  const className =
+    variant === "hero" ? `${base} w-full shadow-[var(--shadow-soft)] sm:w-auto` : base;
+
+  return (
+    <Link to={signedIn ? "/account" : "/auth"} className={className}>
+      {signedIn ? "Go to your account" : "Sign in to the prototype"}
+    </Link>
   );
 }
