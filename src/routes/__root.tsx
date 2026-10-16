@@ -92,12 +92,12 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
           >
             Try again
           </button>
-          <Link
-            to="/"
+          <a
+            href="/"
             className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border bg-card px-6 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             Back to home
-          </Link>
+          </a>
         </div>
       </div>
     </main>
