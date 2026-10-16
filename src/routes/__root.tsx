@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
   createRootRouteWithContext,
+  useRouter,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -10,6 +11,8 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { supabase } from "@/integrations/supabase/client";
+import { Toaster } from "@/components/ui/sonner";
 
 const APP_NAME = "Manipal Maternity CARE Companion";
 const APP_DESCRIPTION =
@@ -163,6 +166,22 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const router = useRouter();
+
+  // Single app-wide auth subscriber, filtered to identity transitions so
+  // token refreshes and initial sessions don't thrash the router or cache.
+  useEffect(() => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") {
+        return;
+      }
+      router.invalidate();
+      if (event !== "SIGNED_OUT") queryClient.invalidateQueries();
+    });
+    return () => subscription.unsubscribe();
+  }, [router, queryClient]);
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -177,6 +196,7 @@ function RootComponent() {
             <p>Not a medical device. Not a substitute for advice from a qualified clinician.</p>
           </div>
         </footer>
+        <Toaster richColors position="top-center" />
       </div>
     </QueryClientProvider>
   );
