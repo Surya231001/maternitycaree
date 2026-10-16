@@ -1,6 +1,6 @@
-# Manipal Maternity CARE Companion — Foundation Plan (Revision 7, consolidated)
+# Manipal Maternity CARE Companion — Foundation Plan (Revision 8, consolidated)
 
-This document replaces Revisions 1–6. It is the only governing plan. Planning only: nothing is clinically approved, compliant, production-ready or fit for live patient use.
+Revision 8 is made of three files that together replace Revisions 1–7: this plan, `.lovable/plan-schema-appendix.md` (Appendix A) and `.lovable/plan-test-matrix.md` (Appendix B). It is the only governing plan. Planning only: nothing is clinically approved, compliant, production-ready or fit for live patient use.
 
 ## 0. Status and change log
 | Milestone | Status |
@@ -9,7 +9,7 @@ This document replaces Revisions 1–6. It is the only governing plan. Planning 
 | M-PoC | **Not authorized.** Needs your explicit approval plus agreement on D-19 |
 | M1–M5 | **Blocked** by the entry gates in §7 |
 
-Change log: R1 initial plan · R2 traceability, roles, rule governance · R3 PoC, definer functions, automation gate, dating · R4 Option A labels, no enable path, genesis pair · R5 schema appendix, NULL-safe approvals, seed/cleanup, M0 accessibility · R6 PRD v3.0 ingestion · **R7** one traceability row per ID, §15 regression reconciliation, alert lifecycle separated from delivery, explicit approval constraints, AUTH-04c kept as an open exception, per-milestone gates, consolidated document.
+Change log: R1 initial plan · R2 traceability, roles, rule governance · R3 PoC, definer functions, automation gate, dating · R4 Option A labels, no enable path, genesis pair · R5 schema appendix, NULL-safe approvals, seed/cleanup, M0 accessibility · R6 PRD v3.0 ingestion · **R7** one traceability row per ID, §15 regression reconciliation, alert lifecycle separated from delivery, explicit approval constraints, AUTH-04c kept as an open exception, per-milestone gates, consolidated document · **R8** AAL matrix per role and operation, helpers moved to a private schema, safety review as a separate record, test for every one of the 105 IDs (Appendix B), accessibility checks repeated each milestone, scope wording corrected.
 
 ## 1. Sources
 | Document | Available | Use |
@@ -23,7 +23,7 @@ Change log: R1 initial plan · R2 traceability, roles, rule governance · R3 PoC
 ## 2. Scope
 **A. Full product:** all 105 IDs across Foundation, Release 1 (delivery and fourth trimester), Release 2 (early pediatrics) and the optional controlled modules.
 
-**B. Authorized prototype = Option A (D-16 open):** synthetic data only. It includes:
+**B. Proposed prototype scope: Option A, awaiting your explicit written approval under D-16.** M0 is separately authorized for UI-only work. Synthetic data only. It includes:
 - email/password sign-in with no public sign-up
 - consent and onboarding
 - dating (week shown only after clinician confirmation)
@@ -50,12 +50,23 @@ routes/_authenticated/route.tsx             managed session gate (ssr:false)
              /staff/rules /staff/integrations /staff/audit /staff/roles                       staff roles
 ```
   Route guards are UX only. Every server function and table enforces access independently.
-- **Roles:** patient, coordinator, clinician, admin (operations), content_editor, clinical_content_approver, content_publisher, protocol_approver, auditor, security_admin, caregiver (reserved; never granted in the prototype). Product and engineering accounts can never hold an approver role. Every non-patient role requires an MFA session (`aal2`), checked inside the helper functions.
+- **Roles:** patient, coordinator, clinician, admin (operations), content_editor, clinical_content_approver, content_publisher, protocol_approver, auditor, security_admin, caregiver (reserved; never granted in the prototype). Product and engineering accounts can never hold an approver role. Assurance levels follow the AAL matrix below.
+- **AAL matrix** (AAL1 = password; AAL2 = password + TOTP). Checked by `private.current_aal()` inside the policies and definer functions:
+
+  | Role | Read | Write / transition | Notes |
+  |---|---|---|---|
+  | patient | AAL1 | AAL1 (own symptoms, consent, contacts, prefs, requests, unconfirmed dating) | AAL2 optional, never required |
+  | coordinator, clinician | AAL2 | AAL2 | AAL1 session gets 0 rows; staff writes raise `aal2_required` |
+  | admin, content roles, protocol_approver, auditor | AAL2 | AAL2 | — |
+  | security_admin | AAL2 | AAL2 **and** an authentication event within the last 15 minutes (`auth.jwt()->>'iat'` / amr) for grant, revoke and decide | re-authentication window proposed (D-27) |
+
+  A user holding both patient and staff roles is not allowed in the prototype (seed and grant both refuse), which avoids ambiguous assurance levels.
 - **Identity:** public sign-up is disabled. Synthetic accounts use `@synthetic.invalid`. Staff are provisioned by a security_admin through `grant_role()`. Nobody can grant themselves a role. Granting security_admin needs approval from a second security_admin. The last security_admin cannot be removed.
 - **Genesis pair:** two synthetic security_admins are seeded once by the seed script (service role) only when the backend's project ID equals the registered prototype ID. The bootstrap function inserts both rows in one transaction (`origin='bootstrap'`), writes audit rows, sets `bootstrap_complete`, and is dropped by the same migration. A trigger rejects any later bootstrap row. Their passwords are kept only as Cloud secrets.
 - **Sessions:** logout uses global sign-out (the refresh token is revoked), clears the query cache and replaces the navigation history. Inactivity timeout is configured in the auth provider; M-PoC verifies the actual behaviour (D-11).
 - **Database functions:**
-  - Read helpers `current_user_has_role(role)` and `current_user_assigned_to(patient)` take no user argument, use `SECURITY DEFINER STABLE SET search_path=''`, and are executable by `authenticated` only.
+  - Authorization helpers live in a **`private` schema that the Data API does not expose**: `private.has_role(role)`, `private.is_assigned(patient)`, `private.current_aal()`. They take no user argument (always bound to `auth.uid()`), use `SECURITY DEFINER STABLE SET search_path=''`, return only a boolean, and have EXECUTE granted to `authenticated` only so RLS policies can call them. They cannot be called over RPC because their schema is not exposed. Public definer functions call them internally.
+  - The only client-callable access check is `public.check_patient_access(patient_id, entity_type)`. It returns true only when the caller is that patient, or is an assigned staff member at AAL2, and logs denials. For any patient ID other than the caller's own, a patient always gets false, so it reveals nothing about anyone else's assignments.
   - Every state-changing function is `SECURITY DEFINER SET search_path=''`. It re-checks `auth.uid()`, role, AAL2 and assignment, validates input, and writes an audit row.
   - `REVOKE ALL FROM PUBLIC, anon` on everything. No dynamic SQL. Other functions are `SECURITY INVOKER`.
   - Views use `security_invoker = true`.
@@ -110,7 +121,7 @@ Codes:
 - **Status:** COV covered by design · PART partial · BLK blocked · DEF deferred · EXC excluded.
 - **Authority (Auth):** PO product owner · OB obstetrics/MFM/triage · PED pediatrics/neonatology · MH perinatal mental health · OPS clinical operations · CG clinical governance · IT integration · SEC security · PRV privacy/legal · REG regulatory.
 - **Evidence layer (Ev):** U unit · DB policy · SF server function · B browser · I integration · SO sign-off.
-- **Unique test:** each row's test ID is `T-<ID>` (e.g. T-AUTH-01). §9 details the tests that run in the prototype. Deferred tests are specified at their release, with the expected outcome stated in that row.
+- **Unique test:** every ID has full acceptance tests (precondition, action, expected result, layer, release, sign-off) in **Appendix B** (`.lovable/plan-test-matrix.md`), including the deferred Release 1, Release 2 and optional-module rows. §9 below is a summary of the prototype tests.
 
 | ID | Pri | Requirement / acceptance (abridged) | Rel | Deps | Status | Auth | Ev |
 |---|---|---|---|---|---|---|---|
@@ -225,7 +236,7 @@ Codes:
 ```text
 detected -> classified -> presented -> routed -> acknowledged -> disposition_recorded -> closed
                                                                                      \-> handed_off
-closed|handed_off -> safety_reviewed (optional)        any non-terminal -> closed only via disposition_recorded
+closed and handed_off are terminal lifecycle states. Closure is reached only through disposition_recorded.
 ```
 | Transition | Actor | Preconditions |
 |---|---|---|
@@ -236,7 +247,13 @@ closed|handed_off -> safety_reviewed (optional)        any non-terminal -> close
 | acknowledged | assigned staff | **`ack_channel='in_app_queue'`**: a named user acknowledged it inside the staff queue. Allowed whatever the delivery state. `ack_channel='external'` needs a delivery attempt in `delivered` with evidence, so it is **unreachable in the prototype** |
 | disposition_recorded | coordinator (non-clinical outcomes), clinician (any) | `alert_dispositions` row |
 | closed / handed_off | clinician; coordinator only for non-clinical outcomes | disposition exists; handed_off needs a receiving owner |
-| safety_reviewed | protocol_approver | review note |
+**Safety review is separate from the lifecycle.** It is not a lifecycle state.
+- `alerts.safety_review_status` takes one of three values: `not_required` (default), `required` or `completed`.
+- A clinician or protocol_approver sets it to `required` at any time, including after closure. This does not change `state`.
+- A protocol_approver who is neither the closer nor the disposition author completes it by inserting an append-only `alert_safety_reviews` row with findings and actions. That sets the status to `completed`.
+- Review never reopens or alters a closed alert. A reopen is a separate clinician transition with a reason.
+- Tests: T-OPS-02d (review on a closed alert keeps `state`), T-OPS-02e (reviewer = closer is rejected), T-OPS-02f (`completed` without a review row is rejected).
+
 Not allowed: skipping states, reopening without a clinician reason, and lowering priority except by a clinician with a reason (OPS-03).
 
 **Delivery attempts** (`alert_delivery_attempts`, one row per channel and attempt), separate from the lifecycle:
@@ -275,6 +292,7 @@ UI shows the lifecycle state and each channel's delivery state side by side, e.g
 | D-17 | Two-person security_admin; genesis pair | PO + SEC | Proposed | M1 |
 | D-19 | Synthetic isolation (§3) | SEC + IT | Proposed | M-PoC |
 | D-11 | Session timeout, global logout, AAL2 support, token storage | SEC | Verify in M-PoC | M1 |
+| D-27 | security_admin re-authentication window (15 min) and single-role-type rule | SEC + PO | Proposed | M1 |
 | D-26 | AUTH-04c option (a) or (b) | SEC + PO | Open | Pilot (exception recorded for M1) |
 | D-14 | Timezone per user, default Asia/Kolkata | PO | Proposed | M2 |
 | D-14b | Week hidden until clinician confirmation (X-06) | PO + OB | Proposed | M2 |
@@ -303,7 +321,7 @@ UI shows the lifecycle state and each channel's delivery state side by side, e.g
 |---|---|---|---|
 | M0 | Authorized | Design system, landing, /login shell (non-functional, labelled "Sign-in not yet connected"), banner | §8 M0 criteria; `docs/evidence/m0/` |
 | M-PoC | Your approval; D-19 agreed | Enable Cloud; `poc_notes` + owner RLS; 2 synthetic users; one auth server fn; Workers build; AAL2 check; global logout | A reads own row; B 0 rows; anon 401; AAL1 staff denied; revoked refresh token rejected; D-11 findings recorded; cleanup verified (App. A.10) |
-| M1 | PoC signed off; **D-01, D-16, D-17** closed; D-11 verified; D-26 exception recorded | Roles, bootstrap, helpers, audit, access_denials, adapters, data_source_registry, isolation constraints, gates/layouts | T-AUTH-*, T-SEC-* pass |
+| M1 | PoC signed off; **D-01, D-16, D-17** closed; **D-27** decided; D-11 verified (incl. AAL2 and re-auth claims); D-26 exception recorded | Roles, bootstrap, helpers, audit, access_denials, adapters, data_source_registry, isolation constraints, gates/layouts | T-AUTH-*, T-SEC-* pass |
 | M2 | M1 exit; **D-14, D-14b** decided | Consent, onboarding sections, pregnancies, dating | T-ID-02, T-CONS-*, T-ONB-* |
 | M3 | M2 exit; **D-13, D-20** decided | Symptom catalog (synthetic), entries, revisions, chart | T-SYM-*, T-INT-02/04 |
 | M4a | M3 exit | Profile, contacts, prefs, delivery capability, content registry, /learn, /assistant explainer | T-GOV-01, T-AI-01, T-PRIV-04 |
@@ -311,7 +329,8 @@ UI shows the lifecycle state and each channel's delivery state side by side, e.g
 | M5 | M4b exit | Assignments, queue, simulated alerts, dispositions, rule registry, audit viewer | T-OPS-*, T-GOV-02/03, T-SYM-05 |
 
 ## 8. M0 and operational criteria (consolidated from R5)
-- **M0 accessibility (WCAG 2.2 AA):**
+- **Accessibility applies to every milestone.** Each milestone's exit repeats the full WCAG 2.2 AA set below on **every route that exists at that point**, plus the §9.1 regressions for those routes. M0 covers the routes M0 actually builds: `/`, `/login` (shell), the 404 page and the error page. Later milestones add their own routes to the list.
+- **WCAG 2.2 AA criteria:**
   - axe (Playwright) shows zero serious/critical issues at 320, 375 and 1280 px.
   - Contrast: text ≥ 4.5:1; large text and UI parts ≥ 3:1, per token pair.
   - Body text ≥ 16px; 200% zoom and 320 px reflow work.
@@ -446,7 +465,7 @@ The gate for each is in its row's Deps and Auth columns, and each test is define
 |---|---|---|
 | M0 | **Ready, authorized** (UI only) | — |
 | M-PoC | **Ready to request approval** | Your approval; D-19 |
-| M1 | **Blocked** | PoC exit; D-01; D-16; D-17; D-11 verification; D-26 exception recorded |
+| M1 | **Blocked** | PoC exit; D-01; D-16; D-17; D-27; D-11 verification; D-26 exception recorded |
 | M2 | Blocked | M1; D-14; D-14b |
 | M3 | Blocked | M2; D-13; D-20 |
 | M4a | Blocked | M3 |
@@ -457,4 +476,9 @@ The gate for each is in its row's Deps and Auth columns, and each test is define
 ---
 
 ## Appendix A. Database schema
-Appendix A is part of Revision 7 and is binding. It is kept in the companion file `.lovable/plan-schema-appendix.md` because together they exceed the size limit for a single plan file. Read it with this plan; the two make up one consolidated Revision 7.
+Appendix A (`.lovable/plan-schema-appendix.md`) and Appendix B (`.lovable/plan-test-matrix.md`) are part of Revision 8 and binding. It is kept in the companion file `.lovable/plan-schema-appendix.md` because together they exceed the size limit for a single plan file. All three files together form one consolidated Revision 8.
+
+## Remaining exceptions and approvals
+- **Exceptions:** X-07 (auth token in browser storage), X-08/D-26 (direct-API denials not logged), AUTH-04 PART, all PART/BLK rows in §4.
+- **Open approvals:** D-01, D-16, D-17, D-19, D-27 (yours or joint); D-11 verification; all clinical, ops, privacy, IT and regulatory items in §6.3.
+- **Validation status:** the schema, RLS, grants and functions are **designed only**. No schema validation or security test has run; there is no evidence yet.
