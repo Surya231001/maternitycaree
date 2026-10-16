@@ -265,6 +265,19 @@ Deferred tests are fully specified now and run only when their release is planne
 | T-POC-07d | Step-up | TOTP verified in session A | Check from session B, same user | False for B | DB | M-PoC |
 | T-POC-07e | Step-up | Session revoked (global logout) after verification | Check with the old token | Rejected (token invalid and/or claim row gone) | DB SF | M-PoC |
 | T-POC-07f | Step-up | Any result | Record the platform auth version and observed table definition | Evidence stored in `docs/evidence/poc/`; D-27 decided by Security from it | SO | M-PoC |
+| T-STEP-01 | Step-up record | Option 2 built | Call `record_stepup` directly with a forged/altered signature | Rejected; nothing inserted; failure audited without payload | DB | M1 (after D-27 approval) |
+| T-STEP-02 | Step-up record | Option 2 built | Re-play a previously issued nonce | Rejected (unique nonce); nothing inserted | DB | M1 |
+| T-STEP-03 | Step-up record | Consumed step-up | Attempt a second privileged action on the same record | `reauth_required`; nothing written | DB SF | M1 |
+| T-STEP-04 | Step-up record | Step-up issued 16 min ago | Attempt the privileged action | `reauth_required`; nothing written | DB SF | M1 |
+| T-STEP-05 | Step-up record | Step-up issued in session A | Use it from session B, same user | `reauth_required`; nothing written | DB SF | M1 |
+| T-STEP-06 | Step-up record | Step-up issued to user A | Present it as user B | `reauth_required`; nothing written | DB SF | M1 |
+| T-STEP-07 | Step-up scope | Step-up issued for `grant_role` | Spend it on `revoke_role` or `decide_role_request` | Rejected (action mismatch); nothing written | DB SF | M1 |
+| T-STEP-08 | Session validation | Step-up issued, then global logout / session revoked | Attempt the privileged action with the old token and record | Rejected at session re-validation; nothing written | DB SF | M1 |
+| T-STEP-09 | Atomicity | One valid step-up, two concurrent privileged requests | Fire both simultaneously | Exactly one succeeds; the other gets `reauth_required`; one audit row each | DB SF | M1 |
+| T-STEP-10 | Rollback | Valid step-up, privileged action fails mid-transaction (e.g. self-grant guard) | Attempt the action, then retry after fixing input | First attempt: nothing written and step-up **not** consumed; retry succeeds | DB SF | M1 |
+| T-STEP-11 | Server verification | Client reports TOTP success without the server verify call | Call `record_stepup`/privileged action on that basis | No record exists; `reauth_required`; no path trusts a client-side flag | SF | M1 |
+| T-STEP-12 | Fail closed | Auth service / session-validation endpoint unavailable | Attempt step-up and any privileged action | All fail closed (`reauth_required`/`service_unavailable`); nothing written; failures audited | SF I | M1 |
+| T-STEP-13 | Rate limit | 6th `stepUp()` attempt within 10 minutes | Attempt step-up repeatedly | Rejected before any auth-service call; failure audited | SF | M1 |
 
 ## B.13 PRD §15 regressions — reconciliation
 | PRD §15 item | Tests | Release | Status |
