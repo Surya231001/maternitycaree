@@ -34,9 +34,8 @@ export function currentDating(records: DatingRecord[], patientId: string) {
 }
 
 export function latestConsent(state: DemoState, patientId: string, policyId: string) {
-  return state.consents
-    .filter((c) => c.patientId === patientId && c.policyId === policyId)
-    .sort((a, b) => b.at.localeCompare(a.at))[0];
+  // Records are appended chronologically, so the last one is current.
+  return state.consents.filter((c) => c.patientId === patientId && c.policyId === policyId).at(-1);
 }
 
 export function hasActiveConsent(state: DemoState, patientId: string, policyId: string) {
@@ -162,12 +161,12 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
     // Symptoms
     submitSymptom: (
       actorId: string,
-      input: { patientId: string; symptom: string; severity: SelfReportedSeverity; onsetAt: string; notes?: string; correctionOf?: string },
+      input: { patientId: string; symptom: string; severity: SelfReportedSeverity; onsetAt: string; notes?: string | undefined; correctionOf?: string | undefined },
     ) =>
       mutate((s) => {
         const a = actorOf(s, actorId, ["patient"]);
         requireView(s, a, input.patientId);
-        const mother = linkedIds(s, input.patientId)[0];
+        const mother = linkedIds(s, input.patientId)[0]!;
         if (!hasActiveConsent(s, mother, "cp-symptoms"))
           throw new ValidationError("Turn on symptom sharing in Consent before logging symptoms.");
         if (!input.symptom.trim()) throw new ValidationError("Describe the symptom.");
@@ -445,7 +444,7 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
       mutate((s) => {
         const a = actorOf(s, actorId, ["patient", "caregiver", "clinician", "operations"]);
         if (a.role === "patient" || a.role === "clinician") requireView(s, a, patientId);
-        if (a.role === "caregiver" && !s.caregiverLinks.some((l) => l.caregiverId === a.id && l.patientId === linkedIds(s, patientId)[0]))
+        if (a.role === "caregiver" && !s.caregiverLinks.some((l) => l.caregiverId === a.id && l.patientId === linkedIds(s, patientId)[0]!))
           throw new AccessError("You are not linked to this record.");
         if (!description.trim()) throw new ValidationError("Describe the concern.");
         const ids = linkedIds(s, patientId);

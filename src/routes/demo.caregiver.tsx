@@ -40,7 +40,7 @@ function Caregiver() {
           <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => {
             e.preventDefault();
             const f = new FormData(e.currentTarget);
-            run(() => store.reportConcern(me.id, linked[0].patientId, "wrong_record", f.get("d") as string), "Sharing paused for review");
+            run(() => store.reportConcern(me.id, linked[0]!.patientId, "wrong_record", f.get("d") as string), "Sharing paused for review");
           }}>
             <Field label="Report a wrong or mixed-up record" htmlFor="d"><input id="d" name="d" required className={inputCls} /></Field>
             <button className={btnDanger}>Report</button>

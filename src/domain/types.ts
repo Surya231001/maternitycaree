@@ -9,7 +9,7 @@ export interface Persona {
   sessionId: string;
   revoked: boolean;
   /** Patient personas: their own mother record. */
-  patientId?: string;
+  patientId?: string | undefined;
   /** Clinicians: assigned patient records. */
   assignedPatientIds?: string[];
 }
@@ -21,7 +21,7 @@ export interface PatientRecord {
   id: string;
   kind: RecordKind;
   displayName: string;
-  motherId?: string;
+  motherId?: string | undefined;
   careException: CareException;
   bereavementReview: boolean;
   sharingHold: boolean;
@@ -63,7 +63,7 @@ export interface DatingRecord {
   anchorDate: string;
   recordedAt: string;
   recordedBy: string;
-  note?: string;
+  note?: string | undefined;
 }
 
 export type SelfReportedSeverity = "mild" | "moderate" | "severe";
@@ -77,7 +77,7 @@ export interface SymptomEntry {
   recordedAt: string;
   recordedBy: string;
   notes: string;
-  correctionOf?: string;
+  correctionOf?: string | undefined;
 }
 
 /** W-01: clinical triage class, separate from operational priority. */
@@ -95,13 +95,13 @@ export interface AlertEvent {
   at: string;
   actorId: string;
   type: "queued" | "triage_set" | "priority_set" | "acknowledged" | "escalated" | "closed";
-  detail?: string;
+  detail?: string | undefined;
 }
 
 export interface Alert {
   id: string;
   patientId: string;
-  symptomEntryId?: string;
+  symptomEntryId?: string | undefined;
   /** null = not yet assessed by a clinician. Never set automatically. */
   triageClass: TriageClass | null;
   priority: OperationalPriority;
@@ -134,8 +134,8 @@ export interface SafetyMessage {
 export interface MessagePresentation {
   readonly id: string;
   readonly patientId: string;
-  readonly symptomEntryId?: string;
-  readonly alertId?: string;
+  readonly symptomEntryId?: string | undefined;
+  readonly alertId?: string | undefined;
   readonly messageId: string;
   readonly version: number;
   readonly language: string;
@@ -179,7 +179,7 @@ export interface CarePlan {
   status: CarePlanStatus;
   items: string[];
   authorId: string;
-  approverId?: string;
+  approverId?: string | undefined;
   updatedAt: string;
 }
 
@@ -202,7 +202,7 @@ export interface AppointmentRequest {
   reason: string;
   status: AppointmentStatus;
   createdAt: string;
-  confirmationRef?: string;
+  confirmationRef?: string | undefined;
 }
 
 export interface Reminder {
@@ -211,7 +211,7 @@ export interface Reminder {
   title: string;
   category: "pregnancy" | "postpartum" | "newborn" | "general";
   suppressed: boolean;
-  suppressReason?: string;
+  suppressReason?: string | undefined;
 }
 
 export type IncidentKind = "wrong_record" | "caregiver_identity" | "bereavement_mother" | "bereavement_child";
@@ -224,7 +224,7 @@ export interface Incident {
   description: string;
   at: string;
   status: "open" | "resolved";
-  proposedAction?: { type: "revoke_caregiver_access"; proposedBy: string };
+  proposedAction?: { type: "revoke_caregiver_access"; proposedBy: string } | undefined;
   resolution?: { by: string; decision: "lift_hold" | "keep_hold"; at: string };
 }
 
@@ -242,7 +242,7 @@ export interface AuditEvent {
   action: string;
   entity: string;
   entityId: string;
-  detail?: string;
+  detail?: string | undefined;
 }
 
 export interface Integration {

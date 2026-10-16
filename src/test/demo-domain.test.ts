@@ -57,7 +57,7 @@ describe("symptoms, triage and messages", () => {
     const a = symptom(s);
     s.submitSymptom("p-lakshmi", { patientId: "m-2", symptom: "Mild headache", severity: "mild", onsetAt: "2026-10-16T05:00:00Z", correctionOf: a.entry.id });
     expect(s.getState().symptoms).toHaveLength(2);
-    expect(s.getState().symptoms[0].symptom).toBe("Headache");
+    expect(s.getState().symptoms[0]!.symptom).toBe("Headache");
   });
   it("records the exact message text, version and language, frozen", () => {
     const s = mk();
@@ -80,8 +80,8 @@ describe("symptoms, triage and messages", () => {
     const s = mk();
     const { alert } = symptom(s);
     s.setTriage("p-meera", alert.id, tc);
-    expect(s.getState().alerts[0].triageClass).toBe(tc);
-    expect(s.getState().alerts[0].priority).toBe("standard");
+    expect(s.getState().alerts[0]!.triageClass).toBe(tc);
+    expect(s.getState().alerts[0]!.priority).toBe("standard");
   });
   it("lifecycle: closure requires acknowledgement and a separate safety review", () => {
     const s = mk();
@@ -94,7 +94,7 @@ describe("symptoms, triage and messages", () => {
     s.setTriage("p-meera", alert.id, "non_urgent_review");
     s.recordSafetyReview("p-meera", alert.id, "follow_up_required", "Called patient");
     s.closeAlert("p-meera", alert.id);
-    expect(s.getState().alerts[0].status).toBe("closed");
+    expect(s.getState().alerts[0]!.status).toBe("closed");
     expect(s.getState().reviews).toHaveLength(1);
   });
   it("unassigned clinician cannot triage", () => {
@@ -127,7 +127,7 @@ describe("appointments", () => {
     const r = s.requestAppointment("p-asha", { patientId: "m-1", kind: "booking", preferredDate: "2026-11-01", reason: "" });
     s.forwardAppointment("p-neha", r.id);
     expect(() => s.confirmAppointment("p-neha", r.id)).toThrow(IntegrationUnavailableError);
-    expect(s.getState().appointments[0].status).toBe("forwarded_to_scheduling");
+    expect(s.getState().appointments[0]!.status).toBe("forwarded_to_scheduling");
   });
 });
 
@@ -156,7 +156,7 @@ describe("bereavement and sensitive sharing", () => {
     s.proposeCaregiverRevocation("p-meera", inc.id);
     expect(() => s.approveCaregiverRevocation("p-meera", inc.id)).toThrow(/second/);
     s.approveCaregiverRevocation("p-sam", inc.id);
-    expect(s.getState().caregiverLinks[0].active).toBe(false);
+    expect(s.getState().caregiverLinks[0]!.active).toBe(false);
   });
   it("wrong-record concern freezes caregiver sharing immediately", () => {
     const s = mk();
