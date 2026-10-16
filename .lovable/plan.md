@@ -132,7 +132,7 @@ Codes:
 - **Status:** COV covered by design · PART partial · BLK blocked · DEF deferred · EXC excluded.
 - **Authority (Auth):** PO product owner · OB obstetrics/MFM/triage · PED pediatrics/neonatology · MH perinatal mental health · OPS clinical operations · CG clinical governance · IT integration · SEC security · PRV privacy/legal · REG regulatory.
 - **Evidence layer (Ev):** U unit · DB policy · SF server function · B browser · I integration · SO sign-off.
-- **Unique test:** every ID has full acceptance tests (precondition, action, expected result, layer, release, sign-off) in **Appendix B** (`.lovable/plan-test-matrix.md`), including the deferred Release 1, Release 2 and optional-module rows. §9 below is a summary of the prototype tests.
+- **Unique test:** every ID has full acceptance tests (precondition, action, expected result, layer, release, sign-off) in **Appendix B** (`.lovable/plan-test-matrix.md`), including the deferred Release 1, Release 2 and optional-module rows. §9 points to it.
 
 | ID | Pri | Requirement / acceptance (abridged) | Rel | Deps | Status | Auth | Ev |
 |---|---|---|---|---|---|---|---|
@@ -340,7 +340,7 @@ UI shows the lifecycle state and each channel's delivery state side by side, e.g
 | M5 | M4b exit | Assignments, queue, simulated alerts, dispositions, rule registry, audit viewer | T-OPS-*, T-GOV-02/03, T-SYM-05 |
 
 ## 8. M0 and operational criteria (consolidated from R5)
-- **Accessibility applies to every milestone.** Each milestone's exit repeats the full WCAG 2.2 AA set below on **every route that exists at that point**, plus the §9.1 regressions for those routes. M0 covers the routes M0 actually builds: `/`, `/login` (shell), the 404 page and the error page. Later milestones add their own routes to the list.
+- **Accessibility applies to every milestone.** Each milestone's exit repeats the full WCAG 2.2 AA set below on **every route that exists at that point**, plus the Appendix B.13 regressions for those routes. M0 covers the routes M0 actually builds: `/`, `/login` (shell), the 404 page and the error page. Later milestones add their own routes to the list.
 - **WCAG 2.2 AA criteria:**
   - axe (Playwright) shows zero serious/critical issues at 320, 375 and 1280 px.
   - Contrast: text ≥ 4.5:1; large text and UI parts ≥ 3:1, per token pair.
