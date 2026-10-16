@@ -15,9 +15,24 @@ export function PageHeader({ title, intro }: { title: string; intro?: ReactNode 
   );
 }
 
-export function Panel({ title, children, className, actions }: { title?: string; children: ReactNode; className?: string; actions?: ReactNode }) {
+export function Panel({
+  title,
+  children,
+  className,
+  actions,
+}: {
+  title?: string;
+  children: ReactNode;
+  className?: string;
+  actions?: ReactNode;
+}) {
   return (
-    <section className={cn("rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-soft)]", className)}>
+    <section
+      className={cn(
+        "rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-soft)]",
+        className,
+      )}
+    >
       {(title || actions) && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           {title && <h2 className="text-xl text-foreground">{title}</h2>}
@@ -29,7 +44,13 @@ export function Panel({ title, children, className, actions }: { title?: string;
   );
 }
 
-export function Pill({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "info" | "warn" | "danger" | "ok" }) {
+export function Pill({
+  children,
+  tone = "neutral",
+}: {
+  children: ReactNode;
+  tone?: "neutral" | "info" | "warn" | "danger" | "ok";
+}) {
   const tones = {
     neutral: "bg-secondary text-secondary-foreground border-border",
     info: "bg-accent text-accent-foreground border-border",
@@ -37,7 +58,16 @@ export function Pill({ children, tone = "neutral" }: { children: ReactNode; tone
     danger: "bg-destructive text-destructive-foreground border-destructive",
     ok: "bg-primary/10 text-primary border-primary/30",
   };
-  return <span className={cn("inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold", tones[tone])}>{children}</span>;
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold",
+        tones[tone],
+      )}
+    >
+      {children}
+    </span>
+  );
 }
 
 export function TriageBadge({ value }: { value: TriageClass | null }) {
@@ -58,7 +88,11 @@ export function TriageBadge({ value }: { value: TriageClass | null }) {
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">{children}</p>;
+  return (
+    <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
+      {children}
+    </p>
+  );
 }
 
 export function Gated({ children }: { children: ReactNode }) {
@@ -73,11 +107,17 @@ export function RequireRole({ roles, children }: { roles: Role[]; children: Reac
   const { me } = useDemo();
   if (me.revoked || !roles.includes(me.role)) {
     return (
-      <div role="alert" className="mx-auto max-w-lg rounded-xl border border-border bg-card p-6 text-center">
+      <div
+        role="alert"
+        className="mx-auto max-w-lg rounded-xl border border-border bg-card p-6 text-center"
+      >
         <Lock className="mx-auto size-8 text-muted-foreground" aria-hidden />
         <h1 className="mt-3 text-2xl">Access not permitted</h1>
         <p className="mt-2 text-muted-foreground">
-          {me.revoked ? "This demo account's access has been revoked." : "Your current demo role can't open this area."} Switch persona above.
+          {me.revoked
+            ? "This demo account's access has been revoked."
+            : "Your current demo role can't open this area."}{" "}
+          Switch persona above.
         </p>
       </div>
     );
@@ -88,7 +128,17 @@ export function RequireRole({ roles, children }: { roles: Role[]; children: Reac
 export const inputCls =
   "min-h-11 w-full rounded-lg border border-input bg-background px-3 py-2 text-base text-foreground focus-visible:outline-2 focus-visible:outline-ring";
 
-export function Field({ label, htmlFor, hint, children }: { label: string; htmlFor: string; hint?: string; children: ReactNode }) {
+export function Field({
+  label,
+  htmlFor,
+  hint,
+  children,
+}: {
+  label: string;
+  htmlFor: string;
+  hint?: string;
+  children: ReactNode;
+}) {
   return (
     <div className="space-y-1">
       <label htmlFor={htmlFor} className="block text-sm font-semibold text-foreground">

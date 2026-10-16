@@ -22,7 +22,11 @@ export const PLAN_LABEL: Record<CarePlanStatus, string> = {
   withdrawn: "Withdrawn",
 };
 
-const fmt = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" });
+const fmt = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
+  dateStyle: "medium",
+  timeStyle: "short",
+});
 const fmtDate = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium" });
 /** All times shown in India Standard Time; stored as UTC ISO strings. */
 export const formatDateTime = (iso: string) => `${fmt.format(new Date(iso))} IST`;

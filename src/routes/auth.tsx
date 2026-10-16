@@ -103,10 +103,7 @@ function AuthPage() {
   }
 
   return (
-    <main
-      id="main-content"
-      className="flex flex-1 items-center justify-center px-4 py-14 sm:py-20"
-    >
+    <main id="main-content" className="flex flex-1 items-center justify-center px-4 py-14 sm:py-20">
       <div className="w-full max-w-md">
         <div className="rounded-2xl border border-border bg-card p-8 shadow-[var(--shadow-soft)] sm:p-10">
           <div
@@ -120,8 +117,8 @@ function AuthPage() {
             <div className="mt-6 text-center">
               <h1 className="text-3xl text-foreground">Check your email</h1>
               <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-                We sent a confirmation link to <strong>{email}</strong>. Open it to
-                activate your account, then come back and sign in.
+                We sent a confirmation link to <strong>{email}</strong>. Open it to activate your
+                account, then come back and sign in.
               </p>
               <Button
                 type="button"
@@ -150,8 +147,8 @@ function AuthPage() {
                 role="status"
                 className="mt-6 rounded-lg border border-border bg-accent px-4 py-3 text-sm font-medium text-accent-foreground"
               >
-                Prototype accounts use synthetic sample data only. Do not enter real
-                patient information.
+                Prototype accounts use synthetic sample data only. Do not enter real patient
+                information.
               </div>
 
               <form className="mt-6 space-y-5" onSubmit={handleSubmit}>
@@ -204,11 +201,7 @@ function AuthPage() {
                 )}
 
                 <Button type="submit" className="min-h-11 w-full" disabled={busy}>
-                  {busy
-                    ? "Please wait…"
-                    : mode === "sign-in"
-                      ? "Sign in"
-                      : "Create account"}
+                  {busy ? "Please wait…" : mode === "sign-in" ? "Sign in" : "Create account"}
                 </Button>
               </form>
 
@@ -266,4 +259,3 @@ function AuthPage() {
     </main>
   );
 }
-

@@ -13,7 +13,10 @@ function Consent() {
   const pid = me.patientId!;
   return (
     <>
-      <PageHeader title="Consent" intro="You can change optional choices at any time. Every change is recorded with its policy version." />
+      <PageHeader
+        title="Consent"
+        intro="You can change optional choices at any time. Every change is recorded with its policy version."
+      />
       <div className="space-y-4">
         {state.consentPolicies.map((p) => {
           const last = latestConsent(state, pid, p.id);
@@ -21,19 +24,55 @@ function Consent() {
           const outdated = last?.decision === "granted" && last.version !== p.version;
           const hist = state.consents.filter((c) => c.patientId === pid && c.policyId === p.id);
           return (
-            <Panel key={p.id} title={`${p.title} (v${p.version})`} actions={active ? <Pill tone="ok">On</Pill> : <Pill>Off</Pill>}>
+            <Panel
+              key={p.id}
+              title={`${p.title} (v${p.version})`}
+              actions={active ? <Pill tone="ok">On</Pill> : <Pill>Off</Pill>}
+            >
               <p className="text-muted-foreground">{p.summary}</p>
-              {outdated && <p className="mt-2"><Pill tone="warn">Policy updated — please review and agree again</Pill></p>}
+              {outdated && (
+                <p className="mt-2">
+                  <Pill tone="warn">Policy updated — please review and agree again</Pill>
+                </p>
+              )}
               <div className="mt-3 flex gap-2">
-                {!active && <button className={btn} onClick={() => run(() => store.setConsent(me.id, p.id, "granted"), "Consent recorded")}>Agree to v{p.version}</button>}
-                {active && !p.required && <button className={btnGhost} onClick={() => run(() => store.setConsent(me.id, p.id, "withdrawn"), "Consent withdrawn")}>Withdraw</button>}
-                {p.required && <span className="text-sm text-muted-foreground">Required to use the prototype.</span>}
+                {!active && (
+                  <button
+                    className={btn}
+                    onClick={() =>
+                      run(() => store.setConsent(me.id, p.id, "granted"), "Consent recorded")
+                    }
+                  >
+                    Agree to v{p.version}
+                  </button>
+                )}
+                {active && !p.required && (
+                  <button
+                    className={btnGhost}
+                    onClick={() =>
+                      run(() => store.setConsent(me.id, p.id, "withdrawn"), "Consent withdrawn")
+                    }
+                  >
+                    Withdraw
+                  </button>
+                )}
+                {p.required && (
+                  <span className="text-sm text-muted-foreground">
+                    Required to use the prototype.
+                  </span>
+                )}
               </div>
               {hist.length > 0 && (
                 <details className="mt-3 text-sm">
-                  <summary className="cursor-pointer font-semibold">History ({hist.length})</summary>
+                  <summary className="cursor-pointer font-semibold">
+                    History ({hist.length})
+                  </summary>
                   <ul className="mt-2 space-y-1">
-                    {hist.map((h) => <li key={h.id}>{h.decision} v{h.version} — {formatDateTime(h.at)}</li>)}
+                    {hist.map((h) => (
+                      <li key={h.id}>
+                        {h.decision} v{h.version} — {formatDateTime(h.at)}
+                      </li>
+                    ))}
                   </ul>
                 </details>
               )}

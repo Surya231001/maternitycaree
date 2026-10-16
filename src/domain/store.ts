@@ -27,16 +27,18 @@ const DATING_RANK: Record<DatingSource, number> = { clinician_confirmed: 3, ultr
 export function currentDating(records: DatingRecord[], patientId: string) {
   const list = records
     .filter((r) => r.patientId === patientId)
-    .sort((a, b) => DATING_RANK[b.source] - DATING_RANK[a.source] || b.recordedAt.localeCompare(a.recordedAt));
+    .sort(
+      (a, b) =>
+        DATING_RANK[b.source] - DATING_RANK[a.source] || b.recordedAt.localeCompare(a.recordedAt),
+    );
   const top = list[0];
   if (!top) return null;
   return { record: top, confirmed: top.source === "clinician_confirmed", history: list };
 }
 
 export function latestConsent(state: DemoState, patientId: string, policyId: string) {
-  return state.consents
-    .filter((c) => c.patientId === patientId && c.policyId === policyId)
-    .sort((a, b) => b.at.localeCompare(a.at))[0];
+  // Records are appended chronologically, so the last one is current.
+  return state.consents.filter((c) => c.patientId === patientId && c.policyId === policyId).at(-1);
 }
 
 export function hasActiveConsent(state: DemoState, patientId: string, policyId: string) {
@@ -53,7 +55,12 @@ function linkedIds(state: DemoState, patientId: string) {
 }
 
 /** Relationship-based access; never trusts a browser-supplied patient ID alone. */
-export function canViewPatient(state: DemoState, actor: Persona, patientId: string, area: "clinical" | "operational" = "clinical") {
+export function canViewPatient(
+  state: DemoState,
+  actor: Persona,
+  patientId: string,
+  area: "clinical" | "operational" = "clinical",
+) {
   if (actor.revoked) return false;
   const rec = state.patients.find((p) => p.id === patientId);
   if (!rec) return false;
@@ -65,7 +72,9 @@ export function canViewPatient(state: DemoState, actor: Persona, patientId: stri
       const motherRec = state.patients.find((p) => p.id === mother)!;
       if (motherRec.sharingHold || rec.sharingHold || motherRec.bereavementReview) return false;
       if (!hasActiveConsent(state, mother, "cp-caregiver")) return false;
-      return state.caregiverLinks.some((l) => l.caregiverId === actor.id && l.patientId === mother && l.active);
+      return state.caregiverLinks.some(
+        (l) => l.caregiverId === actor.id && l.patientId === mother && l.active,
+      );
     }
     case "clinician":
       return !!actor.assignedPatientIds?.includes(patientId);
@@ -76,7 +85,11 @@ export function canViewPatient(state: DemoState, actor: Persona, patientId: stri
   }
 }
 
-export function visiblePatients(state: DemoState, actor: Persona, area: "clinical" | "operational" = "clinical") {
+export function visiblePatients(
+  state: DemoState,
+  actor: Persona,
+  area: "clinical" | "operational" = "clinical",
+) {
   return state.patients.filter((p) => canViewPatient(state, actor, p.id, area));
 }
 
@@ -87,7 +100,7 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
   let seq = 0;
   const id = (p: string) => `${p}-${Date.now().toString(36)}-${++seq}`;
 
-  const mutate = <T,>(fn: (s: DemoState) => T): T => {
+  const mutate = <T>(fn: (s: DemoState) => T): T => {
     const draft = structuredClone(state);
     const out = fn(draft);
     state = draft;
@@ -96,15 +109,30 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
   };
   const actorOf = (s: DemoState, actorId: string, roles?: Role[]) => {
     const a = s.personas.find((p) => p.id === actorId);
-    if (!a || a.revoked) throw new AccessError("This account's access has been revoked or does not exist.");
-    if (roles && !roles.includes(a.role)) throw new AccessError("Your role is not permitted to do this.");
+    if (!a || a.revoked)
+      throw new AccessError("This account's access has been revoked or does not exist.");
+    if (roles && !roles.includes(a.role))
+      throw new AccessError("Your role is not permitted to do this.");
     return a;
   };
-  const audit = (s: DemoState, actorId: string, action: string, entity: string, entityId: string, detail?: string) => {
+  const audit = (
+    s: DemoState,
+    actorId: string,
+    action: string,
+    entity: string,
+    entityId: string,
+    detail?: string,
+  ) => {
     s.audit.unshift({ id: id("au"), at: now(), actorId, action, entity, entityId, detail });
   };
-  const requireView = (s: DemoState, a: Persona, patientId: string, area: "clinical" | "operational" = "clinical") => {
-    if (!canViewPatient(s, a, patientId, area)) throw new AccessError("You don't have access to this record.");
+  const requireView = (
+    s: DemoState,
+    a: Persona,
+    patientId: string,
+    area: "clinical" | "operational" = "clinical",
+  ) => {
+    if (!canViewPatient(s, a, patientId, area))
+      throw new AccessError("You don't have access to this record.");
   };
   const alertOf = (s: DemoState, a: Persona, alertId: string) => {
     const al = s.alerts.find((x) => x.id === alertId);
@@ -112,8 +140,12 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
     requireView(s, a, al.patientId);
     return al;
   };
-  const pushEvent = (al: Alert, actorId: string, type: Alert["events"][number]["type"], detail?: string) =>
-    al.events.push({ at: now(), actorId, type, detail });
+  const pushEvent = (
+    al: Alert,
+    actorId: string,
+    type: Alert["events"][number]["type"],
+    detail?: string,
+  ) => al.events.push({ at: now(), actorId, type, detail });
 
   return {
     getState: () => state,
@@ -124,7 +156,8 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
     reset: () => mutate((s) => Object.assign(s, buildFixtures())),
     switchPersona: (personaId: string) =>
       mutate((s) => {
-        if (!s.personas.some((p) => p.id === personaId)) throw new ValidationError("Unknown persona.");
+        if (!s.personas.some((p) => p.id === personaId))
+          throw new ValidationError("Unknown persona.");
         s.currentPersonaId = personaId;
       }),
 
@@ -136,14 +169,35 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
         if (!policy) throw new ValidationError("Unknown consent policy.");
         if (policy.required && decision === "withdrawn")
           throw new ValidationError("This agreement is required to use the prototype.");
-        const rec = { id: id("con"), patientId: a.patientId!, policyId, version: policy.version, decision, at: now(), actorId };
+        const rec = {
+          id: id("con"),
+          patientId: a.patientId!,
+          policyId,
+          version: policy.version,
+          decision,
+          at: now(),
+          actorId,
+        };
         s.consents.push(rec);
-        audit(s, actorId, `consent_${decision}`, "consent", rec.id, `${policyId} v${policy.version}`);
+        audit(
+          s,
+          actorId,
+          `consent_${decision}`,
+          "consent",
+          rec.id,
+          `${policyId} v${policy.version}`,
+        );
         return rec;
       }),
 
     // Dating
-    recordDating: (actorId: string, patientId: string, source: DatingSource, anchorDate: string, note?: string) =>
+    recordDating: (
+      actorId: string,
+      patientId: string,
+      source: DatingSource,
+      anchorDate: string,
+      note?: string,
+    ) =>
       mutate((s) => {
         const a = actorOf(s, actorId, ["patient", "clinician"]);
         requireView(s, a, patientId);
@@ -153,7 +207,15 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
           throw new ValidationError("Enter a valid date.");
         if (s.patients.find((p) => p.id === patientId)?.kind !== "mother")
           throw new ValidationError("Pregnancy dating applies to the mother's record.");
-        const r: DatingRecord = { id: id("d"), patientId, source, anchorDate, recordedAt: now(), recordedBy: actorId, note };
+        const r: DatingRecord = {
+          id: id("d"),
+          patientId,
+          source,
+          anchorDate,
+          recordedAt: now(),
+          recordedBy: actorId,
+          note,
+        };
         s.dating.push(r);
         audit(s, actorId, "dating_recorded", "dating", r.id, source);
         return r;
@@ -162,40 +224,89 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
     // Symptoms
     submitSymptom: (
       actorId: string,
-      input: { patientId: string; symptom: string; severity: SelfReportedSeverity; onsetAt: string; notes?: string; correctionOf?: string },
+      input: {
+        patientId: string;
+        symptom: string;
+        severity: SelfReportedSeverity;
+        onsetAt: string;
+        notes?: string | undefined;
+        correctionOf?: string | undefined;
+      },
     ) =>
       mutate((s) => {
         const a = actorOf(s, actorId, ["patient"]);
         requireView(s, a, input.patientId);
-        const mother = linkedIds(s, input.patientId)[0];
+        const mother = linkedIds(s, input.patientId)[0]!;
         if (!hasActiveConsent(s, mother, "cp-symptoms"))
           throw new ValidationError("Turn on symptom sharing in Consent before logging symptoms.");
         if (!input.symptom.trim()) throw new ValidationError("Describe the symptom.");
-        if (Number.isNaN(Date.parse(input.onsetAt))) throw new ValidationError("Enter when it started.");
-        if (Date.parse(input.onsetAt) > Date.parse(now())) throw new ValidationError("Start time can't be in the future.");
-        if (input.correctionOf && !s.symptoms.some((e) => e.id === input.correctionOf && e.patientId === input.patientId))
+        if (Number.isNaN(Date.parse(input.onsetAt)))
+          throw new ValidationError("Enter when it started.");
+        if (Date.parse(input.onsetAt) > Date.parse(now()))
+          throw new ValidationError("Start time can't be in the future.");
+        if (
+          input.correctionOf &&
+          !s.symptoms.some((e) => e.id === input.correctionOf && e.patientId === input.patientId)
+        )
           throw new ValidationError("Original entry not found.");
         const entry = {
-          id: id("sx"), patientId: input.patientId, symptom: input.symptom.trim(), severity: input.severity,
-          onsetAt: new Date(input.onsetAt).toISOString(), recordedAt: now(), recordedBy: actorId,
-          notes: input.notes?.trim() ?? "", correctionOf: input.correctionOf,
+          id: id("sx"),
+          patientId: input.patientId,
+          symptom: input.symptom.trim(),
+          severity: input.severity,
+          onsetAt: new Date(input.onsetAt).toISOString(),
+          recordedAt: now(),
+          recordedBy: actorId,
+          notes: input.notes?.trim() ?? "",
+          correctionOf: input.correctionOf,
         };
         s.symptoms.push(entry);
         // Every entry is queued for human review. No automatic triage (prototype automation gate).
         const alert: Alert = {
-          id: id("al"), patientId: input.patientId, symptomEntryId: entry.id, triageClass: null, priority: "standard",
-          status: "open", createdAt: now(), queuePresentedAt: now(), events: [],
+          id: id("al"),
+          patientId: input.patientId,
+          symptomEntryId: entry.id,
+          triageClass: null,
+          priority: "standard",
+          status: "open",
+          createdAt: now(),
+          queuePresentedAt: now(),
+          events: [],
         };
         pushEvent(alert, "system", "queued");
         s.alerts.push(alert);
-        const msg = s.messages.find((m) => m.id === "MSG-EMERGENCY-FALLBACK" && m.language === "en")!;
+        const msg = s.messages.find(
+          (m) => m.id === "MSG-EMERGENCY-FALLBACK" && m.language === "en",
+        )!;
         const pres: MessagePresentation = Object.freeze({
-          id: id("mp"), patientId: input.patientId, symptomEntryId: entry.id, alertId: alert.id, messageId: msg.id,
-          version: msg.version, language: msg.language, text: msg.text, channel: "in_app", presentedAt: now(), outcome: "displayed",
+          id: id("mp"),
+          patientId: input.patientId,
+          symptomEntryId: entry.id,
+          alertId: alert.id,
+          messageId: msg.id,
+          version: msg.version,
+          language: msg.language,
+          text: msg.text,
+          channel: "in_app",
+          presentedAt: now(),
+          outcome: "displayed",
         });
         s.presentations.push(pres);
-        audit(s, actorId, input.correctionOf ? "symptom_corrected" : "symptom_recorded", "symptom", entry.id);
-        audit(s, actorId, "safety_message_presented", "message_presentation", pres.id, `${msg.id} v${msg.version} ${msg.language}`);
+        audit(
+          s,
+          actorId,
+          input.correctionOf ? "symptom_corrected" : "symptom_recorded",
+          "symptom",
+          entry.id,
+        );
+        audit(
+          s,
+          actorId,
+          "safety_message_presented",
+          "message_presentation",
+          pres.id,
+          `${msg.id} v${msg.version} ${msg.language}`,
+        );
         return { entry, alert, presentation: pres };
       }),
     acknowledgeMessage: (actorId: string, presentationId: string) =>
@@ -213,7 +324,8 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
     setTriage: (actorId: string, alertId: string, triageClass: TriageClass) =>
       mutate((s) => {
         const a = actorOf(s, actorId, ["clinician"]);
-        if (!TRIAGE_CLASSES.includes(triageClass)) throw new ValidationError("Unknown triage class.");
+        if (!TRIAGE_CLASSES.includes(triageClass))
+          throw new ValidationError("Unknown triage class.");
         const al = alertOf(s, a, alertId);
         if (al.status === "closed") throw new ValidationError("Alert is closed.");
         al.triageClass = triageClass;
@@ -234,7 +346,8 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
       mutate((s) => {
         const a = actorOf(s, actorId, ["clinician"]);
         const al = alertOf(s, a, alertId);
-        if (al.status !== "open") throw new ValidationError("Only open alerts can be acknowledged.");
+        if (al.status !== "open")
+          throw new ValidationError("Only open alerts can be acknowledged.");
         al.status = "acknowledged";
         pushEvent(al, actorId, "acknowledged");
         audit(s, actorId, "alert_acknowledged", "alert", alertId);
@@ -249,13 +362,25 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
         pushEvent(al, actorId, "escalated", reason);
         audit(s, actorId, "alert_escalated", "alert", alertId, reason);
       }),
-    recordSafetyReview: (actorId: string, alertId: string, decision: SafetyReview["decision"], rationale: string) =>
+    recordSafetyReview: (
+      actorId: string,
+      alertId: string,
+      decision: SafetyReview["decision"],
+      rationale: string,
+    ) =>
       mutate((s) => {
         const a = actorOf(s, actorId, ["clinician"]);
         const al = alertOf(s, a, alertId);
         if (al.triageClass === null) throw new ValidationError("Set a triage class before review.");
         if (!rationale.trim()) throw new ValidationError("Rationale is required.");
-        const r: SafetyReview = { id: id("rv"), alertId, reviewerId: actorId, decision, rationale: rationale.trim(), at: now() };
+        const r: SafetyReview = {
+          id: id("rv"),
+          alertId,
+          reviewerId: actorId,
+          decision,
+          rationale: rationale.trim(),
+          at: now(),
+        };
         s.reviews.push(r);
         audit(s, actorId, "safety_review_recorded", "safety_review", r.id, decision);
         return r;
@@ -265,7 +390,8 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
         const a = actorOf(s, actorId, ["clinician"]);
         const al = alertOf(s, a, alertId);
         if (al.status === "open") throw new ValidationError("Acknowledge the alert first.");
-        if (!s.reviews.some((r) => r.alertId === alertId)) throw new ValidationError("A safety review record is required before closure.");
+        if (!s.reviews.some((r) => r.alertId === alertId))
+          throw new ValidationError("A safety review record is required before closure.");
         al.status = "closed";
         pushEvent(al, actorId, "closed");
         audit(s, actorId, "alert_closed", "alert", alertId);
@@ -276,8 +402,15 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
       mutate((s) => {
         const a = actorOf(s, actorId, ["patient"]);
         const c = s.content.find((x) => x.id === contentId);
-        if (!c || c.status !== "approved_non_clinical") throw new ValidationError("This content is not available yet.");
-        s.contentAcks.push({ id: id("ca"), contentId, version: c.version, patientId: a.patientId!, at: now() });
+        if (!c || c.status !== "approved_non_clinical")
+          throw new ValidationError("This content is not available yet.");
+        s.contentAcks.push({
+          id: id("ca"),
+          contentId,
+          version: c.version,
+          patientId: a.patientId!,
+          at: now(),
+        });
         audit(s, actorId, "content_acknowledged", "content", contentId, `v${c.version}`);
       }),
 
@@ -288,8 +421,20 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
         requireView(s, a, patientId);
         const clean = items.map((i) => i.trim()).filter(Boolean);
         if (!clean.length) throw new ValidationError("Add at least one item.");
-        const version = Math.max(0, ...s.carePlans.filter((p) => p.patientId === patientId).map((p) => p.version)) + 1;
-        const plan = { id: id("plan"), patientId, version, status: "draft" as const, items: clean, authorId: actorId, updatedAt: now() };
+        const version =
+          Math.max(
+            0,
+            ...s.carePlans.filter((p) => p.patientId === patientId).map((p) => p.version),
+          ) + 1;
+        const plan = {
+          id: id("plan"),
+          patientId,
+          version,
+          status: "draft" as const,
+          items: clean,
+          authorId: actorId,
+          updatedAt: now(),
+        };
         s.carePlans.push(plan);
         audit(s, actorId, "care_plan_drafted", "care_plan", plan.id, `v${version}`);
         return plan;
@@ -308,7 +453,8 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
       mutate((s) => {
         const a = actorOf(s, actorId, ["clinician"]);
         const p = s.carePlans.find((x) => x.id === planId);
-        if (!p || p.status !== "pending_approval") throw new ValidationError("Plan is not awaiting approval.");
+        if (!p || p.status !== "pending_approval")
+          throw new ValidationError("Plan is not awaiting approval.");
         requireView(s, a, p.patientId);
         if (p.authorId === actorId) throw new AccessError("A different clinician must approve.");
         s.carePlans.forEach((o) => {
@@ -323,7 +469,8 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
       mutate((s) => {
         const a = actorOf(s, actorId, ["clinician"]);
         const p = s.carePlans.find((x) => x.id === planId);
-        if (!p || p.status !== "published") throw new ValidationError("Only published plans can be withdrawn.");
+        if (!p || p.status !== "published")
+          throw new ValidationError("Only published plans can be withdrawn.");
         requireView(s, a, p.patientId);
         p.status = "withdrawn";
         p.updatedAt = now();
@@ -336,7 +483,10 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
         const a = actorOf(s, actorId);
         const t = s.tasks.find((x) => x.id === taskId);
         if (!t) throw new ValidationError("Task not found.");
-        const ok = (t.owner === "patient" && a.role === "patient") || (t.owner === "operations" && a.role === "operations") || (t.owner === "clinician" && a.role === "clinician");
+        const ok =
+          (t.owner === "patient" && a.role === "patient") ||
+          (t.owner === "operations" && a.role === "operations") ||
+          (t.owner === "clinician" && a.role === "clinician");
         if (!ok) throw new AccessError("This task belongs to a different team.");
         requireView(s, a, t.patientId, a.role === "operations" ? "operational" : "clinical");
         t.status = "done";
@@ -344,12 +494,26 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
       }),
 
     // Appointments
-    requestAppointment: (actorId: string, input: { patientId: string; kind: AppointmentRequest["kind"]; preferredDate: string; reason: string }) =>
+    requestAppointment: (
+      actorId: string,
+      input: {
+        patientId: string;
+        kind: AppointmentRequest["kind"];
+        preferredDate: string;
+        reason: string;
+      },
+    ) =>
       mutate((s) => {
         const a = actorOf(s, actorId, ["patient"]);
         requireView(s, a, input.patientId);
-        if (Number.isNaN(Date.parse(input.preferredDate))) throw new ValidationError("Choose a preferred date.");
-        const r: AppointmentRequest = { id: id("ap"), ...input, status: "requested", createdAt: now() };
+        if (Number.isNaN(Date.parse(input.preferredDate)))
+          throw new ValidationError("Choose a preferred date.");
+        const r: AppointmentRequest = {
+          id: id("ap"),
+          ...input,
+          status: "requested",
+          createdAt: now(),
+        };
         s.appointments.push(r);
         audit(s, actorId, "appointment_requested", "appointment", r.id, input.kind);
         return r;
@@ -358,7 +522,8 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
       mutate((s) => {
         actorOf(s, actorId, ["operations"]);
         const r = s.appointments.find((x) => x.id === apptId);
-        if (!r || r.status !== "requested") throw new ValidationError("Only new requests can be forwarded.");
+        if (!r || r.status !== "requested")
+          throw new ValidationError("Only new requests can be forwarded.");
         r.status = "forwarded_to_scheduling";
         audit(s, actorId, "appointment_forwarded", "appointment", apptId);
       }),
@@ -374,7 +539,9 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
       actorOf(state, actorId, ["operations"]);
       const integ = state.integrations.find((i) => i.id === "int-sched")!;
       if (integ.state !== ("connected" as string))
-        throw new IntegrationUnavailableError("Scheduling system is not connected, so a confirmation can't be recorded.");
+        throw new IntegrationUnavailableError(
+          "Scheduling system is not connected, so a confirmation can't be recorded.",
+        );
       void apptId;
     },
 
@@ -387,7 +554,10 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
         p.careException = exception;
         if (exception === "pregnancy_loss" || exception === "stillbirth") {
           s.reminders.forEach((r) => {
-            if (linkedIds(s, patientId).includes(r.patientId) && (r.category === "pregnancy" || r.category === "newborn")) {
+            if (
+              linkedIds(s, patientId).includes(r.patientId) &&
+              (r.category === "pregnancy" || r.category === "newborn")
+            ) {
               r.suppressed = true;
               r.suppressReason = exception;
             }
@@ -397,7 +567,12 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
       }),
 
     // W-04: bereavement review
-    openBereavementReview: (actorId: string, patientId: string, subject: "mother" | "child", description: string) =>
+    openBereavementReview: (
+      actorId: string,
+      patientId: string,
+      subject: "mother" | "child",
+      description: string,
+    ) =>
       mutate((s) => {
         const a = actorOf(s, actorId, ["clinician"]);
         requireView(s, a, patientId);
@@ -413,10 +588,26 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
             r.suppressReason = "bereavement_review";
           }
         });
-        const kind: IncidentKind = subject === "mother" ? "bereavement_mother" : "bereavement_child";
-        const inc = { id: id("inc"), kind, patientIds: ids, reportedBy: actorId, description, at: now(), status: "open" as const };
+        const kind: IncidentKind =
+          subject === "mother" ? "bereavement_mother" : "bereavement_child";
+        const inc = {
+          id: id("inc"),
+          kind,
+          patientIds: ids,
+          reportedBy: actorId,
+          description,
+          at: now(),
+          status: "open" as const,
+        };
         s.incidents.push(inc);
-        audit(s, actorId, "bereavement_review_opened", "incident", inc.id, "reminders suppressed; sharing held; no notifications sent");
+        audit(
+          s,
+          actorId,
+          "bereavement_review_opened",
+          "incident",
+          inc.id,
+          "reminders suppressed; sharing held; no notifications sent",
+        );
         return inc;
       }),
     proposeCaregiverRevocation: (actorId: string, incidentId: string) =>
@@ -432,7 +623,8 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
         actorOf(s, actorId, ["clinician", "security_admin"]);
         const inc = s.incidents.find((x) => x.id === incidentId);
         if (!inc?.proposedAction) throw new ValidationError("Nothing proposed.");
-        if (inc.proposedAction.proposedBy === actorId) throw new AccessError("A second authorized person must approve.");
+        if (inc.proposedAction.proposedBy === actorId)
+          throw new AccessError("A second authorized person must approve.");
         s.caregiverLinks.forEach((l) => {
           if (inc.patientIds.includes(l.patientId)) l.active = false;
         });
@@ -441,16 +633,34 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
       }),
 
     // W-04: wrong-record / caregiver identity concern
-    reportConcern: (actorId: string, patientId: string, kind: "wrong_record" | "caregiver_identity", description: string) =>
+    reportConcern: (
+      actorId: string,
+      patientId: string,
+      kind: "wrong_record" | "caregiver_identity",
+      description: string,
+    ) =>
       mutate((s) => {
         const a = actorOf(s, actorId, ["patient", "caregiver", "clinician", "operations"]);
         if (a.role === "patient" || a.role === "clinician") requireView(s, a, patientId);
-        if (a.role === "caregiver" && !s.caregiverLinks.some((l) => l.caregiverId === a.id && l.patientId === linkedIds(s, patientId)[0]))
+        if (
+          a.role === "caregiver" &&
+          !s.caregiverLinks.some(
+            (l) => l.caregiverId === a.id && l.patientId === linkedIds(s, patientId)[0]!,
+          )
+        )
           throw new AccessError("You are not linked to this record.");
         if (!description.trim()) throw new ValidationError("Describe the concern.");
         const ids = linkedIds(s, patientId);
         ids.forEach((pid) => (s.patients.find((x) => x.id === pid)!.sharingHold = true));
-        const inc = { id: id("inc"), kind, patientIds: ids, reportedBy: actorId, description: description.trim(), at: now(), status: "open" as const };
+        const inc = {
+          id: id("inc"),
+          kind,
+          patientIds: ids,
+          reportedBy: actorId,
+          description: description.trim(),
+          at: now(),
+          status: "open" as const,
+        };
         s.incidents.push(inc);
         audit(s, actorId, "sensitive_sharing_hold_applied", "incident", inc.id, kind);
         return inc;
@@ -460,12 +670,16 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
         actorOf(s, actorId, ["clinician", "security_admin"]);
         const inc = s.incidents.find((x) => x.id === incidentId);
         if (!inc || inc.status !== "open") throw new ValidationError("Incident not open.");
-        if (inc.reportedBy === actorId) throw new AccessError("The reporter cannot resolve their own incident.");
+        if (inc.reportedBy === actorId)
+          throw new AccessError("The reporter cannot resolve their own incident.");
         if (decision === "lift_hold" && inc.kind.startsWith("bereavement"))
           throw new ValidationError("Bereavement holds stay in place pending governance policy.");
         inc.status = "resolved";
         inc.resolution = { by: actorId, decision, at: now() };
-        if (decision === "lift_hold") inc.patientIds.forEach((pid) => (s.patients.find((x) => x.id === pid)!.sharingHold = false));
+        if (decision === "lift_hold")
+          inc.patientIds.forEach(
+            (pid) => (s.patients.find((x) => x.id === pid)!.sharingHold = false),
+          );
         audit(s, actorId, "incident_resolved", "incident", incidentId, decision);
       }),
 
@@ -487,8 +701,13 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
         t.revoked = false;
         audit(s, actorId, "access_restored", "persona", targetId, "mock harness");
       }),
-    recordAudit: (actorId: string, action: string, entity: string, entityId: string, detail?: string) =>
-      mutate((s) => audit(s, actorId, action, entity, entityId, detail)),
+    recordAudit: (
+      actorId: string,
+      action: string,
+      entity: string,
+      entityId: string,
+      detail?: string,
+    ) => mutate((s) => audit(s, actorId, action, entity, entityId, detail)),
   };
 }
 

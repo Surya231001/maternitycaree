@@ -29,9 +29,15 @@ export const Route = createFileRoute("/demo")({
   head: () => ({
     meta: [
       { title: "Demo workspace — Manipal Maternity CARE Companion" },
-      { name: "description", content: "Synthetic-data demo of patient, care-team, operations and admin workflows." },
+      {
+        name: "description",
+        content: "Synthetic-data demo of patient, care-team, operations and admin workflows.",
+      },
       { property: "og:title", content: "Demo workspace — Manipal Maternity CARE Companion" },
-      { property: "og:description", content: "Synthetic-data demo of patient, care-team, operations and admin workflows." },
+      {
+        property: "og:description",
+        content: "Synthetic-data demo of patient, care-team, operations and admin workflows.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
@@ -65,8 +71,13 @@ function DemoLayout() {
               </option>
             ))}
           </select>
-          <span className="text-xs text-muted-foreground">Persona switching is a demo convenience, not real sign-in.</span>
-          <Link to="/demo" className="ml-auto text-sm font-semibold text-primary underline-offset-4 hover:underline">
+          <span className="text-xs text-muted-foreground">
+            Persona switching is a demo convenience, not real sign-in.
+          </span>
+          <Link
+            to="/demo"
+            className="ml-auto text-sm font-semibold text-primary underline-offset-4 hover:underline"
+          >
             All workspaces
           </Link>
         </div>

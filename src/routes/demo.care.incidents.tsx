@@ -8,8 +8,16 @@ export const Route = createFileRoute("/demo/care/incidents")({ component: Incide
 function Incidents() {
   return (
     <>
-      <PageHeader title="Sharing & bereavement incidents" intro="Holds apply immediately. Lifting a hold or revoking access needs a different authorized person than the reporter or proposer." />
-      <div className="mb-4"><Gated>Family communications and retention rules await governance approval; nothing is sent and nothing is deleted.</Gated></div>
+      <PageHeader
+        title="Sharing & bereavement incidents"
+        intro="Holds apply immediately. Lifting a hold or revoking access needs a different authorized person than the reporter or proposer."
+      />
+      <div className="mb-4">
+        <Gated>
+          Family communications and retention rules await governance approval; nothing is sent and
+          nothing is deleted.
+        </Gated>
+      </div>
       <IncidentList />
     </>
   );
