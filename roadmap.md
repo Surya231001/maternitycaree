@@ -7,4 +7,4 @@
 - [ ] Production step-up (D-27) and security-admin genesis (D-17) — blocked on Security approval
 - [ ] Clinical content, rules, immunization schedules — blocked on clinical approval
 
-- [ ] Learn tab AI assistant (Lovable AI): general pregnancy education + answers about using the app; open to all demo users
+- [x] Learn tab AI assistant (Lovable AI): general pregnancy education + answers about using the app; open to all demo users
