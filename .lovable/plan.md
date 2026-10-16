@@ -67,7 +67,7 @@ routes/_authenticated/route.tsx             managed session gate (ssr:false)
   2. The privileged function (e.g. `grant_role`) calls `private.recent_totp_stepup()`. That function reads the **server-side auth record** of MFA verifications for the caller's current session id (`auth.mfa_amr_claims`, where `session_id` matches the JWT `session_id`, `authentication_method='totp'`, and `created_at > now() - interval '15 minutes'`). It also confirms the session row still exists and is not revoked. JWT `iat`/`amr` values are never used as the proof.
   3. **Failure:** raise `reauth_required`, write nothing (no partial grant), audit the failed attempt (actor, action, reason; no payload). The UI then prompts for a TOTP challenge and lets the user retry.
   4. **Freshness:** 15 minutes from the verification time, checked at execution time. A step-up is per session, never shared across sessions.
-  5. **Platform dependency:** read access to the MFA verification record from a definer function must be confirmed in M-PoC (T-POC-07). If it isn't available, D-27 needs an alternative (a dedicated short-lived step-up record written by a server function after server-side factor verification) before M1.
+  5. **Not yet validated.** The check on that record's `created_at` is unreliable: repeat verification probably doesn't change it. Appendix A.13 compares Option 1 (the platform record, only if T-POC-07a–e pass) with Option 2 (a server-verified, HMAC-signed step-up record, recommended). D-27 stays open pending Security approval.
   Tests: T-MFA-07a–f.
 
   A user holding both patient and staff roles is not allowed in the prototype (seed and grant both refuse), which avoids ambiguous assurance levels.
