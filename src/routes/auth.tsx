@@ -265,5 +265,3 @@ function AuthPage() {
   );
 }
 
-// Referenced so the toast import is used for future feedback; errors render inline.
-void toast;
