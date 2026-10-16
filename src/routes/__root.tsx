@@ -69,9 +69,16 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   }, [error]);
 
   return (
-    <main id="main-content" className="flex min-h-[70vh] items-center justify-center px-4 py-16">
-      <div className="max-w-md text-center">
-        <h1 className="text-3xl text-foreground">This page didn&apos;t load</h1>
+    // A root error replaces the entire shell, so this fallback renders its
+    // own banner and footer to keep every page consistently labelled.
+    <div className="flex min-h-screen flex-col">
+      <PrototypeBanner />
+      <main
+        id="main-content"
+        className="flex flex-1 items-center justify-center px-4 py-16"
+      >
+        <div className="max-w-md text-center">
+          <h1 className="text-3xl text-foreground">This page didn&apos;t load</h1>
         <p className="mt-4 text-base text-muted-foreground">
           Something went wrong while displaying this page. You can try again or return to the home
           page.
