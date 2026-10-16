@@ -1,11 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-  Baby,
-  CalendarHeart,
-  ClipboardList,
-  HeartPulse,
-  ShieldCheck,
-} from "lucide-react";
+import { Baby, CalendarHeart, ClipboardList, HeartPulse, ShieldCheck } from "lucide-react";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -73,10 +67,9 @@ function Index() {
             Maternity and pediatric care, gently coordinated
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-muted-foreground">
-            The Manipal Maternity CARE Companion explores how patients and care
-            teams could stay connected across pregnancy, delivery, postpartum
-            recovery, newborn care and the first 24 months of a child&apos;s
-            life.
+            The Manipal Maternity CARE Companion explores how patients and care teams could stay
+            connected across pregnancy, delivery, postpartum recovery, newborn care and the first 24
+            months of a child&apos;s life.
           </p>
           <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Link
@@ -102,16 +95,12 @@ function Index() {
         className="border-t border-border bg-secondary/40 px-4 py-16 sm:py-20"
       >
         <div className="mx-auto w-full max-w-5xl">
-          <h2
-            id="journey-heading"
-            className="text-center text-3xl text-foreground sm:text-4xl"
-          >
+          <h2 id="journey-heading" className="text-center text-3xl text-foreground sm:text-4xl">
             One continuous journey
           </h2>
           <p className="mx-auto mt-4 max-w-2xl text-center text-base leading-relaxed text-muted-foreground">
-            The companion is being designed around four connected stages of
-            care. These describe the direction of the product — the features
-            shown here are not yet operational.
+            The companion is being designed around four connected stages of care. These describe the
+            direction of the product — the features shown here are not yet operational.
           </p>
           <ul className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {journeyStages.map((stage) => (
@@ -136,23 +125,16 @@ function Index() {
       </section>
 
       {/* Honest status */}
-      <section
-        aria-labelledby="status-heading"
-        className="px-4 py-16 sm:py-20"
-      >
+      <section aria-labelledby="status-heading" className="px-4 py-16 sm:py-20">
         <div className="mx-auto w-full max-w-3xl rounded-2xl border border-border bg-card p-8 text-center shadow-[var(--shadow-soft)] sm:p-10">
-          <h2
-            id="status-heading"
-            className="text-2xl text-foreground sm:text-3xl"
-          >
+          <h2 id="status-heading" className="text-2xl text-foreground sm:text-3xl">
             An early prototype, honestly labelled
           </h2>
           <p className="mt-4 text-base leading-relaxed text-muted-foreground">
-            This is a development prototype built with synthetic sample data
-            only. It is not clinically validated, it is not connected to any
-            hospital system, and it is not a substitute for care from a
-            qualified clinician. Features are added incrementally as they are
-            designed, reviewed and approved.
+            This is a development prototype built with synthetic sample data only. It is not
+            clinically validated, it is not connected to any hospital system, and it is not a
+            substitute for care from a qualified clinician. Features are added incrementally as they
+            are designed, reviewed and approved.
           </p>
           <div className="mt-8">
             <Link

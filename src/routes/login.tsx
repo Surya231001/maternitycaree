@@ -32,10 +32,7 @@ export const Route = createFileRoute("/login")({
 
 function LoginPage() {
   return (
-    <main
-      id="main-content"
-      className="flex flex-1 items-center justify-center px-4 py-14 sm:py-20"
-    >
+    <main id="main-content" className="flex flex-1 items-center justify-center px-4 py-14 sm:py-20">
       <div className="w-full max-w-md">
         <div className="rounded-2xl border border-border bg-card p-8 shadow-[var(--shadow-soft)] sm:p-10">
           <div
@@ -44,9 +41,7 @@ function LoginPage() {
           >
             <LockKeyhole className="size-6" />
           </div>
-          <h1 className="mt-6 text-center text-3xl text-foreground">
-            Welcome back
-          </h1>
+          <h1 className="mt-6 text-center text-3xl text-foreground">Welcome back</h1>
           <p className="mt-2 text-center text-sm text-muted-foreground">
             Sign in to the Manipal Maternity CARE Companion prototype.
           </p>
@@ -55,8 +50,8 @@ function LoginPage() {
             role="status"
             className="mt-6 rounded-lg border border-border bg-accent px-4 py-3 text-sm font-medium text-accent-foreground"
           >
-            Sign-in not yet connected. Authentication will be enabled in a
-            later milestone — no credentials are collected or checked.
+            Sign-in not yet connected. Authentication will be enabled in a later milestone — no
+            credentials are collected or checked.
           </div>
 
           <form className="mt-6 space-y-5" aria-describedby="login-disabled-note">

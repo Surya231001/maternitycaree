@@ -42,19 +42,13 @@ function SkipLink() {
 
 function NotFoundComponent() {
   return (
-    <main
-      id="main-content"
-      className="flex min-h-[70vh] items-center justify-center px-4 py-16"
-    >
+    <main id="main-content" className="flex min-h-[70vh] items-center justify-center px-4 py-16">
       <div className="max-w-md text-center">
-        <p className="text-sm font-semibold tracking-wide text-primary uppercase">
-          Error 404
-        </p>
+        <p className="text-sm font-semibold tracking-wide text-primary uppercase">Error 404</p>
         <h1 className="mt-2 text-4xl text-foreground">Page not found</h1>
         <p className="mt-4 text-base text-muted-foreground">
-          The page you are looking for does not exist or may have been moved.
-          You can return to the Manipal Maternity CARE Companion home page
-          below.
+          The page you are looking for does not exist or may have been moved. You can return to the
+          Manipal Maternity CARE Companion home page below.
         </p>
         <div className="mt-8">
           <Link
@@ -77,15 +71,12 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   }, [error]);
 
   return (
-    <main
-      id="main-content"
-      className="flex min-h-[70vh] items-center justify-center px-4 py-16"
-    >
+    <main id="main-content" className="flex min-h-[70vh] items-center justify-center px-4 py-16">
       <div className="max-w-md text-center">
         <h1 className="text-3xl text-foreground">This page didn&apos;t load</h1>
         <p className="mt-4 text-base text-muted-foreground">
-          Something went wrong while displaying this page. You can try again or
-          return to the home page.
+          Something went wrong while displaying this page. You can try again or return to the home
+          page.
         </p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <button
@@ -170,10 +161,7 @@ function RootComponent() {
         <footer className="mt-auto border-t border-border bg-secondary/40">
           <div className="mx-auto flex w-full max-w-5xl flex-col gap-2 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <p>{APP_NAME} — development prototype</p>
-            <p>
-              Not a medical device. Not a substitute for advice from a
-              qualified clinician.
-            </p>
+            <p>Not a medical device. Not a substitute for advice from a qualified clinician.</p>
           </div>
         </footer>
       </div>
