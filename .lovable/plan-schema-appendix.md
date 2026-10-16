@@ -206,14 +206,33 @@ The production baseline (§3 isolation) is a separate future migration set.
 
 **Option 1:** use `mfa_amr_claims.updated_at`, only if T-POC-07b–e all pass. It must be pinned to the observed platform version and re-checked by T-POC-07 on every platform upgrade. Residual risk: undocumented internals.
 
-**Option 2 (recommended fallback): server-verified step-up record**
-1. The security_admin enters a TOTP code in the step-up dialog. The server function `stepUp()` (requireSupabaseAuth, AAL2) sends it to the auth service's own MFA challenge and verify endpoints, using the caller's token. The server, not the browser, gets the verification result.
-2. On success, the server calls `public.record_stepup(nonce, signature)`. The signature is an HMAC over (user_id, session_id, nonce, issued_at), made with a server-only secret (`STEPUP_SIGNING_KEY`, stored as a Cloud secret).
-3. The definer function verifies the HMAC using the same key held in the database's encrypted secret store, so a direct client RPC without a valid signature fails. It checks that `session_id` matches the JWT and that the nonce is unused, then inserts `privileged_stepups(user_id, session_id, verified_at=now(), expires_at=now()+15 min, nonce unique, used_at null)`.
-4. Each privileged function requires an unexpired, unused row for the caller's current session_id and marks it used. That makes a step-up single-action; whether it should cover one action or a 15-minute window is for D-27.
-5. Logout and session revocation make the row unusable, because the session_id no longer matches a valid token.
-6. Service role is not used. The signing key is the only new secret. Key rotation is part of D-27.
-7. Failure behaviour: invalid code → auth-service error, nothing recorded. Missing, expired or used step-up → `reauth_required`, nothing written, failure audited.
-8. Extra tests if chosen: T-STEP-01 direct `record_stepup` with a forged signature → rejected · T-STEP-02 replayed nonce → rejected · T-STEP-03 row used twice → second rejected · T-STEP-04 16-minute-old row → rejected · T-STEP-05 different session → rejected · T-STEP-06 after global logout → rejected.
+**Option 2 (recommended fallback): server-verified step-up record — strengthened per the Security design review (Revision 9, Addendum 1). Designed only; not implemented, not approved.**
 
-Until Security chooses, **D-27 stays open and blocks M1**.
+*1. Server-established TOTP verification.* The browser starts the platform's own MFA challenge for the caller's enrolled TOTP factor and collects the code, but the verify call is made by the server function `stepUp()` (requireSupabaseAuth, caller must hold security_admin at AAL2): it forwards `factor_id`, `challenge_id` and the code to the auth service's challenge-and-verify endpoints using the caller's own access token, and reads the verification result from the auth service's response. A client-side success flag is never trusted, and no separate TOTP verifier is implemented in app code. The TOTP code is used in-flight only and is never stored, logged or audited.
+
+*2. Step-up record schema.* `private.privileged_stepups` (append-only; INSERT only via `record_stepup`, UPDATE only via the consuming function; no client grants):
+- `id uuid pk default gen_random_uuid()`
+- `user_id uuid not null` — the verified caller
+- `session_id uuid not null` — the caller's current session, from the server-validated token
+- `action text not null` — the single permitted privileged action/scope (e.g. `grant_role`, `revoke_role`, `decide_role_request`)
+- `issued_at timestamptz not null default now()`
+- `expires_at timestamptz not null` — issued_at + 15 minutes
+- `nonce uuid not null unique` — replay protection at issuance
+- `consumed_at timestamptz` — NULL until used; single-use marker
+- `signature text not null` — HMAC-SHA256 over `user_id | session_id | action | nonce | issued_at | expires_at` with `STEPUP_SIGNING_KEY`, giving server-verifiable integrity
+- `key_id text not null` — signing-key version, for rotation
+- No TOTP code, factor secret or challenge payload is ever a column.
+
+*3. Atomic, single-use enforcement.* `record_stepup` is definer, verifies the HMAC against the key in the database's encrypted secret store, checks the nonce is unused and the session_id matches the server-validated token, then inserts. A privileged function consumes and acts in **one transaction**: `UPDATE private.privileged_stepups SET consumed_at = now() WHERE id = $1 AND user_id = auth.uid() AND session_id = $2 AND action = $3 AND consumed_at IS NULL AND expires_at > now() RETURNING id` — no row returned ⇒ raise `reauth_required`, write nothing. The row-lock on the candidate record makes concurrent double-use impossible (the second transaction blocks, then sees `consumed_at` set and matches no row). Consumption rolls back with the action if the action itself fails, so a failed grant does not burn the step-up; a succeeded one can never be replayed. Forged records cannot enter (insert only via `record_stepup` after HMAC verification) and the signature is re-verified at consumption for defence in depth. The signature is over all scope fields, so a record issued for `grant_role` cannot be spent on `revoke_role` (wrong action), nor by another user or session.
+
+*4. Session re-validation.* Before consuming, the server function re-validates the caller's session against the auth service (the user/session lookup endpoint with the caller's token) and confirms the session row still exists and is not revoked. An unexpired access token, its signature or its session_id alone is never sufficient proof; a revoked or logged-out session fails even with a fresh, unconsumed step-up record.
+
+*5. Abuse controls and failure modes.*
+- Rate limit: at most 5 `stepUp()` attempts per user per 10 minutes, enforced server-side; excess attempts are rejected before any auth-service call.
+- Failure auditing: every failed step-up, consumption or privileged attempt writes `privileged_action_failures(actor, action, reason, at)` — actor, action and reason only; never codes, challenge payloads, signatures or tokens.
+- Signing-key protection: `STEPUP_SIGNING_KEY` lives as a Cloud secret and in the database's encrypted secret store; it never appears in browser code, server responses or audit rows. Rotation is versioned (`key_id`): during a rotation window the verifier accepts the current and previous key, and old-key records expire naturally within 15 minutes. The full rotation procedure is part of the D-27 acceptance evidence.
+- Unavailability: if the auth service or the session-validation call is unreachable or errors, every privileged action fails closed — `reauth_required`/`service_unavailable`, nothing written, failure audited. There is no degraded mode that skips verification.
+
+*6. Approval conditions.* Option 1 stays conditional on all of T-POC-07a–f passing with recorded execution evidence. Option 2 stays conditional on explicit Security review plus its own acceptance tests (T-STEP-01–13, Appendix B) passing. Neither option is approved or validated today; no step-up mechanism exists in code, migrations or any environment.
+
+*7. Status.* Until Security explicitly approves one selected design and its required tests pass, **D-27 stays open and blocks M1**. M-PoC remains unauthorized without separate approval and agreement on D-19; M1+ remain blocked by their existing gates.
