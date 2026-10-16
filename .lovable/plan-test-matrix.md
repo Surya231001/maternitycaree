@@ -6,6 +6,8 @@ Each requirement has at least one test. Columns:
 - **Rel:** F-Mx prototype milestone · P pilot · R1 · R2 · OM optional module · L later
 - **Sign-off:** PO, OB, PED, MH, OPS, CG, IT, SEC, PRV, REG
 
+**Execution status:** no test in this file has been executed, and none can run until M-PoC is approved. Every row is designed only.
+
 Deferred tests are fully specified now and run only when their release is planned. For any test that says "approved X", the approved artefact itself is the precondition evidence.
 
 ## B.1 Access, identity, session
@@ -257,7 +259,12 @@ Deferred tests are fully specified now and run only when their release is planne
 | T-SEC-09 | Automation | — | Search the catalog for an enable path; call the evaluator | None found; raises | DB | F-M5 |
 | T-APR-01..10 | Approvals | Per Appendix A.8 | Each case listed in A.8 | Rejected / preserved as stated | DB | F-M4a/M4b/M5 |
 | T-POC-01..06 | M-PoC | PoC environment | Own read; cross read; anon; AAL1 staff; revoked token; cleanup check | As in §7 | DB SF I | M-PoC |
-| T-POC-07 | M-PoC | PoC user with TOTP enrolled | Verify TOTP; a definer function reads the server-side MFA verification record for the current session | Record readable with session id and timestamp → design confirmed; otherwise D-27 fallback is required before M1 | DB | M-PoC |
+| T-POC-07a | Step-up | AAL1 session, TOTP enrolled | Verify TOTP once; read `auth.mfa_amr_claims` for the JWT `session_id` from a definer function | Row exists for (session_id, totp); record created_at and updated_at | DB | M-PoC |
+| T-POC-07b | Step-up | Same session, already AAL2 | Wait ≥ 2 min; verify TOTP again; re-read the row | Record whether a new row appears, or whether created_at / updated_at change. **Pass only if some server-side column reliably moves on repeat verification** | DB | M-PoC |
+| T-POC-07c | Step-up | Last verification 16 min ago | Call the step-up check | Returns false | DB | M-PoC |
+| T-POC-07d | Step-up | TOTP verified in session A | Check from session B, same user | False for B | DB | M-PoC |
+| T-POC-07e | Step-up | Session revoked (global logout) after verification | Check with the old token | Rejected (token invalid and/or claim row gone) | DB SF | M-PoC |
+| T-POC-07f | Step-up | Any result | Record the platform auth version and observed table definition | Evidence stored in `docs/evidence/poc/`; D-27 decided by Security from it | SO | M-PoC |
 
 ## B.13 PRD §15 regressions — reconciliation
 | PRD §15 item | Tests | Release | Status |

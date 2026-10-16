@@ -143,7 +143,7 @@ T-APR cases: approve with NULL approver → rejected · approver = author → re
 | Function | Callable by | Internal checks (required AAL) |
 |---|---|---|
 | private.has_role, private.is_assigned, private.current_aal | authenticated, policies only (schema not exposed; no RPC) | bound to auth.uid() |
-| private.recent_totp_stepup() | definer callers only (not exposed) | reads auth MFA verification record for current session_id ≤ 15 min; requires platform confirmation (T-POC-07) |
+| private.recent_totp_stepup() | definer callers only (not exposed) | **Design pending D-27.** Option 1: platform MFA record for the current session_id, but only if T-POC-07b shows a column that reliably refreshes. Option 2 (fallback): `privileged_stepups` (below) |
 | public.check_patient_access(patient_id, entity_type) | authenticated | true only for self (AAL1) or assigned staff (AAL2); logs denials (no content) |
 | record_adapter_check(key, state, result) | authenticated | admin, AAL2; updates integration_adapters only |
 | request_safety_review, record_safety_review | authenticated | clinician/protocol_approver; reviewer ≠ closer/disposition author |
@@ -173,6 +173,7 @@ AAL enforcement: every staff-scoped policy and function includes `private.curren
 | alerts, attempts, dispositions, tasks | S (writes via functions) | ALL | assigned staff at AAL2; patient none (tasks: own S) |
 | user_roles, role_grant_requests, care_assignments | S | ALL | A.2 |
 | system_flags, delivery_capabilities, data_source_registry | S | ALL | read-only |
+| privileged_stepups (Option 2 only; append-only) | none (insert via `record_stepup` only) | ALL | security_admin reads own, AAL2 |
 | integration_adapters | S | ALL | read staff AAL2; write only via `record_adapter_check` |
 | privileged_action_failures (append-only: actor, action, reason, at) | none (insert via functions) | ALL | security_admin and auditor read, AAL2 |
 `anon`: no grants anywhere.
@@ -181,7 +182,7 @@ All functions: `REVOKE ALL FROM PUBLIC, anon`; `SET search_path = ''`.
 
 ### A.12 Migration order
 1. value-set checks
-2. `private` schema, roles, bootstrap, helpers (incl. `recent_totp_stepup`, after T-POC-07)
+2. `private` schema, roles, bootstrap, helpers (`recent_totp_stepup` implemented only after D-27 chooses Option 1 or 2)
 3. audit_log, access_denials, adapters, data_source_registry
 4. profiles, patients, care_assignments
 5. pregnancies, dating, consent, onboarding, reconciliation
@@ -194,3 +195,25 @@ All functions: `REVOKE ALL FROM PUBLIC, anon`; `SET search_path = ''`.
 12. prototype isolation constraints
 
 The production baseline (§3 isolation) is a separate future migration set.
+
+### A.13 Step-up options for D-27 (open, pending Security approval)
+**Why the original check is not yet trusted** (documentary analysis only, not executed):
+- `auth.mfa_amr_claims` is an internal table of the auth service, not a documented API. Its columns and behaviour can change between platform versions.
+- The auth service appears to keep one row per (session, method) and update it when a factor is verified again. If so, `created_at` stays at the **first** verification, and a repeat step-up inside an AAL2 session would not refresh it. The original `created_at` check would then wrongly fail fresh step-ups, and could also treat an old first verification as fresh.
+- `updated_at` may refresh on repeat verification, but this is unverified and undocumented.
+- A revoked session should invalidate the token and remove the session's claim rows, but this is also unverified.
+- Result: freshness **cannot be established** without running T-POC-07a–e, and even a pass rests on internal behaviour.
+
+**Option 1:** use `mfa_amr_claims.updated_at`, only if T-POC-07b–e all pass. It must be pinned to the observed platform version and re-checked by T-POC-07 on every platform upgrade. Residual risk: undocumented internals.
+
+**Option 2 (recommended fallback): server-verified step-up record**
+1. The security_admin enters a TOTP code in the step-up dialog. The server function `stepUp()` (requireSupabaseAuth, AAL2) sends it to the auth service's own MFA challenge and verify endpoints, using the caller's token. The server, not the browser, gets the verification result.
+2. On success, the server calls `public.record_stepup(nonce, signature)`. The signature is an HMAC over (user_id, session_id, nonce, issued_at), made with a server-only secret (`STEPUP_SIGNING_KEY`, stored as a Cloud secret).
+3. The definer function verifies the HMAC using the same key held in the database's encrypted secret store, so a direct client RPC without a valid signature fails. It checks that `session_id` matches the JWT and that the nonce is unused, then inserts `privileged_stepups(user_id, session_id, verified_at=now(), expires_at=now()+15 min, nonce unique, used_at null)`.
+4. Each privileged function requires an unexpired, unused row for the caller's current session_id and marks it used. That makes a step-up single-action; whether it should cover one action or a 15-minute window is for D-27.
+5. Logout and session revocation make the row unusable, because the session_id no longer matches a valid token.
+6. Service role is not used. The signing key is the only new secret. Key rotation is part of D-27.
+7. Failure behaviour: invalid code → auth-service error, nothing recorded. Missing, expired or used step-up → `reauth_required`, nothing written, failure audited.
+8. Extra tests if chosen: T-STEP-01 direct `record_stepup` with a forged signature → rejected · T-STEP-02 replayed nonce → rejected · T-STEP-03 row used twice → second rejected · T-STEP-04 16-minute-old row → rejected · T-STEP-05 different session → rejected · T-STEP-06 after global logout → rejected.
+
+Until Security chooses, **D-27 stays open and blocks M1**.
