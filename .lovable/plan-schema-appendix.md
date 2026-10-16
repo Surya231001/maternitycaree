@@ -1,4 +1,12 @@
-# Revision 7 — Appendix A (companion to the Foundation Plan)
+# Foundation Plan Revision 8 — Appendix A: Database schema
+Part of Revision 8. Read with `.lovable/plan.md` and `.lovable/plan-test-matrix.md`. **Status: designed only — not validated, migrated or security-tested.**
+
+Consistency reconciliation against the main plan (R8):
+- Helpers are moved to the `private` schema (§3); `check_patient_access` is the only public access check.
+- The AAL matrix (§3) is applied through `private.current_aal()` in every staff policy and function. Patient policies need no AAL2.
+- Safety review is the separate `alert_safety_reviews` table plus `alerts.safety_review_status`. `safety_reviewed` is removed from the lifecycle states.
+- `access_denials` is written by `check_patient_access`.
+- Single-role-type rule: a user cannot hold both patient and staff roles.
 
 ## Appendix A. Database schema (proposed; nothing created)
 **Conventions:**
@@ -20,11 +28,12 @@
 - **consent_event:** acknowledged, granted, withdrawn
 - **adapter_state:** simulated, not_configured, configured_unverified, connected, degraded, failed
 - **app_role:** as in §3
+- **safety_review_status:** not_required, required, completed
 
 ### A.2 Identity and access
 - **system_flags**(key pk, value jsonb): SELECT authenticated; written only by migrations.
 - **profiles**(user_id pk→auth.users, display_name 1–100, locale default 'en', timezone default 'Asia/Kolkata'): own row S/U.
-- **user_roles**(user_id, role, origin, granted_by, bootstrap_batch_id, granted_at), unique(user_id, role).
+- **user_roles**(user_id, role, origin, granted_by, bootstrap_batch_id, granted_at), unique(user_id, role). A trigger rejects mixing `patient` with any staff role for the same user.
   - CHECK `(origin='bootstrap' AND granted_by IS NULL AND bootstrap_batch_id IS NOT NULL) OR (origin='grant' AND granted_by IS NOT NULL AND granted_by <> user_id AND bootstrap_batch_id IS NULL)`.
   - SELECT: own rows; security_admin and auditor see all.
 - **role_grant_requests**(target_user_id, role, requested_by NOT NULL, status CHECK IN ('pending','approved','rejected'), decided_by, decided_at, decision_reason). CHECKs:
@@ -114,11 +123,12 @@ T-APR cases: approve with NULL approver → rejected · approver = author → re
 ### A.9 Rules, alerts, integrations, audit
 - **clinical_rules**(key unique, title, description).
 - **clinical_rule_versions**(rule_id, version, definition jsonb schema-validated NOT NULL, protocol_source NOT NULL, population, site, exclusions, units, effective_from/to, prior_version_id, rollback_version_id, patient_action jsonb, ops_response jsonb, validation_evidence_url, test_evidence_ref, next_review, A.8 approval columns), unique(rule_id, version). Content fields are immutable once submitted. No DELETE. Seed is empty.
-- **alerts**(patient_id, origin CHECK = 'manual_simulation' in prototype, rule_version_id, simulation CHECK true, operational_priority CHECK IN (routine, priority), clinical_severity default 'unassessed', state CHECK IN (§5 states), queue, assigned_to, ack_channel CHECK IN (in_app_queue, external), acknowledged_by, acknowledged_at, idempotency_key unique, created_by). CHECKs:
+- **alerts**(safety_review_status default 'not_required', patient_id, origin CHECK = 'manual_simulation' in prototype, rule_version_id, simulation CHECK true, operational_priority CHECK IN (routine, priority), clinical_severity default 'unassessed', state CHECK IN (§5 states), queue, assigned_to, ack_channel CHECK IN (in_app_queue, external), acknowledged_by, acknowledged_at, idempotency_key unique, created_by). CHECKs:
   - `origin <> 'rule' OR rule_version_id IS NOT NULL`
   - `state` at or past acknowledged ⇒ acknowledged_by, acknowledged_at and ack_channel are set
   - prototype: `ack_channel IS NULL OR ack_channel = 'in_app_queue'`
 - **alert_events** (append-only): alert_id, from_state, to_state, actor, actor_role, reason, at.
+- **alert_safety_reviews** (append-only): alert_id, reviewer, findings, actions, at. Trigger: the reviewer must be a protocol_approver and not `closed_by` or the disposition author; insertion sets `alerts.safety_review_status='completed'`. `completed` without a row is rejected (CHECK via trigger).
 - **alert_delivery_attempts**(alert_id, channel, attempt_no, state CHECK IN (not_configured, queued, sent, delivered, failed), evidence_ref, at). CHECKs: `state NOT IN ('sent','delivered') OR evidence_ref IS NOT NULL`; prototype `state = 'not_configured'`.
 - **alert_dispositions**(alert_id, contact_attempted, reached, outcome CHECK IN (advice, referral, appointment, emergency_routing, no_action, other), next_owner, next_due_at, note varchar(1000), recorded_by). `closed` / `handed_off` require a row.
 - **integration_adapters**(key pk CHECK IN (ehr, abdm, sms_otp, push, booking, ai, paging), state, last_check_at, last_check_result, checked_by). CHECK `state <> 'connected' OR (last_check_at IS NOT NULL AND last_check_result IS NOT NULL)`.
@@ -131,8 +141,9 @@ T-APR cases: approve with NULL approver → rejected · approver = author → re
 ### A.11 Function privileges
 | Function | Callable by | Internal checks |
 |---|---|---|
-| current_user_has_role, current_user_assigned_to | authenticated | bound to auth.uid(); AAL2 for staff roles |
-| authorize_patient_access | authenticated | logs denials (no content) |
+| private.has_role, private.is_assigned, private.current_aal | authenticated, policies only (schema not exposed; no RPC) | bound to auth.uid() |
+| public.check_patient_access(patient_id, entity_type) | authenticated | true only for self or assigned AAL2 staff; logs denials (no content) |
+| request_safety_review, record_safety_review | authenticated | clinician/protocol_approver; reviewer ≠ closer/disposition author |
 | grant_role, request_role, decide_role_request | authenticated | security_admin; A.2 separation |
 | assign_care_team | authenticated | admin |
 | record_dating_event, confirm_dating | authenticated | patient own (unconfirmed) / assigned clinician |
@@ -143,11 +154,25 @@ T-APR cases: approve with NULL approver → rejected · approver = author → re
 | evaluate_rules, create_rule_alert | nobody | stubs that always raise |
 | bootstrap_security_admins | service role, once | registered project ID; dropped after use |
 
+AAL enforcement: every staff-scoped policy and definer function includes `private.current_aal() = 'aal2'`. Patient-only policies do not. security_admin grant functions also require the authentication time to be within the D-27 window.
+
+### A.11b Grants and RLS summary
+| Table group | authenticated grants | service_role | Policies (summary) |
+|---|---|---|---|
+| profiles, patients, contacts, prefs | S, I, U (own) | ALL | own; assigned staff S at AAL2 |
+| dating events, consent events, revisions, audit, denials, alert events/reviews | S only (writes via functions) | ALL | per A.3–A.9 |
+| symptom entries, appointment requests | S (writes via functions) | ALL | own; assigned staff S at AAL2 |
+| content, care plans, catalogs, rules | S | ALL | patient: approved/published own only; staff at AAL2 |
+| alerts, attempts, dispositions, tasks | S (writes via functions) | ALL | assigned staff at AAL2; patient none (tasks: own S) |
+| user_roles, role_grant_requests, care_assignments | S | ALL | A.2 |
+| system_flags, delivery_capabilities, adapters, data_source_registry | S | ALL | read-only |
+`anon`: no grants anywhere.
+
 All functions: `REVOKE ALL FROM PUBLIC, anon`; `SET search_path = ''`.
 
 ### A.12 Migration order
 1. value-set checks
-2. roles, bootstrap, helpers
+2. `private` schema, roles, bootstrap, helpers
 3. audit_log, access_denials, adapters, data_source_registry
 4. profiles, patients, care_assignments
 5. pregnancies, dating, consent, onboarding, reconciliation
