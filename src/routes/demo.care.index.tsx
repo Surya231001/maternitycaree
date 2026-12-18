@@ -3,15 +3,27 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { Empty, PageHeader, Panel, Pill, inputCls } from "@/components/demo/kit";
 import { currentDating, visiblePatients } from "@/domain/store";
-import { useDemo } from "@/domain/useDemo";
+import { useDemo, run } from "@/domain/useDemo";
+import { demoHead } from "@/lib/demo-head";
+import { btnGhost } from "@/components/demo/btn";
+import { todayOf } from "@/domain/dates";
+import { formatDate } from "@/domain/labels";
+import { isOverdue } from "@/domain/pregnancy";
 
-export const Route = createFileRoute("/demo/care/")({ component: Worklist });
+export const Route = createFileRoute("/demo/care/")({
+  head: demoHead("Clinician worklist", "Assigned patients and follow-up tasks."),
+  component: Worklist,
+});
 
 function Worklist() {
-  const { state, me } = useDemo();
+  const { state, me, store } = useDemo();
   const [q, setQ] = useState("");
   const list = visiblePatients(state, me).filter((p) =>
     p.displayName.toLowerCase().includes(q.toLowerCase()),
+  );
+  const today = todayOf();
+  const tasks = state.tasks.filter(
+    (t) => t.owner === "clinician" && me.assignedPatientIds?.includes(t.patientId),
   );
   return (
     <>
@@ -62,6 +74,34 @@ function Worklist() {
           })}
         </div>
       )}
+      <Panel title="Your follow-up tasks" className="mt-4">
+        {tasks.length === 0 ? (
+          <Empty>No follow-up tasks.</Empty>
+        ) : (
+          <ul className="space-y-2">
+            {tasks.map((t) => (
+              <li
+                key={t.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3"
+              >
+                <span>
+                  {t.title} · {state.patients.find((p) => p.id === t.patientId)?.displayName} · due{" "}
+                  {formatDate(t.due)} {isOverdue(t, today) && <Pill tone="danger">Overdue</Pill>}
+                  {t.status === "done" && <Pill tone="ok">Done</Pill>}
+                </span>
+                {t.status === "open" && (
+                  <button
+                    className={btnGhost}
+                    onClick={() => run(() => store.completeTask(me.id, t.id), "Marked done")}
+                  >
+                    Mark done
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
     </>
   );
 }

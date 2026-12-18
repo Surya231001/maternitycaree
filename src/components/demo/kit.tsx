@@ -1,5 +1,9 @@
 import type { ReactNode } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { AlertTriangle, Lock, Siren } from "lucide-react";
+
+import { btn, btnGhost } from "@/components/demo/btn";
+import { personaForRoles } from "@/domain/personas";
 
 import type { Role, TriageClass } from "@/domain/types";
 import { TRIAGE_LABEL } from "@/domain/labels";
@@ -95,17 +99,11 @@ export function Empty({ children }: { children: ReactNode }) {
   );
 }
 
-export function Gated({ children }: { children: ReactNode }) {
-  return (
-    <p className="flex items-start gap-2 rounded-lg border border-border bg-muted p-3 text-sm text-muted-foreground">
-      <Lock className="mt-0.5 size-4 shrink-0" aria-hidden /> <span>{children}</span>
-    </p>
-  );
-}
-
 export function RequireRole({ roles, children }: { roles: Role[]; children: ReactNode }) {
-  const { me } = useDemo();
+  const { state, me } = useDemo();
+  const navigate = useNavigate();
   if (me.revoked || !roles.includes(me.role)) {
+    const allowed = personaForRoles(state, roles);
     return (
       <div
         role="alert"
@@ -115,16 +113,27 @@ export function RequireRole({ roles, children }: { roles: Role[]; children: Reac
         <h1 className="mt-3 text-2xl">Access not permitted</h1>
         <p className="mt-2 text-muted-foreground">
           {me.revoked
-            ? "This demo account's access has been revoked."
-            : "Your current demo role can't open this area."}{" "}
-          Switch persona above.
+            ? `${me.name}'s access has been revoked.`
+            : `${me.name} can't open this area.`}
         </p>
+        {allowed ? (
+          <button
+            type="button"
+            className={cn(btn, "mt-4")}
+            onClick={() => navigate({ to: ".", search: { as: allowed.id } })}
+          >
+            Switch to {allowed.name}
+          </button>
+        ) : (
+          <Link to="/demo" className={cn(btnGhost, "mt-4")}>
+            Choose another role
+          </Link>
+        )}
       </div>
     );
   }
   return <>{children}</>;
 }
-
 export const inputCls =
   "min-h-11 w-full rounded-lg border border-input bg-background px-3 py-2 text-base text-foreground focus-visible:outline-2 focus-visible:outline-ring";
 

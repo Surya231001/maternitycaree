@@ -4,9 +4,13 @@ import { Panel, PageHeader, Pill } from "@/components/demo/kit";
 import { btn, btnGhost } from "@/components/demo/btn";
 import { hasActiveConsent, latestConsent } from "@/domain/store";
 import { formatDateTime } from "@/domain/labels";
+import { demoHead } from "@/lib/demo-head";
 import { useDemo, run } from "@/domain/useDemo";
 
-export const Route = createFileRoute("/demo/patient/consent")({ component: Consent });
+export const Route = createFileRoute("/demo/patient/consent")({
+  head: demoHead("Consent", "Turn sharing choices on or off and see their history."),
+  component: Consent,
+});
 
 function Consent() {
   const { state, me, store } = useDemo();
@@ -26,39 +30,37 @@ function Consent() {
           return (
             <Panel
               key={p.id}
-              title={`${p.title} (v${p.version})`}
+              title={p.title}
               actions={active ? <Pill tone="ok">On</Pill> : <Pill>Off</Pill>}
             >
               <p className="text-muted-foreground">{p.summary}</p>
               {outdated && (
                 <p className="mt-2">
-                  <Pill tone="warn">Policy updated — please review and agree again</Pill>
+                  <Pill tone="warn">This policy changed — please turn it on again</Pill>
                 </p>
               )}
               <div className="mt-3 flex gap-2">
                 {!active && (
                   <button
                     className={btn}
-                    onClick={() =>
-                      run(() => store.setConsent(me.id, p.id, "granted"), "Consent recorded")
-                    }
+                    onClick={() => run(() => store.setConsent(me.id, p.id, "granted"), "Turned on")}
                   >
-                    Agree to v{p.version}
+                    Turn on
                   </button>
                 )}
                 {active && !p.required && (
                   <button
                     className={btnGhost}
                     onClick={() =>
-                      run(() => store.setConsent(me.id, p.id, "withdrawn"), "Consent withdrawn")
+                      run(() => store.setConsent(me.id, p.id, "withdrawn"), "Turned off")
                     }
                   >
-                    Withdraw
+                    Turn off
                   </button>
                 )}
-                {p.required && (
+                {p.required && active && (
                   <span className="text-sm text-muted-foreground">
-                    Required to use the prototype.
+                    Required — can't be turned off.
                   </span>
                 )}
               </div>
@@ -70,7 +72,8 @@ function Consent() {
                   <ul className="mt-2 space-y-1">
                     {hist.map((h) => (
                       <li key={h.id}>
-                        {h.decision} v{h.version} — {formatDateTime(h.at)}
+                        {h.decision === "granted" ? "Turned on" : "Turned off"} · version{" "}
+                        {h.version} · {formatDateTime(h.at)}
                       </li>
                     ))}
                   </ul>

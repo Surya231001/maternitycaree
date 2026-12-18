@@ -1,20 +1,17 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 
-import {
-  Empty,
-  Gated,
-  PageHeader,
-  Panel,
-  Pill,
-  RequireRole,
-  inputCls,
-} from "@/components/demo/kit";
+import { Empty, PageHeader, Panel, Pill, RequireRole, inputCls } from "@/components/demo/kit";
 import { btn, btnGhost } from "@/components/demo/btn";
-import { APPT_LABEL, formatDate } from "@/domain/labels";
+import { todayOf } from "@/domain/dates";
+import { APPT_KIND_LABEL, APPT_LABEL, APPT_TONE, formatDate } from "@/domain/labels";
+import { isOverdue } from "@/domain/pregnancy";
+import { isUnconfirmed } from "@/domain/store";
 import { useDemo, run } from "@/domain/useDemo";
+import { demoHead } from "@/lib/demo-head";
 
 export const Route = createFileRoute("/demo/ops")({
+  head: demoHead("Operations", "Appointment requests, follow-up tasks and escalations."),
   component: () => (
     <RequireRole roles={["operations"]}>
       <Ops />
@@ -26,33 +23,36 @@ const PAGE = 5;
 
 function Ops() {
   const { state, me, store } = useDemo();
-  const [filter, setFilter] = useState("requested");
+  const [filter, setFilter] = useState("all");
   const [page, setPage] = useState(0);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayOf();
   const pname = (id: string) => state.patients.find((p) => p.id === id)?.displayName;
   const appts = state.appointments
     .filter((a) => filter === "all" || a.status === filter)
     .sort((a, b) => a.preferredDate.localeCompare(b.preferredDate));
-  const shown = appts.slice(page * PAGE, page * PAGE + PAGE);
+  const pages = Math.max(1, Math.ceil(appts.length / PAGE));
+  // Clamp: the list can shrink under the current page when a request changes status.
+  const current = Math.min(page, pages - 1);
+  const shown = appts.slice(current * PAGE, current * PAGE + PAGE);
   const tasks = state.tasks.filter((t) => t.owner === "operations");
   const escalated = state.alerts.filter((a) => a.status === "escalated");
   return (
     <>
       <PageHeader
         title="Operations"
-        intro="Workflow status only. Clinical triage is shown for awareness and can't be changed here."
+        intro="Appointments, tasks and escalations. Clinical triage is decided by clinicians and can't be changed here."
       />
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
         <Panel>
-          <p className="text-sm text-muted-foreground">Pending requests</p>
+          <p className="text-sm text-muted-foreground">Unconfirmed requests</p>
           <p className="text-3xl font-semibold">
-            {state.appointments.filter((a) => a.status === "requested").length}
+            {state.appointments.filter(isUnconfirmed).length}
           </p>
         </Panel>
         <Panel>
           <p className="text-sm text-muted-foreground">Overdue tasks</p>
           <p className="text-3xl font-semibold">
-            {tasks.filter((t) => t.status === "open" && t.due < today).length}
+            {tasks.filter((t) => isOverdue(t, today)).length}
           </p>
         </Panel>
         <Panel>
@@ -73,69 +73,84 @@ function Ops() {
               }}
               className={`${inputCls} max-w-56`}
             >
+              <option value="all">All</option>
               <option value="requested">New</option>
               <option value="forwarded_to_scheduling">Sent to scheduling</option>
+              <option value="confirmed_by_hospital">Confirmed</option>
               <option value="declined">Declined</option>
-              <option value="all">All</option>
             </select>
           }
         >
-          <Gated>Scheduling system not connected — requests can't be marked confirmed.</Gated>
           {shown.length === 0 ? (
-            <div className="mt-3">
-              <Empty>No requests.</Empty>
-            </div>
+            <Empty>No requests with this status.</Empty>
           ) : (
-            <ul className="mt-3 space-y-2">
+            <ul className="space-y-2">
               {shown.map((a) => (
                 <li key={a.id} className="rounded-lg border border-border p-3">
                   <p>
-                    <strong>{pname(a.patientId)}</strong> · {a.kind} · {formatDate(a.preferredDate)}
+                    <strong>{pname(a.patientId)}</strong> · {APPT_KIND_LABEL[a.kind]} ·{" "}
+                    {formatDate(a.preferredDate)}
                   </p>
-                  <p className="text-sm text-muted-foreground">{a.reason || "No reason given"}</p>
-                  <Pill tone="warn">{APPT_LABEL[a.status]}</Pill>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {a.status === "requested" && (
+                  <p className="text-sm text-muted-foreground">{a.reason}</p>
+                  <p className="mt-1 flex flex-wrap items-center gap-2">
+                    <Pill tone={APPT_TONE[a.status]}>{APPT_LABEL[a.status]}</Pill>
+                    {a.confirmationRef && (
+                      <span className="text-xs text-muted-foreground">
+                        Reference {a.confirmationRef}
+                      </span>
+                    )}
+                  </p>
+                  {isUnconfirmed(a) && (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {a.status === "requested" && (
+                        <button
+                          className={btnGhost}
+                          onClick={() =>
+                            run(() => store.forwardAppointment(me.id, a.id), "Sent to scheduling")
+                          }
+                        >
+                          Send to scheduling
+                        </button>
+                      )}
                       <button
                         className={btn}
                         onClick={() =>
-                          run(() => store.forwardAppointment(me.id, a.id), "Sent to scheduling")
+                          run(
+                            () => store.confirmAppointment(me.id, a.id),
+                            "Marked confirmed (simulated)",
+                          )
                         }
                       >
-                        Send to scheduling
+                        Mark confirmed
                       </button>
-                    )}
-                    {a.status !== "declined" && (
                       <button
                         className={btnGhost}
                         onClick={() => run(() => store.declineAppointment(me.id, a.id), "Declined")}
                       >
                         Decline
                       </button>
-                    )}
-                    <button
-                      className={btnGhost}
-                      onClick={() => run(() => store.confirmAppointment(me.id, a.id))}
-                    >
-                      Mark confirmed
-                    </button>
-                  </div>
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
           )}
-          {appts.length > PAGE && (
+          {pages > 1 && (
             <div className="mt-3 flex items-center gap-2 text-sm">
-              <button className={btnGhost} disabled={page === 0} onClick={() => setPage(page - 1)}>
+              <button
+                className={btnGhost}
+                disabled={current === 0}
+                onClick={() => setPage(current - 1)}
+              >
                 Previous
               </button>
               <span>
-                Page {page + 1} of {Math.ceil(appts.length / PAGE)}
+                Page {current + 1} of {pages}
               </span>
               <button
                 className={btnGhost}
-                disabled={(page + 1) * PAGE >= appts.length}
-                onClick={() => setPage(page + 1)}
+                disabled={current + 1 >= pages}
+                onClick={() => setPage(current + 1)}
               >
                 Next
               </button>
@@ -154,13 +169,13 @@ function Ops() {
                 >
                   <span>
                     {t.title} · {pname(t.patientId)} · due {formatDate(t.due)}{" "}
-                    {t.status === "open" && t.due < today && <Pill tone="danger">Overdue</Pill>}
+                    {isOverdue(t, today) && <Pill tone="danger">Overdue</Pill>}
                     {t.status === "done" && <Pill tone="ok">Done</Pill>}
                   </span>
                   {t.status === "open" && (
                     <button
                       className={btnGhost}
-                      onClick={() => run(() => store.completeTask(me.id, t.id), "Done")}
+                      onClick={() => run(() => store.completeTask(me.id, t.id), "Marked done")}
                     >
                       Mark done
                     </button>
@@ -177,12 +192,18 @@ function Ops() {
             <ul className="space-y-2">
               {escalated.map((a) => (
                 <li key={a.id} className="flex flex-wrap items-center gap-2">
-                  {pname(a.patientId)} · priority <strong>{a.priority}</strong>
+                  <span>
+                    {pname(a.patientId)} ·{" "}
+                    {[...a.events].reverse().find((e) => e.type === "escalated")?.detail}
+                  </span>
                   <select
-                    aria-label="Operational priority"
+                    aria-label={`Operational priority for ${pname(a.patientId)}`}
                     value={a.priority}
                     onChange={(e) =>
-                      run(() => store.setPriority(me.id, a.id, e.target.value as "standard"))
+                      run(
+                        () => store.setPriority(me.id, a.id, e.target.value as "standard"),
+                        "Priority updated",
+                      )
                     }
                     className={`${inputCls} max-w-40`}
                   >

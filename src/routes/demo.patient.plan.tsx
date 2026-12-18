@@ -2,9 +2,13 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { Empty, Panel, PageHeader, Pill } from "@/components/demo/kit";
 import { formatDateTime } from "@/domain/labels";
+import { demoHead } from "@/lib/demo-head";
 import { useDemo } from "@/domain/useDemo";
 
-export const Route = createFileRoute("/demo/patient/plan")({ component: Plan });
+export const Route = createFileRoute("/demo/patient/plan")({
+  head: demoHead("Care plan", "Published care plans for the patient and her baby."),
+  component: Plan,
+});
 
 function Plan() {
   const { state, me } = useDemo();

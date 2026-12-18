@@ -14,7 +14,7 @@ export const Route = createFileRoute("/_authenticated/account")({
       { title: "Your account — Manipal Maternity CARE Companion" },
       {
         name: "description",
-        content: "Your prototype account, profile and role.",
+        content: "Your account, profile and role.",
       },
       { name: "robots", content: "noindex" },
     ],
@@ -89,9 +89,7 @@ function AccountPage() {
     <main id="main-content" className="flex-1 px-4 py-14 sm:py-20">
       <div className="mx-auto w-full max-w-2xl">
         <h1 className="text-3xl text-foreground sm:text-4xl">Your account</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Prototype account — synthetic sample data only.
-        </p>
+        <p className="mt-2 text-sm text-muted-foreground">Your profile and role.</p>
 
         {accountQuery.isPending && (
           <p className="mt-10 text-sm text-muted-foreground" role="status">
@@ -161,7 +159,7 @@ function AccountPage() {
                 Session
               </h2>
               <p className="mt-2 text-sm text-muted-foreground">
-                Sign out of this prototype account on this device.
+                Sign out of this account on this device.
               </p>
               <Button
                 type="button"

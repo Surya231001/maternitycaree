@@ -1,11 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { Field, Panel, PageHeader, Pill, inputCls } from "@/components/demo/kit";
+import { Empty, Field, Panel, PageHeader, Pill, inputCls } from "@/components/demo/kit";
 import { btnDanger } from "@/components/demo/btn";
 import { hasActiveConsent } from "@/domain/store";
+import { demoHead } from "@/lib/demo-head";
 import { useDemo, run } from "@/domain/useDemo";
 
-export const Route = createFileRoute("/demo/patient/family")({ component: Family });
+export const Route = createFileRoute("/demo/patient/family")({
+  head: demoHead("Family and sharing", "Linked records, caregivers and reporting a concern."),
+  component: Family,
+});
 
 function Family() {
   const { state, me, store } = useDemo();
@@ -47,14 +51,18 @@ function Family() {
             Caregiver sharing consent:{" "}
             {caregiverConsent ? <Pill tone="ok">On</Pill> : <Pill>Off</Pill>}
           </p>
-          <ul className="space-y-1">
-            {links.map((l) => (
-              <li key={l.id}>
-                {state.personas.find((p) => p.id === l.caregiverId)?.name} —{" "}
-                {l.active ? "linked" : "access revoked"}
-              </li>
-            ))}
-          </ul>
+          {links.length === 0 ? (
+            <Empty>No caregivers linked.</Empty>
+          ) : (
+            <ul className="space-y-1">
+              {links.map((l) => (
+                <li key={l.id}>
+                  {state.personas.find((p) => p.id === l.caregiverId)?.name} —{" "}
+                  {l.active ? "linked" : "access revoked"}
+                </li>
+              ))}
+            </ul>
+          )}
         </Panel>
         <Panel title="Report a concern" className="lg:col-span-2">
           <p className="mb-3 text-sm text-muted-foreground">
@@ -75,7 +83,7 @@ function Family() {
                       f.get("kind") as "wrong_record",
                       f.get("desc") as string,
                     ),
-                  "Sharing paused. A reviewer has been flagged.",
+                  "Sharing paused and the concern was reported",
                 )
               )
                 e.currentTarget.reset();

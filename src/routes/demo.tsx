@@ -1,7 +1,11 @@
-import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
+import { useEffect } from "react";
+import { createFileRoute, Outlet, retainSearchParams, useNavigate } from "@tanstack/react-router";
 
-import { useDemo, run } from "@/domain/useDemo";
+import { NavLink } from "@/components/NavLink";
+import { DEFAULT_PERSONA_ID, ROLE_HOME, isPersonaId } from "@/domain/personas";
+import { useDemo } from "@/domain/useDemo";
 import type { Role } from "@/domain/types";
+import { demoHead } from "@/lib/demo-head";
 
 const NAV: Record<Role, { to: string; label: string }[]> = {
   patient: [
@@ -24,75 +28,76 @@ const NAV: Record<Role, { to: string; label: string }[]> = {
   security_admin: [{ to: "/demo/admin", label: "Admin & security" }],
 };
 
+const base = demoHead(
+  "Demo workspace",
+  "Patient, caregiver, clinician, operations and security-admin workspaces on synthetic data.",
+);
+
 export const Route = createFileRoute("/demo")({
   ssr: false,
-  head: () => ({
-    meta: [
-      { title: "Demo workspace — Manipal Maternity CARE Companion" },
-      {
-        name: "description",
-        content: "Synthetic-data demo of patient, care-team, operations and admin workflows.",
-      },
-      { property: "og:title", content: "Demo workspace — Manipal Maternity CARE Companion" },
-      {
-        property: "og:description",
-        content: "Synthetic-data demo of patient, care-team, operations and admin workflows.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-      { name: "robots", content: "noindex" },
-    ],
-  }),
+  // The active persona lives in the URL so reloads and shared links keep it.
+  validateSearch: (search: Record<string, unknown>): { as?: string } =>
+    typeof search["as"] === "string" ? { as: search["as"] } : {},
+  search: { middlewares: [retainSearchParams(["as"])] },
+  head: () => ({ meta: [...base().meta, { name: "robots", content: "noindex" }] }),
   component: DemoLayout,
 });
 
 function DemoLayout() {
-  const { state, me, store } = useDemo();
+  const { state, me } = useDemo();
+  const { as } = Route.useSearch();
+  const navigate = useNavigate();
+  const known = isPersonaId(state, as);
+
+  // A missing or unknown persona falls back to the default, written into the URL.
+  useEffect(() => {
+    if (!known) navigate({ to: ".", search: { as: DEFAULT_PERSONA_ID }, replace: true });
+  }, [known, navigate]);
+
   return (
     <div className="flex-1">
       <div className="border-b border-border bg-secondary/60">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3 sm:px-6">
-          <span className="rounded-md bg-banner px-2 py-1 text-xs font-bold tracking-wide text-banner-foreground uppercase">
-            Demo mode · synthetic records · resets on reload
-          </span>
           <label htmlFor="persona" className="text-sm font-semibold">
             Viewing as
           </label>
           <select
             id="persona"
             value={me.id}
-            onChange={(e) => run(() => store.switchPersona(e.target.value))}
-            className="min-h-10 rounded-lg border border-input bg-background px-2 text-sm"
+            onChange={(e) => {
+              const next = state.personas.find((p) => p.id === e.target.value);
+              if (next) navigate({ to: ROLE_HOME[next.role], search: { as: next.id } });
+            }}
+            className="min-h-10 max-w-full rounded-lg border border-input bg-background px-2 text-sm"
           >
             {state.personas.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
-                {p.revoked ? " — revoked" : ""}
+                {p.revoked ? " — access revoked" : ""}
               </option>
             ))}
           </select>
-          <span className="text-xs text-muted-foreground">
-            Persona switching is a demo convenience, not real sign-in.
-          </span>
-          <Link
+          <NavLink
             to="/demo"
-            className="ml-auto text-sm font-semibold text-primary underline-offset-4 hover:underline"
+            className="ml-auto inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-semibold"
+            activeClassName="bg-card text-foreground shadow-[var(--shadow-soft)]"
+            inactiveClassName="text-primary underline-offset-4 hover:underline"
           >
             All workspaces
-          </Link>
+          </NavLink>
         </div>
-        <nav aria-label="Workspace" className="mx-auto max-w-6xl overflow-x-auto px-4 sm:px-6">
-          <ul className="flex gap-1 pb-2">
+        <nav aria-label="Workspace" className="mx-auto max-w-6xl px-4 sm:px-6">
+          <ul className="flex flex-wrap gap-1 pb-2">
             {NAV[me.role].map((n) => (
               <li key={n.to}>
-                <Link
+                <NavLink
                   to={n.to}
-                  activeOptions={{ exact: true }}
-                  className="inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-semibold whitespace-nowrap text-muted-foreground hover:bg-card hover:text-foreground"
-                  activeProps={{ className: "bg-card text-foreground shadow-[var(--shadow-soft)]" }}
+                  className="inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-semibold whitespace-nowrap"
+                  activeClassName="bg-card text-foreground shadow-[var(--shadow-soft)]"
+                  inactiveClassName="text-muted-foreground hover:bg-card hover:text-foreground"
                 >
                   {n.label}
-                </Link>
+                </NavLink>
               </li>
             ))}
           </ul>

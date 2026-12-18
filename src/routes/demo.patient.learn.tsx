@@ -1,11 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { LearnAssistant } from "@/components/demo/LearnAssistant";
 
-import { Gated, Panel, PageHeader, Pill } from "@/components/demo/kit";
+import { LearnAssistant } from "@/components/demo/LearnAssistant";
+import { Panel, PageHeader, Pill } from "@/components/demo/kit";
 import { btnGhost } from "@/components/demo/btn";
 import { useDemo, run } from "@/domain/useDemo";
+import { demoHead } from "@/lib/demo-head";
 
-export const Route = createFileRoute("/demo/patient/learn")({ component: Learn });
+export const Route = createFileRoute("/demo/patient/learn")({
+  head: demoHead("Learn", "Short guides to the app and to visits, plus an AI assistant."),
+  component: Learn,
+});
 
 function Learn() {
   const { state, me, store } = useDemo();
@@ -13,7 +17,7 @@ function Learn() {
     <>
       <PageHeader
         title="Learn"
-        intro="Only reviewed content is shown. Clinical topics stay hidden until clinicians approve them."
+        intro="Short guides to using the app and getting ready for visits. They cover practical steps only, not medical advice."
       />
       <div className="grid gap-4 md:grid-cols-2">
         {state.content.map((c) => {
@@ -21,41 +25,24 @@ function Learn() {
             (a) => a.contentId === c.id && a.version === c.version && a.patientId === me.patientId,
           );
           return (
-            <Panel key={c.id} title={c.title} actions={<Pill>v{c.version}</Pill>}>
-              {c.status === "awaiting_clinical_approval" ? (
-                <Gated>Awaiting clinical approval — not available yet.</Gated>
-              ) : (
-                <>
-                  <p>{c.body}</p>
-                  {c.requiresAck &&
-                    (acked ? (
-                      <p className="mt-3">
-                        <Pill tone="ok">You've read this version</Pill>
-                      </p>
-                    ) : (
-                      <button
-                        className={`${btnGhost} mt-3`}
-                        onClick={() => run(() => store.acknowledgeContent(me.id, c.id), "Thanks")}
-                      >
-                        I've read this
-                      </button>
-                    ))}
-                </>
-              )}
+            <Panel key={c.id} title={c.title}>
+              <p>{c.body}</p>
+              {c.requiresAck &&
+                (acked ? (
+                  <p className="mt-3">
+                    <Pill tone="ok">You've read this</Pill>
+                  </p>
+                ) : (
+                  <button
+                    className={`${btnGhost} mt-3`}
+                    onClick={() => run(() => store.acknowledgeContent(me.id, c.id), "Thanks")}
+                  >
+                    I've read this
+                  </button>
+                ))}
             </Panel>
           );
         })}
-        <Panel title="Immunization schedules">
-          <p className="mb-2 text-sm text-muted-foreground">
-            The government (UIP) and paediatric association (IAP) schedules are kept separate and
-            never merged.
-          </p>
-          {state.immunizations.map((i) => (
-            <div key={i.id} className="mb-2">
-              <Pill>{i.schedule}</Pill> <Gated>{i.label}</Gated>
-            </div>
-          ))}
-        </Panel>
         <Panel title="Ask a question (AI assistant)" className="md:col-span-2">
           <LearnAssistant />
         </Panel>

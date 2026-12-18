@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { Bot, Send } from "lucide-react";
 
@@ -12,7 +12,16 @@ export function LearnAssistant() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Only finished answers are announced, so screen readers don't read partial text.
+  const [announcement, setAnnouncement] = useState("");
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  // Keep the newest message in view while an answer streams in.
+  useEffect(() => {
+    const el = listRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [messages]);
 
   async function send() {
     const text = input.trim();
@@ -26,12 +35,12 @@ export function LearnAssistant() {
       const res = await fetch("/api/public/learn-chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: next }),
+        body: JSON.stringify({ messages: next.filter((m) => m.role === "user") }),
       });
       if (!res.ok || !res.body) {
         throw new Error(
           res.status === 429
-            ? "Too many questions right now — please wait a moment."
+            ? "You've asked a lot of questions. Please wait a few minutes and try again."
             : res.status === 402
               ? "AI credits have run out for this workspace."
               : "The assistant couldn't answer. Please try again.",
@@ -47,6 +56,7 @@ export function LearnAssistant() {
         setMessages([...next, { role: "assistant", content: acc }]);
       }
       if (!acc) throw new Error("The assistant couldn't answer. Please try again.");
+      setAnnouncement(`Assistant answered: ${acc}`);
     } catch (e) {
       setMessages(next);
       setError(e instanceof Error ? e.message : "Something went wrong.");
@@ -65,19 +75,29 @@ export function LearnAssistant() {
           In an emergency call <strong>112</strong>.
         </span>
       </p>
-      <div className="max-h-96 space-y-3 overflow-y-auto" aria-live="polite">
+      <div ref={listRef} className="max-h-96 space-y-3 overflow-y-auto">
         {messages.map((m, i) =>
           m.role === "user" ? (
-            <p key={i} className="ml-auto w-fit max-w-[85%] rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground">
+            <p
+              key={i}
+              className="ml-auto w-fit max-w-[85%] rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground"
+            >
               {m.content}
             </p>
           ) : (
             <div key={i} className="prose prose-sm max-w-none text-foreground">
-              {m.content ? <ReactMarkdown>{m.content}</ReactMarkdown> : <p className="text-muted-foreground">Thinking…</p>}
+              {m.content ? (
+                <ReactMarkdown>{m.content}</ReactMarkdown>
+              ) : (
+                <p className="text-muted-foreground">Thinking…</p>
+              )}
             </div>
           ),
         )}
       </div>
+      <p className="sr-only" role="status" aria-live="polite">
+        {announcement}
+      </p>
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
@@ -97,6 +117,7 @@ export function LearnAssistant() {
           id="learn-q"
           ref={inputRef}
           rows={2}
+          maxLength={500}
           className={inputCls}
           placeholder="Ask about pregnancy or how to use the app…"
           value={input}

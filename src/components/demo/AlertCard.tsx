@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { Panel, Pill, TriageBadge, inputCls } from "@/components/demo/kit";
 import { btn, btnGhost } from "@/components/demo/btn";
-import { TRIAGE_LABEL, formatDateTime } from "@/domain/labels";
+import { LANGUAGE_LABEL, TRIAGE_LABEL, formatDateTime } from "@/domain/labels";
 import { TRIAGE_CLASSES, type Alert, type SafetyReview } from "@/domain/types";
 import { useDemo, run } from "@/domain/useDemo";
 
@@ -50,8 +50,8 @@ export function AlertCard({ alert }: { alert: Alert }) {
             <div key={p.id} className="mt-2 rounded-lg bg-muted p-3">
               <p>“{p.text}”</p>
               <p className="mt-1 text-xs text-muted-foreground">
-                {p.messageId} v{p.version} · {p.language} · {p.channel} · displayed{" "}
-                {formatDateTime(p.presentedAt)} ·{" "}
+                Safety message, version {p.version} · {LANGUAGE_LABEL[p.language] ?? p.language} ·
+                shown in the app {formatDateTime(p.presentedAt)} ·{" "}
                 {ack
                   ? `patient confirmed reading ${formatDateTime(ack.at)}`
                   : "no reading confirmation"}
@@ -194,8 +194,8 @@ export function AlertCard({ alert }: { alert: Alert }) {
         <ul>
           {alert.events.map((e, i) => (
             <li key={i}>
-              {formatDateTime(e.at)} — {e.type}
-              {e.detail ? `: ${e.detail}` : ""} ({name(e.actorId)})
+              {formatDateTime(e.at)} — {e.type.replaceAll("_", " ")}
+              {e.detail ? `: ${e.detail.replaceAll("_", " ")}` : ""} ({name(e.actorId)})
             </li>
           ))}
         </ul>

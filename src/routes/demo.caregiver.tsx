@@ -1,12 +1,22 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { Empty, Field, Panel, PageHeader, RequireRole, inputCls } from "@/components/demo/kit";
+import {
+  Empty,
+  Field,
+  Panel,
+  PageHeader,
+  Pill,
+  RequireRole,
+  inputCls,
+} from "@/components/demo/kit";
 import { btnDanger } from "@/components/demo/btn";
-import { APPT_LABEL } from "@/domain/labels";
+import { APPT_KIND_LABEL, APPT_LABEL, APPT_TONE, formatDate } from "@/domain/labels";
+import { demoHead } from "@/lib/demo-head";
 import { visiblePatients } from "@/domain/store";
 import { useDemo, run } from "@/domain/useDemo";
 
 export const Route = createFileRoute("/demo/caregiver")({
+  head: demoHead("Shared with you", "What a family member has agreed to share with a caregiver."),
   component: () => (
     <RequireRole roles={["caregiver"]}>
       <Caregiver />
@@ -26,8 +36,8 @@ function Caregiver() {
       />
       {visible.length === 0 ? (
         <Empty>
-          Nothing is shared with you right now. Sharing may be off, on hold for review, or not yet
-          consented.
+          Nothing is shared with you right now. Sharing may be turned off or paused while a concern
+          is reviewed.
         </Empty>
       ) : (
         <div className="space-y-4">
@@ -50,11 +60,14 @@ function Caregiver() {
                 )}
                 <p className="mt-3 font-semibold">Appointment requests</p>
                 {appts.length ? (
-                  appts.map((a) => (
-                    <p key={a.id}>
-                      {a.preferredDate} — {APPT_LABEL[a.status]}
-                    </p>
-                  ))
+                  <ul className="mt-1 space-y-2">
+                    {appts.map((a) => (
+                      <li key={a.id} className="flex flex-wrap items-center gap-2">
+                        {APPT_KIND_LABEL[a.kind]} · {formatDate(a.preferredDate)} · {a.reason}
+                        <Pill tone={APPT_TONE[a.status]}>{APPT_LABEL[a.status]}</Pill>
+                      </li>
+                    ))}
+                  </ul>
                 ) : (
                   <p className="text-muted-foreground">None.</p>
                 )}
@@ -70,16 +83,19 @@ function Caregiver() {
             onSubmit={(e) => {
               e.preventDefault();
               const f = new FormData(e.currentTarget);
-              run(
-                () =>
-                  store.reportConcern(
-                    me.id,
-                    linked[0]!.patientId,
-                    "wrong_record",
-                    f.get("d") as string,
-                  ),
-                "Sharing paused for review",
-              );
+              if (
+                run(
+                  () =>
+                    store.reportConcern(
+                      me.id,
+                      linked[0]!.patientId,
+                      "wrong_record",
+                      f.get("d") as string,
+                    ),
+                  "Sharing paused for review",
+                )
+              )
+                e.currentTarget.reset();
             }}
           >
             <Field label="Report a wrong or mixed-up record" htmlFor="d">

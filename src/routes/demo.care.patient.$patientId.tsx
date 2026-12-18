@@ -8,8 +8,10 @@ import { PLAN_LABEL, formatDate, formatDateTime } from "@/domain/labels";
 import { canViewPatient, currentDating } from "@/domain/store";
 import type { CareException, DatingSource } from "@/domain/types";
 import { useDemo, run } from "@/domain/useDemo";
+import { demoHead } from "@/lib/demo-head";
 
 export const Route = createFileRoute("/demo/care/patient/$patientId")({
+  head: demoHead("Patient record", "Dating, care plan, exceptions, alerts and timeline."),
   component: PatientOverview,
 });
 
@@ -21,6 +23,7 @@ function PatientOverview() {
     return <Empty>You don't have access to this record. It isn't assigned to you.</Empty>;
   const p = state.patients.find((x) => x.id === patientId)!;
   const dating = p.kind === "mother" ? currentDating(state.dating, p.id) : null;
+  const hasBaby = state.patients.some((x) => x.motherId === p.id && x.birthDate);
   const plans = state.carePlans
     .filter((c) => c.patientId === p.id)
     .sort((a, b) => b.version - a.version);
@@ -29,6 +32,8 @@ function PatientOverview() {
     (a) =>
       a.entityId === p.id ||
       alerts.some((al) => al.id === a.entityId) ||
+      state.symptoms.some((sx) => sx.patientId === p.id && sx.id === a.entityId) ||
+      state.appointments.some((ap) => ap.patientId === p.id && ap.id === a.entityId) ||
       plans.some((pl) => pl.id === a.entityId),
   );
   const name = (id: string) => state.personas.find((x) => x.id === id)?.name ?? id;
@@ -40,14 +45,16 @@ function PatientOverview() {
         intro={
           <span className="flex flex-wrap gap-2">
             <Pill>{p.kind}</Pill>
-            {p.careException !== "none" && <Pill tone="info">{p.careException}</Pill>}
+            {p.careException !== "none" && (
+              <Pill tone="info">{p.careException.replace("_", " ")}</Pill>
+            )}
             {p.sharingHold && <Pill tone="danger">Sharing on hold</Pill>}
             {p.bereavementReview && <Pill tone="warn">Bereavement review open</Pill>}
           </span>
         }
       />
       <div className="grid gap-4 lg:grid-cols-2">
-        {p.kind === "mother" && (
+        {p.kind === "mother" && !hasBaby && (
           <Panel title="Pregnancy dating">
             {dating ? (
               <>
@@ -67,8 +74,8 @@ function PatientOverview() {
                   <ul>
                     {dating.history.map((d) => (
                       <li key={d.id}>
-                        {d.source} · {d.anchorDate} · by {name(d.recordedBy)} ·{" "}
-                        {formatDateTime(d.recordedAt)}
+                        {d.source.replace("_", " ")} · {formatDate(d.anchorDate)} · by{" "}
+                        {name(d.recordedBy)} · {formatDateTime(d.recordedAt)}
                       </li>
                     ))}
                   </ul>
@@ -115,7 +122,7 @@ function PatientOverview() {
             {plans.map((pl) => (
               <li key={pl.id} className="rounded-lg border border-border p-3">
                 <p className="flex flex-wrap gap-2">
-                  <strong>v{pl.version}</strong>
+                  <strong>Version {pl.version}</strong>
                   <Pill tone={pl.status === "published" ? "ok" : "neutral"}>
                     {PLAN_LABEL[pl.status]}
                   </Pill>
@@ -264,24 +271,24 @@ function PatientOverview() {
                 <li key={r.id}>
                   {r.title} —{" "}
                   {r.suppressed ? (
-                    <Pill tone="warn">Paused ({r.suppressReason})</Pill>
+                    <Pill tone="warn">Paused ({r.suppressReason?.replaceAll("_", " ")})</Pill>
                   ) : (
-                    <Pill>Active (simulated, not sent)</Pill>
+                    <Pill>Active (nothing is sent in the demo)</Pill>
                   )}
                 </li>
               ))}
           </ul>
         </Panel>
       </div>
-      <h2 className="mt-8 mb-3 text-2xl">Alerts</h2>
-      {alerts.length === 0 ? (
-        <Empty>No alerts.</Empty>
-      ) : (
-        <div className="space-y-4">
-          {alerts.map((a) => (
-            <AlertCard key={a.id} alert={a} />
-          ))}
-        </div>
+      {alerts.length > 0 && (
+        <>
+          <h2 className="mt-8 mb-3 text-2xl">Alerts</h2>
+          <div className="space-y-4">
+            {alerts.map((a) => (
+              <AlertCard key={a.id} alert={a} />
+            ))}
+          </div>
+        </>
       )}
       <Panel title="Timeline" className="mt-6">
         {timeline.length === 0 ? (

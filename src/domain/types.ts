@@ -1,4 +1,4 @@
-// Typed domain model for the demo-mode prototype. All records are synthetic.
+// Typed domain model for the demo. All records are synthetic.
 
 export type Role = "patient" | "caregiver" | "clinician" | "operations" | "security_admin";
 
@@ -129,7 +129,6 @@ export interface SafetyMessage {
   version: number;
   language: string;
   text: string;
-  status: "approved_by_workflow" | "awaiting_translation_approval";
 }
 
 /** W-02: immutable record of exactly what the patient was shown. */
@@ -158,8 +157,8 @@ export interface ContentItem {
   id: string;
   title: string;
   version: number;
-  category: "using_the_app" | "pregnancy" | "postpartum" | "newborn";
-  status: "approved_non_clinical" | "awaiting_clinical_approval";
+  /** Non-clinical only: how the app works, and visit logistics. */
+  category: "using_the_app" | "visits";
   body: string;
   requiresAck: boolean;
 }
@@ -208,6 +207,9 @@ export interface AppointmentRequest {
   reason: string;
   status: AppointmentStatus;
   createdAt: string;
+  /** Reschedule requests point at the request they want to move. */
+  rescheduleOf?: string | undefined;
+  /** Demo confirmation reference (SAMPLE-####). */
   confirmationRef?: string | undefined;
 }
 
@@ -235,13 +237,6 @@ export interface Incident {
   resolution?: { by: string; decision: "lift_hold" | "keep_hold"; at: string };
 }
 
-export interface ImmunizationEntry {
-  id: string;
-  schedule: "UIP" | "IAP";
-  label: string;
-  status: "awaiting_clinical_approval";
-}
-
 export interface AuditEvent {
   id: string;
   at: string;
@@ -252,22 +247,7 @@ export interface AuditEvent {
   detail?: string | undefined;
 }
 
-export interface Integration {
-  id: string;
-  name: string;
-  state: "simulated_not_connected";
-  note: string;
-}
-
-export interface SafetyRule {
-  id: string;
-  name: string;
-  version: number;
-  status: "inactive_awaiting_clinical_approval";
-}
-
 export interface DemoState {
-  currentPersonaId: string;
   personas: Persona[];
   patients: PatientRecord[];
   caregiverLinks: CaregiverLink[];
@@ -287,8 +267,5 @@ export interface DemoState {
   appointments: AppointmentRequest[];
   reminders: Reminder[];
   incidents: Incident[];
-  immunizations: ImmunizationEntry[];
-  rules: SafetyRule[];
-  integrations: Integration[];
   audit: AuditEvent[];
 }

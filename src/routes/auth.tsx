@@ -14,8 +14,7 @@ export const Route = createFileRoute("/auth")({
       { title: "Sign in or create an account — Manipal Maternity CARE Companion" },
       {
         name: "description",
-        content:
-          "Sign in or create a prototype account for the Manipal Maternity CARE Companion. Synthetic sample data only.",
+        content: "Sign in or create an account for the Manipal Maternity CARE Companion.",
       },
       {
         property: "og:title",
@@ -23,8 +22,7 @@ export const Route = createFileRoute("/auth")({
       },
       {
         property: "og:description",
-        content:
-          "Sign in or create a prototype account for the Manipal Maternity CARE Companion. Synthetic sample data only.",
+        content: "Sign in or create an account for the Manipal Maternity CARE Companion.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -89,9 +87,9 @@ function AuthPage() {
     }
   }
 
-  async function handleSocial(provider: "google" | "lovable") {
+  async function handleGoogle() {
     setError(null);
-    const result = await lovable.auth.signInWithOAuth(provider, {
+    const result = await lovable.auth.signInWithOAuth("google", {
       redirect_uri: window.location.origin,
     });
     if (result.error) {
@@ -139,7 +137,7 @@ function AuthPage() {
               </h1>
               <p className="mt-2 text-center text-sm text-muted-foreground">
                 {mode === "sign-in"
-                  ? "Sign in to the Manipal Maternity CARE Companion prototype."
+                  ? "Sign in to the Manipal Maternity CARE Companion."
                   : "Your profile is saved so it is here when you come back."}
               </p>
 
@@ -147,8 +145,7 @@ function AuthPage() {
                 role="status"
                 className="mt-6 rounded-lg border border-border bg-accent px-4 py-3 text-sm font-medium text-accent-foreground"
               >
-                Prototype accounts use synthetic sample data only. Do not enter real patient
-                information.
+                Do not enter real patient information.
               </div>
 
               <form className="mt-6 space-y-5" onSubmit={handleSubmit}>
@@ -216,17 +213,9 @@ function AuthPage() {
                   type="button"
                   variant="outline"
                   className="min-h-11 w-full"
-                  onClick={() => handleSocial("google")}
+                  onClick={handleGoogle}
                 >
                   Continue with Google
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11 w-full"
-                  onClick={() => handleSocial("lovable")}
-                >
-                  Continue with Lovable
                 </Button>
               </div>
 

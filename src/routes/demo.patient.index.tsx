@@ -3,12 +3,16 @@ import { Phone } from "lucide-react";
 
 import { Empty, Panel, PageHeader, Pill } from "@/components/demo/kit";
 import { btnGhost } from "@/components/demo/btn";
-import { todayOf } from "@/domain/dates";
+import { addDays, todayOf } from "@/domain/dates";
 import { ageSinceBirth, patientTodos, pregnancyStatus } from "@/domain/pregnancy";
 import { formatDate } from "@/domain/labels";
 import { useDemo, run } from "@/domain/useDemo";
+import { demoHead } from "@/lib/demo-head";
 
-export const Route = createFileRoute("/demo/patient/")({ component: PatientHome });
+export const Route = createFileRoute("/demo/patient/")({
+  head: demoHead("Patient home", "Due date, to-dos and next steps for the patient."),
+  component: PatientHome,
+});
 
 const SOURCE = {
   lmp: "Your last period date (self-reported)",
@@ -28,7 +32,11 @@ function PatientHome() {
     <>
       <PageHeader
         title={`Hello, ${rec.displayName.split(" ")[0]}`}
-        intro="Your pregnancy, plan and next steps in one place."
+        intro={
+          babies.length > 0
+            ? "Your recovery, your baby and your next steps in one place."
+            : "Your pregnancy, plan and next steps in one place."
+        }
       />
       <div className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border-2 border-destructive bg-card p-4">
         <Phone className="size-5 text-destructive" aria-hidden />
@@ -67,7 +75,7 @@ function PatientHome() {
             actions={
               preg &&
               (preg.provisional ? (
-                <Pill tone="warn">Provisional — awaiting clinician confirmation</Pill>
+                <Pill tone="warn">Provisional — not yet confirmed by a clinician</Pill>
               ) : (
                 <Pill tone="ok">Confirmed by your clinician</Pill>
               ))
@@ -106,31 +114,33 @@ function PatientHome() {
                 <p className="text-sm text-muted-foreground">Based on: {SOURCE[preg.source]}</p>
               </div>
             )}
-            <form
-              className="mt-4 flex flex-wrap items-end gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const v = new FormData(e.currentTarget).get("lmp") as string;
-                run(
-                  () => store.recordDating(me.id, pid, "lmp", v, "Self-reported"),
-                  "Saved. Your clinician will review it.",
-                );
-              }}
-            >
-              <div>
-                <label htmlFor="lmp" className="block text-sm font-semibold">
-                  Update last period date
-                </label>
-                <input
-                  id="lmp"
-                  name="lmp"
-                  type="date"
-                  required
-                  className="min-h-11 rounded-lg border border-input bg-background px-3"
-                />
-              </div>
-              <button className={btnGhost}>Save</button>
-            </form>
+            {(!preg || preg.provisional) && (
+              <form
+                className="mt-4 flex flex-wrap items-end gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const v = new FormData(e.currentTarget).get("lmp") as string;
+                  run(
+                    () => store.recordDating(me.id, pid, "lmp", v, "Self-reported"),
+                    "Saved. Your clinician will review it.",
+                  );
+                }}
+              >
+                <div>
+                  <label htmlFor="lmp" className="block text-sm font-semibold">
+                    Update last period date
+                  </label>
+                  <input
+                    id="lmp"
+                    name="lmp"
+                    type="date"
+                    required
+                    className="min-h-11 rounded-lg border border-input bg-background px-3"
+                  />
+                </div>
+                <button className={btnGhost}>Save</button>
+              </form>
+            )}
           </Panel>
         )}
         <Panel title="Your to-dos">

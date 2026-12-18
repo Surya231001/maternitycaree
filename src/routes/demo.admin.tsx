@@ -2,25 +2,15 @@ import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { IncidentList } from "@/components/demo/IncidentList";
-import {
-  Empty,
-  Gated,
-  PageHeader,
-  Panel,
-  Pill,
-  RequireRole,
-  inputCls,
-} from "@/components/demo/kit";
+import { Empty, PageHeader, Panel, Pill, RequireRole, inputCls } from "@/components/demo/kit";
 import { btn, btnGhost } from "@/components/demo/btn";
 import { formatDateTime } from "@/domain/labels";
-import {
-  PRODUCTION_STEPUP_ENABLED,
-  createGenesisProvisioning,
-  createStepUpHarness,
-} from "@/domain/security";
+import { createStepUpHarness } from "@/domain/security";
+import { demoHead } from "@/lib/demo-head";
 import { getDemoStore, useDemo, run } from "@/domain/useDemo";
 
 export const Route = createFileRoute("/demo/admin")({
+  head: demoHead("Admin and security", "Accounts, access, policy versions, incidents and audit."),
   component: () => (
     <RequireRole roles={["security_admin"]}>
       <Admin />
@@ -28,7 +18,7 @@ export const Route = createFileRoute("/demo/admin")({
   ),
 });
 
-const MOCK_CODE = "000000"; // deterministic mock TOTP for the harness only
+const DEMO_CODE = "000000"; // fixed demo verification code
 
 function Admin() {
   const { state, me, store } = useDemo();
@@ -40,12 +30,10 @@ function Admin() {
           !!getDemoStore()
             .getState()
             .personas.find((p) => p.sessionId === sid && !p.revoked),
-        verifyCode: (_s, c) => c === MOCK_CODE,
+        verifyCode: (_s, c) => c === DEMO_CODE,
       }),
     [],
   );
-  const genesis = useMemo(() => createGenesisProvisioning(), []);
-  const [, force] = useState(0);
   const [code, setCode] = useState("");
   const [target, setTarget] = useState("p-ravi");
   const [proofId, setProofId] = useState<string | null>(null);
@@ -60,7 +48,7 @@ function Admin() {
     <>
       <PageHeader
         title="Admin & security"
-        intro="Visibility for roles, policies, content, rules, integrations and audit. Protected operations run only in a mock harness."
+        intro="Accounts, access, policy and content versions, incidents and the audit trail. Revoking access needs a second verification step."
       />
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Accounts & roles">
@@ -68,7 +56,7 @@ function Admin() {
             {state.personas.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center gap-2">
                 {p.name} <Pill>{p.role.replace("_", " ")}</Pill>
-                {p.revoked && <Pill tone="danger">revoked</Pill>}
+                {p.revoked && <Pill tone="danger">access revoked</Pill>}
                 {p.revoked && (
                   <button
                     className="text-primary underline"
@@ -80,22 +68,21 @@ function Admin() {
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-muted-foreground">
-            No role-editing or admin signup exists. Real role changes await security governance
-            (D-17).
-          </p>
+          <p className="mt-2 text-xs text-muted-foreground">Roles are fixed in this demo.</p>
         </Panel>
         <Panel title="Revoke access (step-up required)">
-          <Gated>
-            Production step-up is{" "}
-            {PRODUCTION_STEPUP_ENABLED ? "enabled" : "disabled pending Security approval (D-27)"}.
-            This uses a mock verifier; code is {MOCK_CODE}.
-          </Gated>
+          <p className="text-sm text-muted-foreground">
+            Verify with the demo code {DEMO_CODE}. Each verification works once, for one account,
+            for 15 minutes.
+          </p>
           <div className="mt-3 space-y-2">
             <select
               aria-label="Account to revoke"
               value={target}
-              onChange={(e) => setTarget(e.target.value)}
+              onChange={(e) => {
+                setTarget(e.target.value);
+                setProofId(null);
+              }}
               className={inputCls}
             >
               {state.personas
@@ -144,58 +131,17 @@ function Admin() {
             </button>
             {harness.log.length > 0 && (
               <p className="text-xs text-muted-foreground">
-                Security failures logged (no payloads): {harness.log.map((l) => l.event).join(", ")}
+                Failed attempts logged:{" "}
+                {harness.log.map((l) => l.event.replaceAll("_", " ")).join(", ")}
               </p>
             )}
           </div>
-        </Panel>
-        <Panel title="Security-admin genesis (two-person)">
-          <Gated>
-            Mock harness only. Approval of this process by Security is still open (D-17).
-          </Gated>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button
-              className={btnGhost}
-              onClick={() =>
-                run(() => {
-                  genesis.request(me.id, "p-neha");
-                  force((n) => n + 1);
-                }, "Nomination recorded")
-              }
-            >
-              Nominate Neha
-            </button>
-          </div>
-          <ul className="mt-2 space-y-1 text-sm">
-            {genesis.requests.map((r) => (
-              <li key={r.id}>
-                {name(r.candidateId)} nominated by {name(r.requestedBy)} — {r.status}
-                {r.approvedBy && ` by ${name(r.approvedBy)}`}
-                {r.status === "pending" && (
-                  <button
-                    className="ml-2 text-primary underline"
-                    onClick={() =>
-                      run(() => {
-                        genesis.approve(r.id, me.id);
-                        force((n) => n + 1);
-                      }, "Approved")
-                    }
-                  >
-                    approve as me
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-xs text-muted-foreground">
-            Switch to the other security admin to give the independent approval.
-          </p>
         </Panel>
         <Panel title="Consent policy versions">
           <ul className="text-sm">
             {state.consentPolicies.map((p) => (
               <li key={p.id}>
-                {p.title} — v{p.version}
+                {p.title} — version {p.version}
                 {p.required && " (required)"}
               </li>
             ))}
@@ -205,35 +151,7 @@ function Admin() {
           <ul className="space-y-1 text-sm">
             {state.content.map((c) => (
               <li key={c.id}>
-                {c.title} v{c.version}{" "}
-                <Pill tone={c.status === "approved_non_clinical" ? "ok" : "warn"}>
-                  {c.status.replaceAll("_", " ")}
-                </Pill>
-              </li>
-            ))}
-          </ul>
-        </Panel>
-        <Panel title="Safety rule registry">
-          <ul className="space-y-1 text-sm">
-            {state.rules.map((r) => (
-              <li key={r.id}>
-                {r.name} v{r.version} <Pill tone="warn">Inactive — awaiting clinical approval</Pill>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-xs text-muted-foreground">
-            Clinical automation on patient-generated data is blocked in this prototype.
-          </p>
-        </Panel>
-        <Panel title="Environment & integrations" className="lg:col-span-2">
-          <p className="mb-2">
-            <Pill tone="warn">Environment: synthetic demo (in-browser only)</Pill>
-          </p>
-          <ul className="grid gap-2 text-sm sm:grid-cols-2">
-            {state.integrations.map((i) => (
-              <li key={i.id} className="rounded-lg border border-border p-3">
-                <strong>{i.name}</strong> <Pill>Simulated · not connected</Pill>
-                <p className="text-muted-foreground">{i.note}</p>
+                {c.title} — version {c.version}
               </li>
             ))}
           </ul>
@@ -261,8 +179,8 @@ function Admin() {
             {audit.map((a) => (
               <li key={a.id}>
                 {formatDateTime(a.at)} · <strong>{a.action.replaceAll("_", " ")}</strong> ·{" "}
-                {a.entity} {a.entityId} · {name(a.actorId)}
-                {a.detail && ` · ${a.detail}`}
+                {a.entity.replaceAll("_", " ")} {a.entityId} · {name(a.actorId)}
+                {a.detail && ` · ${a.detail.replaceAll("_", " ")}`}
               </li>
             ))}
           </ul>

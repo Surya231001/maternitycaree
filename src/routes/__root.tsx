@@ -8,16 +8,17 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
 import { Toaster } from "@/components/ui/sonner";
+import { NavLink } from "@/components/NavLink";
 
 const APP_NAME = "Manipal Maternity CARE Companion";
 const APP_DESCRIPTION =
-  "A prototype companion for coordinating maternity, postpartum, newborn and early pediatric care.";
+  "A companion for coordinating maternity, postpartum, newborn and early pediatric care.";
 
 function PrototypeBanner() {
   return (
@@ -42,29 +43,7 @@ function SkipLink() {
   );
 }
 
-// Session-aware header: signed-in users always have somewhere to go next.
-// Rendered with a stable signed-out default to avoid hydration mismatch; the
-// session is validated against the server after mount (getSession would trust
-// a stale cached session — a failed getUser also clears it client-side).
 function AppHeader() {
-  const [signedIn, setSignedIn] = useState(false);
-
-  useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setSignedIn(Boolean(data.user)));
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_IN" || event === "SIGNED_OUT") {
-        setSignedIn(Boolean(session?.user));
-      }
-    });
-    return () => subscription.unsubscribe();
-  }, []);
-
-  const linkClass =
-    "inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-semibold whitespace-nowrap text-muted-foreground hover:bg-secondary hover:text-foreground";
-  const activeClass = "bg-secondary text-foreground";
-
   return (
     <header className="border-b border-border bg-card">
       <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-2 gap-y-1 px-4 py-3 sm:px-6">
@@ -72,21 +51,14 @@ function AppHeader() {
           Manipal Maternity <span className="text-primary">CARE</span> Companion
         </Link>
         <nav aria-label="Main" className="ml-auto flex items-center gap-1">
-          <Link to="/demo" className={linkClass} activeProps={{ className: activeClass }}>
+          <NavLink
+            to="/demo"
+            className="inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-semibold whitespace-nowrap"
+            activeClassName="bg-secondary text-foreground"
+            inactiveClassName="text-muted-foreground hover:bg-secondary hover:text-foreground"
+          >
             Demo workspace
-          </Link>
-          {signedIn ? (
-            <Link to="/account" className={linkClass} activeProps={{ className: activeClass }}>
-              Your account
-            </Link>
-          ) : (
-            <Link
-              to="/auth"
-              className="inline-flex min-h-10 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
-            >
-              Sign in
-            </Link>
-          )}
+          </NavLink>
         </nav>
       </div>
     </header>
@@ -161,8 +133,8 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
         </div>
       </main>
       <footer className="mt-auto border-t border-border bg-secondary/40">
-        <div className="mx-auto w-full max-w-5xl px-4 py-6 text-sm text-muted-foreground sm:px-6">
-          <p>{APP_NAME} — development prototype</p>
+        <div className="mx-auto w-full max-w-6xl px-4 py-6 text-sm text-muted-foreground sm:px-6">
+          <p>{APP_NAME}</p>
         </div>
       </footer>
     </div>
@@ -244,9 +216,9 @@ function RootComponent() {
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <Outlet />
         <footer className="mt-auto border-t border-border bg-secondary/40">
-          <div className="mx-auto flex w-full max-w-5xl flex-col gap-2 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
-            <p>{APP_NAME} — development prototype</p>
-            <p>Not a medical device. Not a substitute for advice from a qualified clinician.</p>
+          <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <p>{APP_NAME}</p>
+            <p>Not a substitute for advice from a qualified clinician.</p>
           </div>
         </footer>
         <Toaster richColors position="top-center" />

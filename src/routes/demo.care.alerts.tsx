@@ -2,13 +2,17 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { AlertCard } from "@/components/demo/AlertCard";
-import { Empty, Gated, PageHeader, inputCls } from "@/components/demo/kit";
+import { Empty, PageHeader, inputCls } from "@/components/demo/kit";
 import { TRIAGE_LABEL } from "@/domain/labels";
 import { canViewPatient } from "@/domain/store";
 import { TRIAGE_CLASSES } from "@/domain/types";
 import { useDemo } from "@/domain/useDemo";
+import { demoHead } from "@/lib/demo-head";
 
-export const Route = createFileRoute("/demo/care/alerts")({ component: Alerts });
+export const Route = createFileRoute("/demo/care/alerts")({
+  head: demoHead("Alert queue", "Symptom entries waiting for a clinician's triage and review."),
+  component: Alerts,
+});
 
 const RANK = {
   emergency_now: 0,
@@ -41,12 +45,8 @@ function Alerts() {
     <>
       <PageHeader
         title="Safety alert queue"
-        intro="Every patient entry lands here unassessed. Triage class is set only by a clinician."
+        intro="Every entry is triaged by a clinician; nothing is automatic. Alerts are shown on this screen only."
       />
-      <Gated>
-        Automatic rules are inactive pending clinical approval. Nothing here is auto-triaged, and no
-        alert is delivered outside this screen.
-      </Gated>
       <div className="my-4 flex flex-wrap gap-3">
         <select
           aria-label="Filter status"
@@ -77,7 +77,7 @@ function Alerts() {
         </select>
       </div>
       {list.length === 0 ? (
-        <Empty>No alerts match. Try logging a symptom as a patient persona.</Empty>
+        <Empty>No alerts match these filters.</Empty>
       ) : (
         <div className="space-y-4">
           {list.map((a) => (

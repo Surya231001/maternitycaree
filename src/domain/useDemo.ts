@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from "react";
+import { useSearch } from "@tanstack/react-router";
 import { toast } from "sonner";
 
+import { resolvePersona } from "./personas";
 import { createDemoStore, type DemoStore } from "./store";
 
 // Browser-memory demo store. Resets on reload; never the authoritative record
@@ -11,10 +13,12 @@ export function getDemoStore() {
   return store;
 }
 
+/** Demo state plus the active persona, which lives in the `as` URL search value. */
 export function useDemo() {
   const s = getDemoStore();
   const state = useSyncExternalStore(s.subscribe, s.getState, s.getState);
-  const me = state.personas.find((p) => p.id === state.currentPersonaId)!;
+  const search = useSearch({ strict: false });
+  const me = resolvePersona(state, search.as);
   return { state, me, store: s };
 }
 

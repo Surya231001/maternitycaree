@@ -1,8 +1,15 @@
+import { demoHead } from "@/lib/demo-head";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { Panel, PageHeader } from "@/components/demo/kit";
 
-export const Route = createFileRoute("/demo/patient/help")({ component: Help });
+export const Route = createFileRoute("/demo/patient/help")({
+  head: demoHead(
+    "Help and limits",
+    "Emergency number, what the app cannot do and other ways to get care.",
+  ),
+  component: Help,
+});
 
 function Help() {
   return (
@@ -21,16 +28,21 @@ function Help() {
         <Panel title="What this app can't do">
           <ul className="list-disc space-y-1 pl-5">
             <li>It doesn't diagnose or decide how urgent something is.</li>
-            <li>It isn't watched around the clock; replies only come during staffed hours.</li>
-            <li>Appointment requests aren't bookings until the hospital confirms.</li>
-            <li>It is a prototype with made-up data — not for real care.</li>
+            <li>It isn't watched around the clock, so don't wait for a reply.</li>
+            <li>Appointment requests aren't bookings until they are confirmed.</li>
           </ul>
         </Panel>
         <Panel title="Other ways to get care" className="md:col-span-2">
           <p>
-            You can always phone the hospital, visit in person, or speak to your doctor or midwife
-            instead of using the app. (Contact details are not configured in this prototype.)
+            You can always phone the hospital, visit in person, or speak to your doctor or nurse
+            instead of using the app.
           </p>
+          <dl className="mt-4 max-w-md rounded-lg border border-border p-4">
+            <dt className="font-semibold">Sample hospital front desk (synthetic)</dt>
+            <dd className="mt-2 text-sm">Phone: 00000 00000 (sample number, not a real line)</dd>
+            <dd className="text-sm">Counter: Outpatient block, ground floor (sample)</dd>
+            <dd className="text-sm">Open: Monday to Saturday, 9:00 to 17:00 (sample hours)</dd>
+          </dl>
         </Panel>
       </div>
     </>

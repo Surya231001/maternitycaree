@@ -1,4 +1,5 @@
-import { buildFixtures } from "./fixtures";
+import { addDays, daysBetween, todayOf } from "./dates";
+import { buildFixtures, consentDetail } from "./fixtures";
 import type {
   Alert,
   AppointmentRequest,
@@ -19,7 +20,6 @@ import { TRIAGE_CLASSES } from "./types";
 
 export class AccessError extends Error {}
 export class ValidationError extends Error {}
-export class IntegrationUnavailableError extends Error {}
 
 const DATING_RANK: Record<DatingSource, number> = { clinician_confirmed: 3, ultrasound: 2, lmp: 1 };
 
@@ -84,6 +84,10 @@ export function canViewPatient(
       return false;
   }
 }
+
+/** Requests operations can still decline or confirm. */
+export const isUnconfirmed = (a: Pick<AppointmentRequest, "status">) =>
+  a.status === "requested" || a.status === "forwarded_to_scheduling";
 
 export function visiblePatients(
   state: DemoState,
@@ -155,12 +159,6 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
       return () => listeners.delete(l);
     },
     reset: () => mutate((s) => Object.assign(s, seed())),
-    switchPersona: (personaId: string) =>
-      mutate((s) => {
-        if (!s.personas.some((p) => p.id === personaId))
-          throw new ValidationError("Unknown persona.");
-        s.currentPersonaId = personaId;
-      }),
 
     // Consent
     setConsent: (actorId: string, policyId: string, decision: "granted" | "withdrawn") =>
@@ -169,7 +167,7 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
         const policy = s.consentPolicies.find((p) => p.id === policyId);
         if (!policy) throw new ValidationError("Unknown consent policy.");
         if (policy.required && decision === "withdrawn")
-          throw new ValidationError("This agreement is required to use the prototype.");
+          throw new ValidationError("This agreement is required and can't be turned off.");
         const rec = {
           id: id("con"),
           patientId: a.patientId!,
@@ -180,14 +178,7 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
           actorId,
         };
         s.consents.push(rec);
-        audit(
-          s,
-          actorId,
-          `consent_${decision}`,
-          "consent",
-          rec.id,
-          `${policyId} v${policy.version}`,
-        );
+        audit(s, actorId, `consent_${decision}`, "consent", rec.id, consentDetail(policy));
         return rec;
       }),
 
@@ -208,6 +199,23 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
           throw new ValidationError("Enter a valid date.");
         if (s.patients.find((p) => p.id === patientId)?.kind !== "mother")
           throw new ValidationError("Pregnancy dating applies to the mother's record.");
+        // One rule for every source: the pregnancy start it implies (the last
+        // period, or the due date minus 280 days) can't be in the future or
+        // more than 44 weeks ago.
+        const start = source === "lmp" ? anchorDate : addDays(anchorDate, -280);
+        const age = daysBetween(start, todayOf(new Date(now())));
+        if (age < 0)
+          throw new ValidationError(
+            source === "lmp"
+              ? "The last period date can't be in the future."
+              : "That due date is too far in the future.",
+          );
+        if (age > 44 * 7)
+          throw new ValidationError(
+            source === "lmp"
+              ? "The last period date can't be more than 44 weeks ago."
+              : "That due date is too far in the past.",
+          );
         const r: DatingRecord = {
           id: id("d"),
           patientId,
@@ -262,7 +270,7 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
           correctionOf: input.correctionOf,
         };
         s.symptoms.push(entry);
-        // Every entry is queued for human review. No automatic triage (prototype automation gate).
+        // Every entry is queued for human review. No automatic triage (by design).
         const alert: Alert = {
           id: id("al"),
           patientId: input.patientId,
@@ -306,7 +314,7 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
           "safety_message_presented",
           "message_presentation",
           pres.id,
-          `${msg.id} v${msg.version} ${msg.language}`,
+          `version ${msg.version}, ${msg.language}`,
         );
         return { entry, alert, presentation: pres };
       }),
@@ -403,8 +411,7 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
       mutate((s) => {
         const a = actorOf(s, actorId, ["patient"]);
         const c = s.content.find((x) => x.id === contentId);
-        if (!c || c.status !== "approved_non_clinical")
-          throw new ValidationError("This content is not available yet.");
+        if (!c) throw new ValidationError("Article not found.");
         s.contentAcks.push({
           id: id("ca"),
           contentId,
@@ -412,7 +419,7 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
           patientId: a.patientId!,
           at: now(),
         });
-        audit(s, actorId, "content_acknowledged", "content", contentId, `v${c.version}`);
+        audit(s, actorId, "content_acknowledged", "content", contentId, `version ${c.version}`);
       }),
 
     // Care plans
@@ -437,7 +444,7 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
           updatedAt: now(),
         };
         s.carePlans.push(plan);
-        audit(s, actorId, "care_plan_drafted", "care_plan", plan.id, `v${version}`);
+        audit(s, actorId, "care_plan_drafted", "care_plan", plan.id, `version ${version}`);
         return plan;
       }),
     submitCarePlan: (actorId: string, planId: string) =>
@@ -455,7 +462,7 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
         const a = actorOf(s, actorId, ["clinician"]);
         const p = s.carePlans.find((x) => x.id === planId);
         if (!p || p.status !== "pending_approval")
-          throw new ValidationError("Plan is not awaiting approval.");
+          throw new ValidationError("This plan has not been submitted for approval.");
         requireView(s, a, p.patientId);
         if (p.authorId === actorId) throw new AccessError("A different clinician must approve.");
         s.carePlans.forEach((o) => {
@@ -464,7 +471,7 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
         p.status = "published";
         p.approverId = actorId;
         p.updatedAt = now();
-        audit(s, actorId, "care_plan_published", "care_plan", planId, `v${p.version}`);
+        audit(s, actorId, "care_plan_published", "care_plan", planId, `version ${p.version}`);
       }),
     withdrawCarePlan: (actorId: string, planId: string) =>
       mutate((s) => {
@@ -499,24 +506,44 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
       actorId: string,
       input: {
         patientId: string;
-        kind: AppointmentRequest["kind"];
         preferredDate: string;
         reason: string;
+        /** Set to move an existing request; makes this a reschedule. */
+        rescheduleOf?: string | undefined;
       },
     ) =>
       mutate((s) => {
         const a = actorOf(s, actorId, ["patient"]);
         requireView(s, a, input.patientId);
-        if (Number.isNaN(Date.parse(input.preferredDate)))
+        if (
+          !/^\d{4}-\d{2}-\d{2}$/.test(input.preferredDate) ||
+          Number.isNaN(Date.parse(input.preferredDate))
+        )
           throw new ValidationError("Choose a preferred date.");
+        if (input.preferredDate < todayOf(new Date(now())))
+          throw new ValidationError("The preferred date can't be in the past.");
+        const reason = input.reason.trim();
+        if (!reason) throw new ValidationError("Give a reason for the visit.");
+        if (input.rescheduleOf) {
+          const orig = s.appointments.find((x) => x.id === input.rescheduleOf);
+          if (!orig || orig.patientId !== input.patientId)
+            throw new ValidationError("Original request not found.");
+          if (orig.status === "declined")
+            throw new ValidationError("A declined request can't be rescheduled.");
+        }
+        const kind = input.rescheduleOf ? "reschedule" : "booking";
         const r: AppointmentRequest = {
           id: id("ap"),
-          ...input,
+          patientId: input.patientId,
+          kind,
+          preferredDate: input.preferredDate,
+          reason,
           status: "requested",
           createdAt: now(),
+          rescheduleOf: input.rescheduleOf,
         };
         s.appointments.push(r);
-        audit(s, actorId, "appointment_requested", "appointment", r.id, input.kind);
+        audit(s, actorId, "appointment_requested", "appointment", r.id, kind);
         return r;
       }),
     forwardAppointment: (actorId: string, apptId: string) =>
@@ -532,19 +559,34 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
       mutate((s) => {
         actorOf(s, actorId, ["operations"]);
         const r = s.appointments.find((x) => x.id === apptId);
-        if (!r || r.status === "declined") throw new ValidationError("Request can't be declined.");
+        if (!r || !isUnconfirmed(r))
+          throw new ValidationError("Only unconfirmed requests can be declined.");
         r.status = "declined";
         audit(s, actorId, "appointment_declined", "appointment", apptId);
       }),
-    confirmAppointment: (actorId: string, apptId: string) => {
-      actorOf(state, actorId, ["operations"]);
-      const integ = state.integrations.find((i) => i.id === "int-sched")!;
-      if (integ.state !== ("connected" as string))
-        throw new IntegrationUnavailableError(
-          "Scheduling system is not connected, so a confirmation can't be recorded.",
+    /** Simulated confirmation: no scheduling system is involved in the demo. */
+    confirmAppointment: (actorId: string, apptId: string) =>
+      mutate((s) => {
+        actorOf(s, actorId, ["operations"]);
+        const r = s.appointments.find((x) => x.id === apptId);
+        if (!r || !isUnconfirmed(r))
+          throw new ValidationError("Only unconfirmed requests can be confirmed.");
+        const last = Math.max(
+          0,
+          ...s.appointments.map((x) => Number(x.confirmationRef?.replace("SAMPLE-", "") ?? 0)),
         );
-      void apptId;
-    },
+        r.status = "confirmed_by_hospital";
+        r.confirmationRef = `SAMPLE-${String(last + 1).padStart(4, "0")}`;
+        audit(
+          s,
+          actorId,
+          "appointment_confirmed",
+          "appointment",
+          apptId,
+          `simulated, ${r.confirmationRef}`,
+        );
+        return r;
+      }),
 
     // Care exceptions
     setCareException: (actorId: string, patientId: string, exception: CareException) =>
@@ -674,7 +716,7 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
         if (inc.reportedBy === actorId)
           throw new AccessError("The reporter cannot resolve their own incident.");
         if (decision === "lift_hold" && inc.kind.startsWith("bereavement"))
-          throw new ValidationError("Bereavement holds stay in place pending governance policy.");
+          throw new ValidationError("Bereavement holds are kept; resolve with the hold in place.");
         inc.status = "resolved";
         inc.resolution = { by: actorId, decision, at: now() };
         if (decision === "lift_hold")
@@ -684,7 +726,7 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
         audit(s, actorId, "incident_resolved", "incident", incidentId, decision);
       }),
 
-    // Security admin (mock harness; production disabled)
+    // Security admin
     revokePersona: (actorId: string, targetId: string) =>
       mutate((s) => {
         actorOf(s, actorId, ["security_admin"]);
@@ -692,7 +734,7 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
         const t = s.personas.find((p) => p.id === targetId);
         if (!t) throw new ValidationError("Unknown account.");
         t.revoked = true;
-        audit(s, actorId, "access_revoked", "persona", targetId, "mock harness");
+        audit(s, actorId, "access_revoked", "persona", targetId, "after step-up verification");
       }),
     restorePersona: (actorId: string, targetId: string) =>
       mutate((s) => {
@@ -700,7 +742,7 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
         const t = s.personas.find((p) => p.id === targetId);
         if (!t) throw new ValidationError("Unknown account.");
         t.revoked = false;
-        audit(s, actorId, "access_restored", "persona", targetId, "mock harness");
+        audit(s, actorId, "access_restored", "persona", targetId);
       }),
     recordAudit: (
       actorId: string,
