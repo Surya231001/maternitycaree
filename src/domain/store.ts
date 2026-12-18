@@ -94,7 +94,8 @@ export function visiblePatients(
 }
 
 export function createDemoStore(opts: { now?: () => Date } = {}) {
-  let state: DemoState = buildFixtures();
+  const seed = () => buildFixtures(opts.now ? opts.now() : new Date());
+  let state: DemoState = seed();
   const listeners = new Set<() => void>();
   const now = () => (opts.now ? opts.now() : new Date()).toISOString();
   let seq = 0;
@@ -153,7 +154,7 @@ export function createDemoStore(opts: { now?: () => Date } = {}) {
       listeners.add(l);
       return () => listeners.delete(l);
     },
-    reset: () => mutate((s) => Object.assign(s, buildFixtures())),
+    reset: () => mutate((s) => Object.assign(s, seed())),
     switchPersona: (personaId: string) =>
       mutate((s) => {
         if (!s.personas.some((p) => p.id === personaId))

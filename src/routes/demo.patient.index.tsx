@@ -3,7 +3,8 @@ import { Phone } from "lucide-react";
 
 import { Empty, Panel, PageHeader, Pill } from "@/components/demo/kit";
 import { btnGhost } from "@/components/demo/btn";
-import { currentDating } from "@/domain/store";
+import { todayOf } from "@/domain/dates";
+import { ageSinceBirth, patientTodos, pregnancyStatus } from "@/domain/pregnancy";
 import { formatDate } from "@/domain/labels";
 import { useDemo, run } from "@/domain/useDemo";
 
@@ -19,14 +20,10 @@ function PatientHome() {
   const { state, me, store } = useDemo();
   const pid = me.patientId!;
   const rec = state.patients.find((p) => p.id === pid)!;
-  const dating = currentDating(state.dating, pid);
-  const tasks = state.tasks.filter((t) => t.patientId === pid && t.owner === "patient");
-  const week =
-    dating?.confirmed &&
-    (() => {
-      const days = 280 - Math.round((Date.parse(dating.record.anchorDate) - Date.now()) / 86400000);
-      return days >= 0 ? `${Math.floor(days / 7)} weeks ${days % 7} days` : null;
-    })();
+  const today = todayOf();
+  const preg = pregnancyStatus(state.dating, pid, today);
+  const tasks = patientTodos(state, pid, today);
+  const babies = state.patients.filter((p) => p.motherId === pid && p.birthDate);
   return (
     <>
       <PageHeader
@@ -44,58 +41,98 @@ function PatientHome() {
         </p>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
-        <Panel title="Pregnancy dating">
-          {!dating ? (
-            <Empty>No dating recorded yet. Your clinician will confirm your due date.</Empty>
-          ) : (
-            <div className="space-y-2">
-              <p className="text-sm text-muted-foreground">
-                Source: {SOURCE[dating.record.source]}
-              </p>
-              {dating.confirmed ? (
-                <>
-                  <p className="text-2xl font-semibold">
-                    Due {formatDate(dating.record.anchorDate)}
-                  </p>
-                  {week && <p>{week} (from the clinician-confirmed due date)</p>}
-                </>
+        {babies.length > 0 && (
+          <Panel title="After birth">
+            <ul className="space-y-3">
+              {babies.map((b) => {
+                const age = ageSinceBirth(b.birthDate!, today);
+                return (
+                  <li key={b.id}>
+                    <p className="text-sm text-muted-foreground">{b.displayName}</p>
+                    {age && (
+                      <p className="text-2xl font-semibold">
+                        {age.weeks} weeks {age.days} days since birth
+                      </p>
+                    )}
+                    <p>Born {formatDate(b.birthDate!)}</p>
+                  </li>
+                );
+              })}
+            </ul>
+          </Panel>
+        )}
+        {babies.length === 0 && (
+          <Panel
+            title="Your pregnancy"
+            actions={
+              preg &&
+              (preg.provisional ? (
+                <Pill tone="warn">Provisional — awaiting clinician confirmation</Pill>
               ) : (
-                <>
-                  <p>
-                    {dating.record.source === "lmp" ? "Last period: " : "Ultrasound due date: "}
-                    {formatDate(dating.record.anchorDate)}
-                  </p>
-                  <Pill tone="warn">Provisional — awaiting clinician confirmation</Pill>
-                </>
-              )}
-            </div>
-          )}
-          <form
-            className="mt-4 flex flex-wrap items-end gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const v = new FormData(e.currentTarget).get("lmp") as string;
-              run(
-                () => store.recordDating(me.id, pid, "lmp", v, "Self-reported"),
-                "Saved. Your clinician will review it.",
-              );
-            }}
+                <Pill tone="ok">Confirmed by your clinician</Pill>
+              ))
+            }
           >
-            <div>
-              <label htmlFor="lmp" className="block text-sm font-semibold">
-                Update last period date
-              </label>
-              <input
-                id="lmp"
-                name="lmp"
-                type="date"
-                required
-                className="min-h-11 rounded-lg border border-input bg-background px-3"
-              />
-            </div>
-            <button className={btnGhost}>Save</button>
-          </form>
-        </Panel>
+            {!preg ? (
+              <Empty>No dating recorded yet. Your clinician will confirm your due date.</Empty>
+            ) : (
+              <div className="space-y-3">
+                {preg.gestationalAge ? (
+                  <p className="text-2xl font-semibold">
+                    {preg.gestationalAge.weeks} weeks {preg.gestationalAge.days} days
+                  </p>
+                ) : (
+                  <p className="font-semibold">
+                    These dates don't give a pregnancy week for today. Please ask your clinician to
+                    check them.
+                  </p>
+                )}
+                <dl className="grid grid-cols-2 gap-3 text-sm">
+                  {preg.gestationalAge && (
+                    <div>
+                      <dt className="text-muted-foreground">Trimester</dt>
+                      <dd className="text-base font-semibold">
+                        {["First", "Second", "Third"][preg.gestationalAge.trimester - 1]}
+                      </dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt className="text-muted-foreground">
+                      {preg.provisional ? "Estimated due date (provisional)" : "Estimated due date"}
+                    </dt>
+                    <dd className="text-base font-semibold">{formatDate(preg.dueDate)}</dd>
+                  </div>
+                </dl>
+                <p className="text-sm text-muted-foreground">Based on: {SOURCE[preg.source]}</p>
+              </div>
+            )}
+            <form
+              className="mt-4 flex flex-wrap items-end gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const v = new FormData(e.currentTarget).get("lmp") as string;
+                run(
+                  () => store.recordDating(me.id, pid, "lmp", v, "Self-reported"),
+                  "Saved. Your clinician will review it.",
+                );
+              }}
+            >
+              <div>
+                <label htmlFor="lmp" className="block text-sm font-semibold">
+                  Update last period date
+                </label>
+                <input
+                  id="lmp"
+                  name="lmp"
+                  type="date"
+                  required
+                  className="min-h-11 rounded-lg border border-input bg-background px-3"
+                />
+              </div>
+              <button className={btnGhost}>Save</button>
+            </form>
+          </Panel>
+        )}
         <Panel title="Your to-dos">
           {tasks.length === 0 ? (
             <Empty>Nothing to do right now.</Empty>
@@ -108,7 +145,8 @@ function PatientHome() {
                 >
                   <span className={t.status === "done" ? "line-through text-muted-foreground" : ""}>
                     {t.title}{" "}
-                    <span className="text-xs text-muted-foreground">· due {formatDate(t.due)}</span>
+                    <span className="text-xs text-muted-foreground">· due {formatDate(t.due)}</span>{" "}
+                    {t.overdue && <Pill tone="danger">Overdue</Pill>}
                   </span>
                   {t.status === "open" && (
                     <button

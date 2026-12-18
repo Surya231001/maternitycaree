@@ -63,9 +63,23 @@ function Appts() {
                   <strong>{a.kind === "booking" ? "New appointment" : "Reschedule"}</strong> ·
                   preferred {formatDate(a.preferredDate)}
                   <div className="mt-1">
-                    <Pill tone={a.status === "declined" ? "neutral" : "warn"}>
+                    <Pill
+                      tone={
+                        a.status === "declined"
+                          ? "neutral"
+                          : a.status === "confirmed_by_hospital"
+                            ? "ok"
+                            : "warn"
+                      }
+                    >
                       {APPT_LABEL[a.status]}
                     </Pill>
+                    {a.confirmationRef && (
+                      <span className="ml-2 text-xs text-muted-foreground">
+                        Sample reference {a.confirmationRef} — the scheduling system is not
+                        connected
+                      </span>
+                    )}
                   </div>
                 </li>
               ))}

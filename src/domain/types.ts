@@ -22,6 +22,8 @@ export interface PatientRecord {
   kind: RecordKind;
   displayName: string;
   motherId?: string | undefined;
+  /** Child records: date of birth (YYYY-MM-DD). */
+  birthDate?: string | undefined;
   careException: CareException;
   bereavementReview: boolean;
   sharingHold: boolean;
@@ -191,6 +193,8 @@ export interface Task {
   due: string;
   owner: "patient" | "operations" | "clinician";
   status: "open" | "done";
+  /** The to-do is hidden once this consent policy is granted. */
+  consentPolicyId?: string | undefined;
 }
 
 export type AppointmentStatus =

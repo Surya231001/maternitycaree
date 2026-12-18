@@ -1,9 +1,37 @@
-import type { DemoState } from "./types";
+import { addDays, todayOf } from "./dates";
+import type { DemoState, MessagePresentation, SafetyMessage } from "./types";
 
 // SYNTHETIC DEMO FIXTURES — fictional people, no real patient data.
-// No completed clinical reviews, diagnoses or clinician approvals are seeded.
-export function buildFixtures(): DemoState {
-  const t0 = "2026-10-01T04:30:00.000Z";
+// Every date is relative to `now`, so the demo always looks current.
+// The seeded review, confirmed dating, published plans and confirmed
+// appointment are synthetic samples, not real clinical or hospital decisions.
+export function buildFixtures(now: Date = new Date()): DemoState {
+  const today = todayOf(now);
+  const day = (n: number) => addDays(today, n);
+  const at = (days: number, hours = 0) =>
+    new Date(now.getTime() + (days * 24 + hours) * 3_600_000).toISOString();
+  const t0 = at(-140);
+  const fallback: SafetyMessage = {
+    id: "MSG-EMERGENCY-FALLBACK",
+    version: 1,
+    language: "en",
+    status: "approved_by_workflow",
+    text: "Your entry has been saved. This app does not watch your entries in real time and is not an emergency service. If you think you or your baby may be in danger, call 112 now or go to the nearest emergency department.",
+  };
+  const shown = (n: number, presentedAt: string): MessagePresentation =>
+    Object.freeze({
+      id: `mp-seed-${n}`,
+      patientId: "m-1",
+      symptomEntryId: `sx-seed-${n}`,
+      alertId: `al-seed-${n}`,
+      messageId: fallback.id,
+      version: fallback.version,
+      language: fallback.language,
+      text: fallback.text,
+      channel: "in_app",
+      presentedAt,
+      outcome: "displayed",
+    });
   return {
     currentPersonaId: "p-asha",
     personas: [
@@ -36,7 +64,7 @@ export function buildFixtures(): DemoState {
         role: "clinician",
         sessionId: "s-meera",
         revoked: false,
-        assignedPatientIds: ["m-1", "c-1", "m-2", "c-2"],
+        assignedPatientIds: ["m-1", "m-2", "c-2"],
       },
       {
         id: "p-kiran",
@@ -44,7 +72,7 @@ export function buildFixtures(): DemoState {
         role: "clinician",
         sessionId: "s-kiran",
         revoked: false,
-        assignedPatientIds: ["m-1", "c-1"],
+        assignedPatientIds: ["m-1", "c-2"],
       },
       {
         id: "p-neha",
@@ -79,16 +107,6 @@ export function buildFixtures(): DemoState {
         synthetic: true,
       },
       {
-        id: "c-1",
-        kind: "child",
-        displayName: "Baby of Asha (synthetic)",
-        motherId: "m-1",
-        careException: "none",
-        bereavementReview: false,
-        sharingHold: false,
-        synthetic: true,
-      },
-      {
         id: "m-2",
         kind: "mother",
         displayName: "Lakshmi (synthetic)",
@@ -102,6 +120,7 @@ export function buildFixtures(): DemoState {
         kind: "child",
         displayName: "Baby of Lakshmi (synthetic)",
         motherId: "m-2",
+        birthDate: day(-42),
         careException: "nicu",
         bereavementReview: false,
         sharingHold: false,
@@ -143,6 +162,15 @@ export function buildFixtures(): DemoState {
         actorId: "p-asha",
       },
       {
+        id: "con-4",
+        patientId: "m-1",
+        policyId: "cp-symptoms",
+        version: 2,
+        decision: "granted",
+        at: t0,
+        actorId: "p-asha",
+      },
+      {
         id: "con-2",
         patientId: "m-2",
         policyId: "cp-terms",
@@ -161,28 +189,90 @@ export function buildFixtures(): DemoState {
         actorId: "p-lakshmi",
       },
     ],
+    // Asha: 28 weeks 0 days today, dating confirmed by a clinician.
     dating: [
       {
         id: "d-1",
         patientId: "m-1",
         source: "lmp",
-        anchorDate: "2026-04-10",
+        anchorDate: day(-196),
         recordedAt: t0,
         recordedBy: "p-asha",
         note: "Self-reported",
       },
-    ],
-    symptoms: [],
-    alerts: [],
-    reviews: [],
-    messages: [
       {
-        id: "MSG-EMERGENCY-FALLBACK",
-        version: 1,
-        language: "en",
-        status: "approved_by_workflow",
-        text: "Your entry has been saved. This app does not watch your entries in real time and is not an emergency service. If you think you or your baby may be in danger, call 112 now or go to the nearest emergency department.",
+        id: "d-2",
+        patientId: "m-1",
+        source: "clinician_confirmed",
+        anchorDate: day(84),
+        recordedAt: at(-126),
+        recordedBy: "p-meera",
+        note: "Synthetic sample confirmation",
       },
+    ],
+    symptoms: [
+      {
+        id: "sx-seed-1",
+        patientId: "m-1",
+        symptom: "Backache (synthetic sample)",
+        severity: "mild",
+        onsetAt: at(-4),
+        recordedAt: at(-3),
+        recordedBy: "p-asha",
+        notes: "",
+      },
+      {
+        id: "sx-seed-2",
+        patientId: "m-1",
+        symptom: "Trouble sleeping (synthetic sample)",
+        severity: "mild",
+        onsetAt: at(-1, -6),
+        recordedAt: at(-1),
+        recordedBy: "p-asha",
+        notes: "",
+      },
+    ],
+    alerts: [
+      {
+        id: "al-seed-1",
+        patientId: "m-1",
+        symptomEntryId: "sx-seed-1",
+        triageClass: "routine",
+        priority: "standard",
+        status: "closed",
+        createdAt: at(-3),
+        queuePresentedAt: at(-3),
+        events: [
+          { at: at(-3), actorId: "system", type: "queued" },
+          { at: at(-3, 2), actorId: "p-meera", type: "acknowledged" },
+          { at: at(-3, 2), actorId: "p-meera", type: "triage_set", detail: "routine" },
+          { at: at(-3, 3), actorId: "p-meera", type: "closed" },
+        ],
+      },
+      {
+        id: "al-seed-2",
+        patientId: "m-1",
+        symptomEntryId: "sx-seed-2",
+        triageClass: null,
+        priority: "standard",
+        status: "open",
+        createdAt: at(-1),
+        queuePresentedAt: at(-1),
+        events: [{ at: at(-1), actorId: "system", type: "queued" }],
+      },
+    ],
+    reviews: [
+      {
+        id: "rv-seed-1",
+        alertId: "al-seed-1",
+        reviewerId: "p-meera",
+        decision: "no_further_action",
+        rationale: "Synthetic sample review — not a real clinical assessment.",
+        at: at(-3, 3),
+      },
+    ],
+    messages: [
+      fallback,
       {
         id: "MSG-EMERGENCY-FALLBACK",
         version: 1,
@@ -191,7 +281,7 @@ export function buildFixtures(): DemoState {
         text: "",
       },
     ],
-    presentations: [],
+    presentations: [shown(1, at(-3)), shown(2, at(-1))],
     messageAcks: [],
     content: [
       {
@@ -241,21 +331,67 @@ export function buildFixtures(): DemoState {
       },
     ],
     contentAcks: [],
-    carePlans: [],
+    carePlans: [
+      {
+        id: "plan-seed-1",
+        patientId: "m-1",
+        version: 1,
+        status: "published",
+        items: [
+          "Come to your next antenatal visit on the date the hospital confirms (synthetic sample)",
+          "Bring your earlier reports and scans to each visit (synthetic sample)",
+          "Log any symptoms here so your care team can read them during staffed hours (synthetic sample)",
+        ],
+        authorId: "p-meera",
+        approverId: "p-kiran",
+        updatedAt: at(-14),
+      },
+      {
+        id: "plan-seed-2",
+        patientId: "c-2",
+        version: 1,
+        status: "published",
+        items: [
+          "Bring your baby's health card to every visit (synthetic sample)",
+          "Ask your clinic which vaccinations are due — the schedules in this prototype are awaiting clinical approval",
+          "Write down feeding or care questions for your next visit (synthetic sample)",
+        ],
+        authorId: "p-meera",
+        approverId: "p-kiran",
+        updatedAt: at(-35),
+      },
+    ],
     tasks: [
       {
         id: "t-1",
         patientId: "m-1",
         title: "Review prototype terms",
-        due: "2026-10-20",
+        due: day(4),
+        owner: "patient",
+        status: "open",
+        consentPolicyId: "cp-terms",
+      },
+      {
+        id: "t-4",
+        patientId: "m-1",
+        title: "Upload your earlier reports (synthetic)",
+        due: day(-2),
+        owner: "patient",
+        status: "open",
+      },
+      {
+        id: "t-5",
+        patientId: "m-1",
+        title: "Note questions for your next visit (synthetic)",
+        due: day(6),
         owner: "patient",
         status: "open",
       },
       {
         id: "t-2",
         patientId: "m-1",
-        title: "Call to arrange first visit (synthetic)",
-        due: "2026-10-10",
+        title: "Call to arrange next visit (synthetic)",
+        due: day(-1),
         owner: "operations",
         status: "open",
       },
@@ -263,12 +399,40 @@ export function buildFixtures(): DemoState {
         id: "t-3",
         patientId: "m-2",
         title: "NICU family update call (synthetic)",
-        due: "2026-10-18",
+        due: day(2),
         owner: "clinician",
         status: "open",
       },
+      {
+        id: "t-6",
+        patientId: "c-2",
+        title: "Baby's vaccination visit is due — ask your clinic which vaccines (synthetic)",
+        due: day(3),
+        owner: "patient",
+        status: "open",
+      },
     ],
-    appointments: [],
+    appointments: [
+      {
+        id: "ap-seed-1",
+        patientId: "m-1",
+        kind: "booking",
+        preferredDate: day(7),
+        reason: "Antenatal visit (synthetic sample)",
+        status: "confirmed_by_hospital",
+        createdAt: at(-10),
+        confirmationRef: "SAMPLE-0001",
+      },
+      {
+        id: "ap-seed-2",
+        patientId: "m-1",
+        kind: "booking",
+        preferredDate: day(21),
+        reason: "Follow-up visit (synthetic sample)",
+        status: "requested",
+        createdAt: at(-1),
+      },
+    ],
     reminders: [
       {
         id: "r-1",
@@ -279,7 +443,7 @@ export function buildFixtures(): DemoState {
       },
       {
         id: "r-2",
-        patientId: "c-1",
+        patientId: "c-2",
         title: "Newborn check reminder",
         category: "newborn",
         suppressed: false,
