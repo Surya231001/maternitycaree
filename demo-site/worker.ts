@@ -99,8 +99,7 @@ export default {
         return new Response("Not found", { status: 404, headers: { "cache-control": "no-store" } });
       const headers = new Headers(page.headers);
       for (const [key, value] of Object.entries(SECURITY)) headers.set(key, value);
-      if (isAsset && page.ok)
-        headers.set("cache-control", "public, max-age=31536000, immutable");
+      if (isAsset && page.ok) headers.set("cache-control", "public, max-age=31536000, immutable");
       return new Response(page.body, { status: page.status, headers });
     }
     const reply = (status: number, body: unknown, extra: Record<string, string> = {}) =>
