@@ -2107,6 +2107,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      cc_after_clone: { Args: { p_sid: string }; Returns: undefined }
       cc_assigned: {
         Args: { patient: string; s: string; staff: string }
         Returns: boolean
@@ -2118,6 +2119,16 @@ export type Database = {
       cc_demo: {
         Args: { p_action?: string; p_profile?: string; p_token: string }
         Returns: Json
+      }
+      cc_log: {
+        Args: {
+          p_action: string
+          p_actor: string
+          p_entity: string
+          p_id: string
+          p_sid: string
+        }
+        Returns: undefined
       }
       cc_shared: {
         Args: { caregiver: string; cat: string; patient: string; s: string }

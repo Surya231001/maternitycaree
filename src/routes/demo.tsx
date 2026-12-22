@@ -27,7 +27,7 @@ import {
   SelectItem,
 } from "@/components/ui/select";
 
-const SCREENS = ["/demo", "/demo/plan", "/demo/ask", "/demo/family", "/demo/profile"];
+const SCREENS = ["/demo", "/demo/feel", "/demo/plan", "/demo/ask", "/demo/family", "/demo/profile"];
 export const Route = createFileRoute("/demo")({
   ssr: false,
   validateSearch: (s: Record<string, unknown>): { as?: string } => {
@@ -80,6 +80,8 @@ function CareLayout() {
   });
   const change = useMutation({
     mutationFn: (data: CareWrite) => write({ data }),
+    // Run even when the browser reports no connection, so a failed save is reported at once.
+    networkMode: "always",
     onSuccess: (data) => qc.setQueryData(KEY, data),
   });
 
@@ -211,7 +213,8 @@ function CareLayout() {
                   ) : null;
                 })}
             </div>
-            <p className="mt-4 text-sm text-muted-foreground">
+            <p className="mt-4 font-semibold">Demo with fictional patients. Not for medical use.</p>
+            <p className="mt-1 text-sm text-muted-foreground">
               Your records stay until {formatDay(s.expiresAt)}. Reset restores the starting records.
             </p>
           </section>

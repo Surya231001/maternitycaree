@@ -50,6 +50,13 @@
       "when": 1797921951180,
       "tag": "0006_care_clock_times_keep_their_time",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797922775531,
+      "tag": "0007_care_phase_three_symptoms_queue_board",
+      "breakpoints": true
     }
   ]
 }

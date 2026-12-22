@@ -131,7 +131,7 @@ function Index() {
             Demo with fictional patients. Not for medical use.
           </p>
           <p>
-            Safety rules are Draft and inactive. Articles need clinical review. This project does
+            Safety rules run in this demo and need clinical approval before real use. Articles need clinical review. This project does
             not replace a clinician or promise around-the-clock care.
           </p>
           <p>

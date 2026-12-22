@@ -60,6 +60,23 @@ export const careSpaceSchema = z.object({
   notifications: z.array(row).default([]),
   templates: z.record(z.object({ title: z.string(), body: z.string() })).default({}),
   today: z.string().default(""),
+  // Symptom list with its fixed rules, held in the page so guidance works without a connection.
+  symptoms: z
+    .array(
+      z.object({
+        id: z.string(),
+        label: z.string(),
+        population: z.string(),
+        rules: z.array(z.object({ severity: z.string(), urgency: z.string() })),
+      }),
+    )
+    .default([]),
+  queue: z.array(row).default([]),
+  calls: z.array(row).default([]),
+  rules: z.array(row).default([]),
+  content: z.array(row).default([]),
+  assigned_ids: z.array(z.string()).default([]),
+  child_names: z.record(z.string()).default({}),
 });
 export type CareSpace = z.infer<typeof careSpaceSchema>;
 export const field = (row: Record<string, unknown>, name: string) =>
@@ -76,6 +93,8 @@ export const template = (space: CareSpace, id: string) =>
   space.templates[id] ?? { title: "", body: "" };
 
 const uuid = z.string().regex(/^[a-f0-9-]{36}$/);
+const id60 = z.string().min(1).max(60);
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 /** The only changes a patient can make. The acting person always comes from the visitor session. */
 export const careWriteSchema = z.discriminatedUnion("action", [
   z.object({
@@ -98,5 +117,48 @@ export const careWriteSchema = z.discriminatedUnion("action", [
     question: z.string().trim().min(1).max(500),
   }),
   z.object({ action: z.literal("set_contact"), value: z.enum(["app", "sms", "phone"]) }),
+  z.object({
+    action: z.literal("report_symptom"),
+    request_key: uuid,
+    symptom: z.string().min(1).max(80),
+    severity: z.enum(["mild", "moderate", "severe"]),
+    started_at: z.string().datetime(),
+    note: z.string().max(500).optional(),
+    child_id: z.string().max(40).optional(),
+  }),
+  // Clinician actions on a report.
+  z.object({ action: z.literal("ack_alert"), id: id60 }),
+  z.object({
+    action: z.literal("answer_alert"),
+    id: id60,
+    text: z.string().trim().min(1).max(500),
+    follow_up: z.string().trim().max(120).optional(),
+    follow_up_date: day.optional(),
+    request_key: uuid.optional(),
+  }),
+  z.object({ action: z.literal("close_alert"), id: id60, text: z.string().trim().min(1).max(500) }),
+  // Coordinator actions on visits and tasks.
+  z.object({ action: z.literal("visit_send"), id: id60 }),
+  z.object({
+    action: z.enum(["visit_confirm", "visit_rebook"]),
+    id: id60,
+    date: day,
+    time: z.string().regex(/^\d{2}:\d{2}$/),
+    text: z.string().trim().min(1).max(120),
+    request_key: uuid.optional(),
+  }),
+  z.object({
+    action: z.literal("visit_decline"),
+    id: id60,
+    text: z.string().trim().min(1).max(300),
+  }),
+  z.object({
+    action: z.literal("task_call"),
+    id: id60,
+    result: z.enum(["answered", "no_answer"]),
+    text: z.string().trim().max(300).optional(),
+  }),
+  z.object({ action: z.literal("task_next"), id: id60, date: day }),
+  z.object({ action: z.literal("task_done"), id: id60, text: z.string().trim().min(1).max(300) }),
 ]);
 export type CareWrite = z.infer<typeof careWriteSchema>;

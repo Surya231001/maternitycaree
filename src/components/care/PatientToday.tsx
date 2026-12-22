@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, HeartPulse } from "lucide-react";
 import { field, template } from "@/domain/care-foundation";
 import {
   REPORT_STATUS,
@@ -90,6 +90,9 @@ export function PatientToday() {
               {loss.body ||
                 "Routine updates have stopped. Your care team will contact you personally."}
             </p>
+            <Link to="/demo/feel" search={{}} className="care-button care-button-primary mt-6 mr-3">
+              <HeartPulse size={20} aria-hidden="true" /> Tell us how you feel
+            </Link>
             <Link to="/demo/ask" search={{}} className="care-button care-button-quiet mt-6">
               Save a question for your care team <ArrowRight size={16} aria-hidden="true" />
             </Link>
@@ -104,7 +107,6 @@ export function PatientToday() {
   const next = nextStep(s.care_steps);
   const missed = missedSteps(s.care_steps);
   const visit = upcomingVisits(s.appointments, today)[0];
-  const report = s.my_reports[0];
   const weeks =
     status === "active" && field(pregnancy ?? {}, "due_date")
       ? pregnancyWeeks(field(pregnancy ?? {}, "due_date"), today)
@@ -158,9 +160,18 @@ export function PatientToday() {
               yet. You can ask for a new time in Plan.
             </p>
           ))}
-          <Link to="/demo/plan" search={{}} className="care-button care-button-primary mt-6">
-            See your plan <ArrowRight size={16} aria-hidden="true" />
-          </Link>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link
+              to="/demo/feel"
+              search={{}}
+              className="care-button care-button-primary min-h-14 px-7 text-lg"
+            >
+              <HeartPulse size={20} aria-hidden="true" /> Tell us how you feel
+            </Link>
+            <Link to="/demo/plan" search={{}} className="care-button care-button-quiet min-h-14">
+              See your plan <ArrowRight size={16} aria-hidden="true" />
+            </Link>
+          </div>
         </div>
         <CareTeam space={s} />
       </section>
@@ -185,25 +196,31 @@ export function PatientToday() {
         </Section>
       )}
 
-      {report && (
-        <Section title="Your last report">
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="text-lg font-semibold">
-              {sentence(field(report, "symptom"))} · {field(report, "severity")}
-            </p>
-            <Pill tone={field(report, "status") === "saved" ? "quiet" : "teal"}>
-              {REPORT_STATUS[field(report, "status")] ?? field(report, "status")}
-            </Pill>
-          </div>
-          <p className="mt-1 text-muted-foreground">
-            Reported {formatDay(istDate(field(report, "reported_at")))}
-          </p>
-          {field(report, "reply") && (
-            <p className="mt-3 rounded-2xl bg-secondary p-4">
-              <span className="font-semibold">From your care team: </span>
-              {field(report, "reply")}
-            </p>
-          )}
+      {s.my_reports.length > 0 && (
+        <Section title="Your reports">
+          <ul className="divide-y divide-border">
+            {s.my_reports.map((report) => (
+              <li key={field(report, "id")} className="py-4">
+                <div className="flex flex-wrap items-center gap-3">
+                  <p className="text-lg font-semibold">
+                    {sentence(field(report, "symptom"))} · {field(report, "severity")}
+                  </p>
+                  <Pill tone={field(report, "status") === "saved" ? "quiet" : "teal"}>
+                    {REPORT_STATUS[field(report, "status")] ?? field(report, "status")}
+                  </Pill>
+                </div>
+                <p className="mt-1 text-muted-foreground">
+                  Reported {formatDay(istDate(field(report, "reported_at")))}
+                </p>
+                {field(report, "reply") && (
+                  <p className="mt-3 rounded-2xl bg-secondary p-4">
+                    <span className="font-semibold">From your care team: </span>
+                    {field(report, "reply")}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
         </Section>
       )}
 

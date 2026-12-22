@@ -1,0 +1,342 @@
+import { useState } from "react";
+import { field } from "@/domain/care-foundation";
+import {
+  addDays,
+  formatDateTime,
+  formatDay,
+  isPastDue,
+  isSunday,
+  istDate,
+  visitColumn,
+  visitDay,
+  visitStatus,
+  type BoardColumn,
+  type CareRow,
+} from "@/domain/care-view";
+import { cn } from "@/lib/utils";
+import { useCare } from "./space";
+import { EmptyNote, Eyebrow, Pill } from "./bits";
+import { ActionDialog, type ActionSpec } from "./ActionDialog";
+
+const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const FILTERS = [
+  { id: "all", label: "All" },
+  { id: "overdue", label: "Overdue" },
+  { id: "unconfirmed", label: "Unconfirmed visits" },
+  { id: "missed", label: "Missed visits" },
+  { id: "handover", label: "Birth handover" },
+  { id: "phone", label: "Phone-only" },
+] as const;
+const COLUMNS: { id: BoardColumn; label: string }[] = [
+  { id: "to_do", label: "To do" },
+  { id: "waiting", label: "Waiting" },
+  { id: "done", label: "Done" },
+];
+type Item = {
+  kind: "task" | "visit";
+  row: CareRow;
+  column: BoardColumn;
+  overdue: boolean;
+  when: string;
+};
+
+export function CoordinatorHome() {
+  const { space: s, change, saving } = useCare();
+  const today = s.today || istDate(new Date());
+  const now = new Date();
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]["id"]>("all");
+  const [spec, setSpec] = useState<ActionSpec | null>(null);
+  const [failed, setFailed] = useState("");
+  const name = (id: string) => s.personas.find((p) => p.id === id)?.name ?? "";
+  const phoneOnly = (patientId: string) =>
+    s.profiles.find((p) => field(p, "id") === patientId)?.["has_smartphone"] === false;
+  const who = (r: CareRow) =>
+    field(r, "child_id")
+      ? `${s.child_names[field(r, "child_id")] ?? "Baby"}, child of ${name(field(r, "patient_id"))}`
+      : name(field(r, "patient_id"));
+
+  const items: Item[] = [
+    ...s.tasks.map((row): Item => {
+      const status = field(row, "status");
+      return {
+        kind: "task",
+        row,
+        column: status === "done" ? "done" : status === "waiting" ? "waiting" : "to_do",
+        overdue: status !== "done" && isPastDue(field(row, "due_at"), now),
+        when: field(row, "due_at"),
+      };
+    }),
+    ...s.appointments.map((row): Item => ({
+      kind: "visit",
+      row,
+      column: visitColumn(field(row, "status")),
+      overdue: false,
+      when: field(row, "confirmed_for") || field(row, "requested_for"),
+    })),
+  ].filter((i) => {
+    const status = field(i.row, "status");
+    if (filter === "overdue") return i.overdue;
+    if (filter === "unconfirmed")
+      return i.kind === "visit" && ["requested", "sent_to_scheduling"].includes(status);
+    if (filter === "missed") return i.kind === "visit" && status === "missed";
+    if (filter === "handover")
+      return i.kind === "task" && field(i.row, "title").toLowerCase().includes("handover");
+    if (filter === "phone") return phoneOnly(field(i.row, "patient_id"));
+    return true;
+  });
+  const sorted = (column: BoardColumn) =>
+    items
+      .filter((i) => i.column === column)
+      .sort((a, b) => Number(b.overdue) - Number(a.overdue) || a.when.localeCompare(b.when));
+
+  const place = (v: CareRow, action: "visit_confirm" | "visit_rebook"): ActionSpec => ({
+    title: action === "visit_confirm" ? "Confirm visit" : "Rebook visit",
+    description: `${who(v)} sees this as Confirmed straight away.`,
+    submit: action === "visit_confirm" ? "Confirm visit" : "Book new visit",
+    fields: [
+      {
+        name: "date",
+        label: "Date",
+        type: "date",
+        required: true,
+        min: today,
+        initial: action === "visit_confirm" && visitDay(v) >= today ? visitDay(v) : "",
+      },
+      { name: "time", label: "Time", type: "time", required: true, initial: "10:00" },
+      {
+        name: "text",
+        label: "Place",
+        type: "text",
+        required: true,
+        initial: field(v, "location") || "Antenatal clinic, first floor",
+      },
+    ],
+    check: (x) => {
+      const d = x["date"] ?? "";
+      const t = x["time"] ?? "";
+      if (d < today) return "Choose today or a later date.";
+      if (isSunday(d)) return "The clinic is closed on Sundays.";
+      if (
+        t < field(s.clinic, "opening_time").slice(0, 5) ||
+        t > field(s.clinic, "closing_time").slice(0, 5)
+      )
+        return "Choose a time within clinic hours.";
+      return undefined;
+    },
+    run: (x) =>
+      change({
+        action,
+        id: field(v, "id"),
+        date: x["date"] ?? "",
+        time: x["time"] ?? "",
+        text: x["text"] ?? "",
+        ...(action === "visit_rebook" ? { request_key: crypto.randomUUID() } : {}),
+      }),
+  });
+  const decline = (v: CareRow): ActionSpec => ({
+    title: "Decline request",
+    description: `${who(v)} sees that the request was declined.`,
+    submit: "Decline request",
+    fields: [{ name: "text", label: "Reason", type: "textarea", required: true }],
+    run: (x) => change({ action: "visit_decline", id: field(v, "id"), text: x["text"] ?? "" }),
+  });
+  const call = (t: CareRow): ActionSpec => ({
+    title: "Log a call",
+    description: field(t, "title"),
+    submit: "Save call",
+    fields: [
+      {
+        name: "result",
+        label: "Result",
+        type: "select",
+        required: true,
+        initial: "answered",
+        options: [
+          { value: "answered", label: "Answered" },
+          { value: "no_answer", label: "No answer" },
+        ],
+      },
+      { name: "text", label: "Note", type: "text" },
+    ],
+    run: (x) =>
+      change({
+        action: "task_call",
+        id: field(t, "id"),
+        result: x["result"] === "no_answer" ? "no_answer" : "answered",
+        ...(x["text"]?.trim() ? { text: x["text"].trim() } : {}),
+      }),
+  });
+  const next = (t: CareRow): ActionSpec => ({
+    title: "Set the next date",
+    description: field(t, "title"),
+    submit: "Save date",
+    fields: [
+      {
+        name: "date",
+        label: "Next date",
+        type: "date",
+        required: true,
+        min: today,
+        initial: addDays(today, 1),
+      },
+    ],
+    check: (x) => ((x["date"] ?? "") < today ? "Choose today or a later date." : undefined),
+    run: (x) => change({ action: "task_next", id: field(t, "id"), date: x["date"] ?? "" }),
+  });
+  const done = (t: CareRow): ActionSpec => ({
+    title: "Complete task",
+    description: field(t, "title"),
+    submit: "Mark done",
+    fields: [{ name: "text", label: "Outcome", type: "textarea", required: true }],
+    run: (x) => change({ action: "task_done", id: field(t, "id"), text: x["text"] ?? "" }),
+  });
+  const send = async (id: string) => {
+    setFailed("");
+    try {
+      await change({ action: "visit_send", id });
+    } catch {
+      setFailed("We couldn’t save this. Please try again.");
+    }
+  };
+
+  const card = (i: Item) => {
+    const r = i.row;
+    const status = field(r, "status");
+    const calls = s.calls.filter((c) => field(c, "task_id") === field(r, "id"));
+    return (
+      <li key={i.kind + field(r, "id")} className="rounded-2xl border border-border bg-card p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm font-semibold tracking-wide text-primary uppercase">
+            {i.kind === "task" ? "Task" : "Visit"}
+          </span>
+          {i.overdue && <Pill tone="coral">Overdue</Pill>}
+          {i.kind === "visit" && (
+            <Pill tone={status === "confirmed" ? "teal" : "quiet"}>
+              {visitStatus(status).label}
+            </Pill>
+          )}
+          {phoneOnly(field(r, "patient_id")) && <Pill tone="quiet">Phone-only</Pill>}
+        </div>
+        <h3 className="mt-2 font-sans text-lg font-semibold">
+          {i.kind === "task" ? field(r, "title") : cap(field(r, "type"))}
+        </h3>
+        <p>{who(r)}</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {i.kind === "task"
+            ? `Owner ${name(field(r, "owner_id"))} · due ${formatDay(istDate(field(r, "due_at")))}`
+            : `${field(r, "handled_by") ? `Handled by ${name(field(r, "handled_by"))}` : "Not yet handled"} · ${
+                status === "confirmed"
+                  ? formatDateTime(field(r, "confirmed_for"))
+                  : formatDay(visitDay(r))
+              }`}
+        </p>
+        {field(r, "location") && (
+          <p className="text-sm text-muted-foreground">{field(r, "location")}</p>
+        )}
+        {field(r, "status_reason") && <p className="mt-1">{field(r, "status_reason")}</p>}
+        {field(r, "outcome") && <p className="mt-1">{field(r, "outcome")}</p>}
+        {calls.map((c) => (
+          <p key={field(c, "id")} className="mt-1 text-sm text-muted-foreground">
+            Call {formatDay(istDate(field(c, "created_at")))}:{" "}
+            {field(c, "result") === "no_answer" ? "no answer" : "answered"}
+            {field(c, "note") ? ` · ${field(c, "note")}` : ""}
+          </p>
+        ))}
+        <div className="mt-3 flex flex-wrap gap-2">
+          {i.kind === "visit" && status === "requested" && (
+            <button
+              className="care-button care-button-quiet"
+              disabled={saving}
+              onClick={() => send(field(r, "id"))}
+            >
+              Send to scheduling
+            </button>
+          )}
+          {i.kind === "visit" && ["requested", "sent_to_scheduling"].includes(status) && (
+            <>
+              <button
+                className="care-button care-button-primary"
+                onClick={() => setSpec(place(r, "visit_confirm"))}
+              >
+                Confirm
+              </button>
+              <button className="care-button care-button-quiet" onClick={() => setSpec(decline(r))}>
+                Decline
+              </button>
+            </>
+          )}
+          {i.kind === "visit" && status === "missed" && (
+            <button
+              className="care-button care-button-primary"
+              onClick={() => setSpec(place(r, "visit_rebook"))}
+            >
+              Rebook
+            </button>
+          )}
+          {i.kind === "task" && status !== "done" && (
+            <>
+              <button className="care-button care-button-quiet" onClick={() => setSpec(call(r))}>
+                Log a call
+              </button>
+              <button className="care-button care-button-quiet" onClick={() => setSpec(next(r))}>
+                Set next date
+              </button>
+              <button className="care-button care-button-primary" onClick={() => setSpec(done(r))}>
+                Complete
+              </button>
+            </>
+          )}
+        </div>
+      </li>
+    );
+  };
+
+  return (
+    <>
+      <section className="py-7">
+        <Eyebrow>Coordinator · {name(s.activeId)}</Eyebrow>
+        <h1 className="mt-3 text-3xl leading-tight sm:text-4xl">What needs follow-up</h1>
+        <div role="group" aria-label="Filters" className="mt-5 flex flex-wrap gap-2">
+          {FILTERS.map((f) => (
+            <button
+              key={f.id}
+              aria-pressed={filter === f.id}
+              className={cn(
+                "care-button",
+                filter === f.id ? "care-button-primary" : "care-button-quiet",
+              )}
+              onClick={() => setFilter(f.id)}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+        {failed && (
+          <p role="alert" className="mt-3 text-destructive">
+            {failed}
+          </p>
+        )}
+      </section>
+      <div className="grid gap-6 border-t border-border py-7 lg:grid-cols-3">
+        {COLUMNS.map((c) => {
+          const list = sorted(c.id);
+          return (
+            <section key={c.id} aria-label={c.label}>
+              <h2 className="text-2xl">
+                {c.label} <span className="text-lg text-muted-foreground">({list.length})</span>
+              </h2>
+              {list.length === 0 ? (
+                <div className="mt-4">
+                  <EmptyNote>Nothing here.</EmptyNote>
+                </div>
+              ) : (
+                <ul className="mt-4 grid gap-3">{list.map(card)}</ul>
+              )}
+            </section>
+          );
+        })}
+      </div>
+      <ActionDialog spec={spec} onClose={() => setSpec(null)} />
+    </>
+  );
+}

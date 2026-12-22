@@ -1,6 +1,6 @@
 import { field } from "@/domain/care-foundation";
 import {
-  daysBetween,
+  CAREGIVER_ACTION,
   firstName,
   formatDay,
   isShared,
@@ -9,7 +9,6 @@ import {
   sortSteps,
   stepsThisWeek,
   upcomingVisits,
-  visitDay,
 } from "@/domain/care-view";
 import { useCare } from "./space";
 import { EmptyNote, Eyebrow, Section, StepItem, VisitItem } from "./bits";
@@ -45,7 +44,6 @@ export function CaregiverHome() {
     ),
   );
   const focus = nextStep(s.care_steps);
-  const weekVisits = visits.filter((v) => daysBetween(today, visitDay(v)) <= 7);
   const nothing = !shared("visits") && !shared("care_plan") && !shared("warning_signs");
   return (
     <>
@@ -70,23 +68,23 @@ export function CaregiverHome() {
       </section>
 
       <Section title="This week">
-        {!shared("care_plan") && !shared("visits") ? (
-          <EmptyNote>{first} isn’t sharing visits or the care plan with you.</EmptyNote>
-        ) : week.length + weekVisits.length === 0 ? (
+        {!shared("care_plan") ? (
+          <EmptyNote>{first} isn’t sharing the care plan with you.</EmptyNote>
+        ) : week.length === 0 ? (
           <EmptyNote>Nothing is due in the next seven days.</EmptyNote>
         ) : (
           <>
-            {weekVisits.length > 0 && (
-              <ul className="divide-y divide-border">
-                {weekVisits.map((v) => (
-                  <VisitItem key={field(v, "id")} visit={v} />
-                ))}
-              </ul>
-            )}
             {week.length > 0 && (
-              <ol className="mt-4">
+              <ol>
                 {week.map((x) => (
-                  <StepItem key={field(x, "id")} step={x} today={today} />
+                  <StepItem
+                    key={field(x, "id")}
+                    step={x}
+                    today={today}
+                    {...(CAREGIVER_ACTION[field(x, "title")]
+                      ? { help: CAREGIVER_ACTION[field(x, "title")]! }
+                      : {})}
+                  />
                 ))}
               </ol>
             )}
@@ -116,7 +114,14 @@ export function CaregiverHome() {
         ) : (
           <ol>
             {later.map((x) => (
-              <StepItem key={field(x, "id")} step={x} today={today} />
+              <StepItem
+                key={field(x, "id")}
+                step={x}
+                today={today}
+                {...(CAREGIVER_ACTION[field(x, "title")]
+                  ? { help: CAREGIVER_ACTION[field(x, "title")]! }
+                  : {})}
+              />
             ))}
           </ol>
         )}

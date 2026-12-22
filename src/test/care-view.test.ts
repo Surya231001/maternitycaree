@@ -116,3 +116,91 @@ describe("sharing", () => {
     expect(careWriteSchema.safeParse({ ...base, question: "   " }).success).toBe(false);
   });
 });
+
+import {
+  GUIDANCE,
+  isSunday,
+  sortQueue,
+  urgencyFor,
+  visitColumn,
+  waitingLabel,
+  isPastDue,
+} from "@/domain/care-view";
+describe("symptom rules", () => {
+  const headache = [
+    { severity: "severe", urgency: "urgent" },
+    { severity: "mild,moderate", urgency: "same_day" },
+  ];
+  const backache = [
+    { severity: "mild,moderate", urgency: "routine" },
+    { severity: "severe", urgency: "same_day" },
+  ];
+  it("makes heavy bleeding urgent at any severity", () => {
+    expect(urgencyFor([{ severity: "any", urgency: "urgent" }], "mild")).toBe("urgent");
+  });
+  it("makes a headache urgent only when severe", () => {
+    expect(urgencyFor(headache, "severe")).toBe("urgent");
+    expect(urgencyFor(headache, "moderate")).toBe("same_day");
+  });
+  it("turns a routine symptom marked severe into same_day", () => {
+    expect(urgencyFor(backache, "mild")).toBe("routine");
+    expect(urgencyFor(backache, "severe")).toBe("same_day");
+  });
+  it("uses the highest urgency when rules conflict, and same_day when none match", () => {
+    expect(urgencyFor([...backache, { severity: "any", urgency: "urgent" }], "mild")).toBe(
+      "urgent",
+    );
+    expect(urgencyFor([], "mild")).toBe("same_day");
+  });
+  it("keeps the exact urgent wording", () => {
+    expect(GUIDANCE.urgent.title).toBe("This needs care now.");
+    expect(GUIDANCE.urgent.body).toBe(
+      "Call 112 or go to the nearest emergency department. Don’t wait for a reply here.",
+    );
+  });
+});
+describe("staff work", () => {
+  it("puts urgent reports first, then the longest waiting, closed last", () => {
+    const q = [
+      {
+        id: "routine-old",
+        urgency: "routine",
+        status: "saved",
+        created_at: "2026-12-19T00:00:00Z",
+      },
+      {
+        id: "closed-urgent",
+        urgency: "urgent",
+        status: "closed",
+        created_at: "2026-12-10T00:00:00Z",
+      },
+      { id: "urgent-new", urgency: "urgent", status: "saved", created_at: "2026-12-22T06:00:00Z" },
+      { id: "urgent-old", urgency: "urgent", status: "saved", created_at: "2026-12-22T05:00:00Z" },
+      { id: "same-day", urgency: "same_day", status: "seen", created_at: "2026-12-22T01:00:00Z" },
+    ];
+    expect(sortQueue(q).map((a) => a["id"])).toEqual([
+      "urgent-old",
+      "urgent-new",
+      "routine-old",
+      "same-day",
+      "closed-urgent",
+    ]);
+  });
+  it("labels waiting time and overdue from the stored times", () => {
+    const now = new Date("2026-12-22T06:25:00Z");
+    expect(waitingLabel("2026-12-22T06:00:00Z", now)).toBe("25 min");
+    expect(waitingLabel("2026-12-22T01:25:00Z", now)).toBe("5 h");
+    expect(isPastDue("2026-12-22T06:15:00Z", now)).toBe(true);
+    expect(isPastDue("2026-12-22T07:00:00Z", now)).toBe(false);
+  });
+  it("keeps a visit out of Done until it is confirmed, declined or cancelled", () => {
+    expect(visitColumn("requested")).toBe("to_do");
+    expect(visitColumn("missed")).toBe("to_do");
+    expect(visitColumn("sent_to_scheduling")).toBe("waiting");
+    expect(visitColumn("confirmed")).toBe("done");
+  });
+  it("knows a Sunday", () => {
+    expect(isSunday("2026-12-27")).toBe(true);
+    expect(isSunday("2026-12-28")).toBe(false);
+  });
+});

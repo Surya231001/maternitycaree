@@ -133,6 +133,7 @@ export const upcomingVisits = (visits: CareRow[], today: string): CareRow[] =>
     )
     .sort((a, b) => visitDay(a).localeCompare(visitDay(b)));
 
+export const isSunday = (day: string): boolean => noon(day).getUTCDay() === 0;
 export const VISIT_TYPES = [
   { value: "routine visit", label: "Routine visit" },
   { value: "follow-up", label: "Follow-up" },
@@ -144,7 +145,7 @@ export const visitDateProblem = (day: string, today: string): string | undefined
   const d = daysBetween(today, day);
   if (d < 1) return "Choose a date from tomorrow onwards.";
   if (d > 180) return "Choose a date within the next six months.";
-  if (noon(day).getUTCDay() === 0) return "The clinic is closed on Sundays. Choose another day.";
+  if (isSunday(day)) return "The clinic is closed on Sundays. Choose another day.";
   return undefined;
 };
 
@@ -182,4 +183,104 @@ export const TEAM_ROLE: Record<string, string> = {
   owner: "Care owner",
   backup: "Backup clinician",
   coordinator: "Coordinator",
+};
+
+export const formatDateTime = (stamp: string): string =>
+  stamp ? `${formatDay(istDate(stamp))}, ${formatTime(stamp)}` : "";
+
+/* ---- Symptom check: fixed rules only. AI never decides urgency. ---- */
+export type Urgency = "urgent" | "same_day" | "routine";
+const RANK: Record<string, number> = { urgent: 0, same_day: 1, routine: 2 };
+export const higherUrgency = (a: Urgency, b: Urgency): Urgency =>
+  (RANK[a] ?? 1) <= (RANK[b] ?? 1) ? a : b;
+/** Highest urgency among the rules that match; a symptom with no matching rule is same_day. */
+export const urgencyFor = (
+  rules: { severity: string; urgency: string }[],
+  severity: string,
+): Urgency => {
+  const hits = rules
+    .filter((r) => r.severity === "any" || r.severity.split(",").includes(severity))
+    .map((r) => r.urgency)
+    .filter((u): u is Urgency => u in RANK);
+  return (
+    hits.reduce<Urgency | undefined>((best, u) => (best ? higherUrgency(best, u) : u), undefined) ??
+    "same_day"
+  );
+};
+/** Exact owner-supplied guidance, bundled so it shows with no network. */
+export const GUIDANCE = {
+  urgent: {
+    title: "This needs care now.",
+    body: "Call 112 or go to the nearest emergency department. Don’t wait for a reply here.",
+  },
+  same_day: {
+    title: "Speak to the clinic today.",
+    body: "If it’s closed or you feel worse, go to the nearest hospital.",
+  },
+  routine: {
+    title: "Saved for your care team.",
+    body: "We’ll review this during clinic hours. If you feel worse, get care now.",
+  },
+  offline: {
+    title: "Not sent yet.",
+    body: "You’re offline. If you need help, call or go in person.",
+  },
+  self_harm: {
+    title: "You deserve support right now.",
+    body: "Call Tele-MANAS on 14416 or 112. Stay with someone you trust.",
+  },
+} as const;
+export const isSelfHarm = (symptomId: string) => symptomId.includes("harming_myself");
+
+/* ---- Clinician queue ---- */
+/** Open reports first: urgent before the rest, then the longest waiting. Closed reports last. */
+export const sortQueue = (queue: CareRow[]): CareRow[] =>
+  [...queue].sort((a, b) => {
+    const closed = Number(str(a, "status") === "closed") - Number(str(b, "status") === "closed");
+    if (closed) return closed;
+    const urgent = Number(str(b, "urgency") === "urgent") - Number(str(a, "urgency") === "urgent");
+    return urgent || str(a, "created_at").localeCompare(str(b, "created_at"));
+  });
+export const waitingLabel = (from: string, now: Date): string => {
+  const mins = Math.max(0, Math.round((now.getTime() - new Date(from).getTime()) / 60_000));
+  if (mins < 60) return `${mins} min`;
+  if (mins < 48 * 60) return `${Math.floor(mins / 60)} h`;
+  return `${Math.floor(mins / 1440)} days`;
+};
+export const isPastDue = (dueAt: string, now: Date): boolean =>
+  !!dueAt && new Date(dueAt).getTime() < now.getTime();
+export const stageLabel = (
+  pregnancy: CareRow | undefined,
+  children: CareRow[],
+  today: string,
+): string => {
+  const status = str(pregnancy, "status");
+  if (status === "loss") return "Pregnancy loss";
+  if (status === "postpartum") {
+    const born = str(children[0], "birth_date");
+    return born ? `${daysBetween(born, today)} days after birth` : "After birth";
+  }
+  const due = str(pregnancy, "due_date");
+  if (!due) return "";
+  const weeks = pregnancyWeeks(due, today);
+  return str(pregnancy, "dating_status") === "provisional"
+    ? `About ${weeks} weeks`
+    : `${weeks} weeks`;
+};
+
+/* ---- Coordinator board ---- */
+export type BoardColumn = "to_do" | "waiting" | "done";
+export const visitColumn = (status: string): BoardColumn =>
+  status === "requested" || status === "missed"
+    ? "to_do"
+    : status === "sent_to_scheduling"
+      ? "waiting"
+      : "done";
+
+/* ---- Caregiver: one practical action per shared step (owner-supplied) ---- */
+export const CAREGIVER_ACTION: Record<string, string> = {
+  "Haemoglobin test": "Help Asha get to the test and keep the report.",
+  "28-week visit": "Plan the travel and bring her reports.",
+  "Birth plan talk": "Ask Asha what support she wants from you.",
+  "Pack your hospital bag": "Pack it together and keep the ID ready.",
 };

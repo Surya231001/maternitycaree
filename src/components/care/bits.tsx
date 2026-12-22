@@ -116,7 +116,7 @@ export function VisitItem({
 }
 
 /** A plan step on a timeline rail: done steps are quiet, the next step carries the accent. */
-export function StepItem({ step, today }: { step: CareRow; today: string }) {
+export function StepItem({ step, today, help }: { step: CareRow; today: string; help?: string }) {
   const status = field(step, "status");
   const start = field(step, "due_start");
   const end = field(step, "due_end");
@@ -157,6 +157,7 @@ export function StepItem({ step, today }: { step: CareRow; today: string }) {
               ? `${formatDay(end)} · ${dueLabel(end, today)}`
               : `${formatDay(start)} to ${formatDay(end)}`}
         </p>
+        {help && <p className="mt-2 rounded-xl bg-secondary p-3 font-semibold">{help}</p>}
       </div>
     </li>
   );
