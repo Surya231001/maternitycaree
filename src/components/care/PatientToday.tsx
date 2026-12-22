@@ -7,9 +7,7 @@ import {
   dueLabel,
   firstName,
   formatDay,
-  greeting,
   istDate,
-  istHour,
   missedSteps,
   nextStep,
   pregnancyWeeks,
@@ -102,9 +100,7 @@ export function PatientToday() {
   return (
     <>
       <section className="py-7">
-        <h1 className="text-3xl leading-tight sm:text-4xl">
-          {greeting(istHour(new Date()))}, {first}.
-        </h1>
+        <h1 className="text-3xl leading-tight sm:text-4xl">Hello, {first}.</h1>
         <p className="mt-2 text-xl">
           {weeks !== undefined &&
             (provisional

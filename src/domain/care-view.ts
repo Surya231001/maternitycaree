@@ -11,13 +11,6 @@ export const istDate = (value: Date | string): string =>
   new Intl.DateTimeFormat("en-CA", { timeZone: IST }).format(
     typeof value === "string" ? new Date(value) : value,
   );
-export const istHour = (now: Date): number =>
-  Number(
-    new Intl.DateTimeFormat("en-GB", { timeZone: IST, hour: "2-digit", hourCycle: "h23" }).format(
-      now,
-    ),
-  );
-
 const noon = (day: string) => new Date(day.slice(0, 10) + "T12:00:00+05:30");
 /** Whole days from `from` to `to`; negative when `to` is earlier. */
 export const daysBetween = (from: string, to: string): number =>
@@ -44,9 +37,6 @@ export const formatTime = (stamp: string): string =>
 
 export const firstName = (fullName: string): string =>
   fullName.replace(/^Dr\.\s+/, "").split(" ")[0] ?? fullName;
-
-export const greeting = (hour: number): string =>
-  hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
 /** Completed weeks of pregnancy, counted back from a due date at 40 weeks. */
 export const pregnancyWeeks = (dueDate: string, today: string): number =>
