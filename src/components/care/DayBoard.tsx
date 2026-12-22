@@ -9,6 +9,8 @@ import {
   STATES,
   clock,
   freeSlots,
+  heldUntil,
+  offerMessage,
   isGood,
   needsUntil,
   problems,
@@ -16,6 +18,7 @@ import {
   suggestSlots,
   type Slot,
 } from "@/domain/ops";
+import { formatTime } from "@/domain/care-view";
 import { AT, useStory } from "@/lib/story";
 import { cn } from "@/lib/utils";
 import { useCare } from "./space";
@@ -193,8 +196,24 @@ export function VisitsToSort() {
       }
     },
   };
+  const [copied, setCopied] = useState("");
+  const copy = async (v: DayVisit) => {
+    try {
+      await navigator.clipboard.writeText(offerMessage(day, v));
+      setCopied(v.id);
+    } catch {
+      setCopied("");
+    }
+  };
+  const holdText = (v: DayVisit) => {
+    const until = heldUntil(v);
+    if (!until) return "";
+    return until > new Date()
+      ? `Both times are held until ${clock(formatTime(until.toISOString()))}.`
+      : "The times are no longer held. Call her.";
+  };
   const settle = (v: DayVisit, why: string): ActionSpec => ({
-    title: `Call ${v.name}`,
+    title: v.state === "offered" ? `${v.name}’s answer` : `Call ${v.name}`,
     description: "If nobody answers, save that too. The front desk will then expect her.",
     submit: "Save",
     fields: [
@@ -290,12 +309,23 @@ export function VisitsToSort() {
                 <p className="text-muted-foreground">Offered {v.offers.map(label).join(" or ")}</p>
                 {v.calls > 0 && <p className="font-semibold">{callsText(v.calls)}.</p>}
                 {!guided && (
-                  <button
-                    className="min-h-11 font-semibold text-primary underline"
-                    onClick={() => setSpec(settle(v, v.reason))}
-                  >
-                    No reply? Call her
-                  </button>
+                  <>
+                    <p>{holdText(v)}</p>
+                    <p className="flex flex-wrap gap-x-6">
+                      <button
+                        className="min-h-11 font-semibold text-primary underline"
+                        onClick={() => void copy(v)}
+                      >
+                        {copied === v.id ? "Copied. Paste it in WhatsApp" : "Copy WhatsApp message"}
+                      </button>
+                      <button
+                        className="min-h-11 font-semibold text-primary underline"
+                        onClick={() => setSpec(settle(v, v.reason))}
+                      >
+                        Save her answer
+                      </button>
+                    </p>
+                  </>
                 )}
               </li>
             ))}

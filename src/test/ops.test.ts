@@ -10,6 +10,7 @@ import {
   LEAVE_REASONS,
   OFFER,
   mayArrive,
+  offerMessage,
   sortStays,
   stillToDo,
   suggestSlots,
@@ -201,5 +202,32 @@ describe("results", () => {
       ],
     };
     expect(mayArrive(day).map((v) => v.id)).toEqual(["a", "b"]);
+  });
+  it("holds offered times for 30 minutes only, and writes a message she can answer with a number", () => {
+    const held = visit("a", "meera", "11:30", {
+      state: "offered",
+      offers: [{ doctor_id: "kiran", time: "12:00" }],
+      offered_at: "2026-12-22T04:00:00Z",
+      reason: "Dr. Meera is in theatre until 2:00 pm",
+      name: "Pooja Hegde",
+    });
+    const other = visit("b", "meera", "12:30");
+    const d = {
+      date: "2026-12-22",
+      status: [
+        status("main", "clinic", "open"),
+        status("kiran", "doctor", "available"),
+        status("meera", "doctor", "in_theatre", { until: "14:00" }),
+      ],
+      visits: [held, other],
+    };
+    const noon = (at: string) =>
+      freeSlots(d, other, new Date(at)).some((s) => s.doctor_id === "kiran" && s.time === "12:00");
+    expect(noon("2026-12-22T04:29:00Z")).toBe(false);
+    expect(noon("2026-12-22T04:31:00Z")).toBe(true);
+    const text = offerMessage(d, held);
+    expect(text).toContain("Hello Pooja.");
+    expect(text).toContain("please don’t travel for your 11:30 am visit yet");
+    expect(text).toContain("1: 12:00 pm with kiran");
   });
 });

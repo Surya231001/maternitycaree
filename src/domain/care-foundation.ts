@@ -53,6 +53,7 @@ const dayVisitSchema = z.object({
   reason: z.string(),
   /** Calls to her about this visit that nobody answered. */
   calls: z.number().default(0),
+  offered_at: text.optional(),
 });
 const daySchema = z.object({
   date: z.string(),
@@ -330,6 +331,9 @@ export type CareWrite = z.infer<typeof careWriteSchema>;
 export const impactSchema = z.object({
   steps_due: z.number(),
   steps_on_time: z.number(),
+  steps_removed: z.number(),
+  mothers_planned: z.number(),
+  mothers_overdue: z.number(),
   urgent_count: z.number(),
   urgent_median_minutes: z.number().nullable(),
   tasks_open: z.number(),

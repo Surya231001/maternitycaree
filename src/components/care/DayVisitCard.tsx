@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { clock } from "@/domain/ops";
-import { SAVE_ERROR, useCare } from "./space";
+import { useCare } from "./space";
 import { ActionDialog, type ActionSpec } from "./ActionDialog";
 
 /** Her visit today: still on, moved, or a choice of new times. She chooses; nobody assigns. */
@@ -17,7 +17,7 @@ export function DayVisitCard({ guided }: { guided: boolean }) {
       await change({ action: "day_settle", id: v.id, doctor_id, time });
       window.scrollTo({ top: 0 });
     } catch {
-      setFailed(SAVE_ERROR);
+      setFailed("That time may be gone. Try the other one, or your care team will call you.");
     }
   };
   const cancel: ActionSpec = {

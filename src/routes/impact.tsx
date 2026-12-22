@@ -212,6 +212,12 @@ function Results({ d }: { d: Impact }) {
         <dl className="mt-3 divide-y divide-border text-lg">
           {(
             [
+              [
+                "Planned care done within a week of its date",
+                `${d.steps_on_time} of ${d.steps_due}`,
+              ],
+              ["Mothers with care overdue now", `${d.mothers_overdue} of ${d.mothers_planned}`],
+              ["Planned care taken off the list", String(d.steps_removed)],
               ["Affected visits given a new time today", `${d.day_moved} of ${d.day_affected}`],
               ["Mothers whose birth plan we know", `${d.plans_known} of ${d.plans_total}`],
               [

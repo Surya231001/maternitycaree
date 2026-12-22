@@ -70,14 +70,26 @@ const HALF_HOURS = Array.from(
   { length: 16 },
   (_, i) => `${String(9 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`,
 );
+export const HOLD_MINUTES = 30;
+/** When the offered times stop being kept for her. */
+export const heldUntil = (visit: DayVisit): Date | undefined =>
+  visit.state === "offered" && visit.offered_at
+    ? new Date(new Date(visit.offered_at).getTime() + HOLD_MINUTES * 60_000)
+    : undefined;
+const stillHeld = (visit: DayVisit, now: Date): boolean => {
+  const until = heldUntil(visit);
+  return !until || until > now;
+};
 /** Free times today, later than the visit's own time first, so nobody is asked to come earlier than planned. */
-export const freeSlots = (day: Day, visit: DayVisit): Slot[] => {
+export const freeSlots = (day: Day, visit: DayVisit, now = new Date()): Slot[] => {
   const held = new Set(
     day.visits
       .filter((v) => v.id !== visit.id)
       .flatMap((v) =>
         v.state === "offered"
-          ? v.offers.map((o) => o.doctor_id + o.time)
+          ? stillHeld(v, now)
+            ? v.offers.map((o) => o.doctor_id + o.time)
+            : []
           : v.state === "cancelled"
             ? []
             : [v.doctor_id + v.time],
@@ -108,6 +120,25 @@ export const suggestSlots = (day: Day, visit: DayVisit): Slot[] => {
     free.find((s) => s !== first && s.doctor_id === visit.doctor_id && s.time > first.time) ??
     free[1];
   return second ? [first, second] : [first];
+};
+
+/** Ready to paste into WhatsApp. She answers with a number, so she needs no app and no typing. */
+export const offerMessage = (day: Day, visit: DayVisit): string => {
+  const doctor = (id: string) => day.status.find((s) => s.id === id)?.name ?? "your doctor";
+  const first = visit.name.split(" ")[0];
+  const why =
+    visit.reason === SHE_CANCELLED
+      ? "Here are new times for your visit today."
+      : `${visit.reason}, so please don’t travel for your ${clock(visit.time)} visit yet.`;
+  const times = visit.offers.map(
+    (o, i) => `${i + 1}: ${clock(o.time)} with ${doctor(o.doctor_id)}`,
+  );
+  return [
+    `Hello ${first}. ${why}`,
+    "Which time suits you?",
+    ...times,
+    "Reply with the number.",
+  ].join("\n");
 };
 
 /** Where a mother plans to give birth. Unsure first, then the latest pregnancies nobody has asked. */

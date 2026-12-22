@@ -39,6 +39,10 @@ for d,t in (('doc-meera','13:30'),('doc-latha','11:00'),('doc-kiran','10:30'),('
 no('day_settle',id='day-grace',doctor_id='doc-kiran',time='12:00')
 s=do('day_offer',id='day-ritu',offers=[{'doctor_id':'doc-kiran','time':'12:00'},{'doctor_id':'doc-meera','time':'14:00'}],text='x'); assert V(s,'day-ritu')['state']=='offered'
 no('day_settle',id='day-pooja',doctor_id='doc-kiran',time='12:00')  # held for Ritu
+# After 30 minutes the hold ends, and a call in between doesn't stretch it. She can still choose a time that is free.
+sql("update cc_day_visits set offered_at=now()-interval '31 minutes' where id='day-ritu' and offered_at is not null"); do('day_no_answer',id='day-ritu')
+do('day_settle',id='day-pooja',doctor_id='doc-kiran',time='12:00'); as_('ritu'); no('day_settle',id='day-ritu',doctor_id='doc-kiran',time='12:00')
+as_('neha'); do('day_settle',id='day-pooja',doctor_id='doc-kiran',time='11:30')
 # She can choose only what she was offered.
 as_('ritu'); no('day_settle',id='day-ritu',doctor_id='doc-kiran',time='12:30'); no('day_cancel',id='day-pooja',text='x')
 s=do('day_settle',id='day-ritu',doctor_id='doc-meera',time='14:00'); assert V(s,'day-ritu')['state']=='moved' and V(s,'day-ritu')['time']=='14:00'
@@ -58,7 +62,7 @@ s=do('stay_save',patient_id='kavya',plan='elsewhere',text='Too far'); assert k(s
 no('stay_save',patient_id='kavya',plan='here',after_birth='maybe')
 assert next(x for x in s['stays'] if x['patient_id']=='asha')['estimate_given'] is True
 # Results: counts only.
-r=rpc('cc_results',me); assert r['registered']==240 and r['delivered_here']==132 and r['left_reasons']=={'visit_changed':19,'no_follow_up':18,'no_answer':15,'parents_home':20,'referred':12,'cost':10,'family':6,'distance':4,'unknown':4} and r['day_moved']==1 and r['day_affected']==5 and r['plans_total']==6 and r['plans_known']==4
+r=rpc('cc_results',me); assert r['steps_on_time']<r['steps_due'] and r['steps_removed']==0 and 0<r['mothers_overdue']<r['mothers_planned']; print({k:r[k] for k in ('steps_due','steps_on_time','mothers_overdue','mothers_planned')}); assert r['registered']==240 and r['delivered_here']==132 and r['left_reasons']=={'visit_changed':19,'no_follow_up':18,'no_answer':15,'parents_home':20,'referred':12,'cost':10,'family':6,'distance':4,'unknown':4} and r['day_moved']==1 and r['day_affected']==5 and r['plans_total']==6 and r['plans_known']==4
 # Older actions still pass through, other visitors are untouched, reset restores.
 as_('asha'); do('set_contact',value='sms')
 s=as_('neha',other); assert V(s,'day-ritu')['state']=='booked' and s['day']['status'][2]['state']=='available'
