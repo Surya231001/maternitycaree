@@ -32,4 +32,4 @@
 - `demo-site/index.html` has a plain-text summary for readers and tools that don't run the page. Update it when pages change.
 - Never pressure a mother who has chosen another hospital. "Somewhere else" is recorded with a reason and her records are offered. Why: families must be free to choose.
 - `cc_past_pregnancies` is invented, nameless and labelled as invented wherever its numbers show.
-- The guided story (`/story`, 6 steps in `src/lib/story.ts`, position in sessionStorage; the last is `/impact`) runs on the real screens and records. `cc_story` resets the visitor's space and removes Farah's starting report so the visitor sends it. While a step is active, tabs and other actions are hidden. Test with `db/check_story.py` and `db/check_day.py`.
+- The guided story (`/story`, 6 steps in `src/lib/story.ts`, position in sessionStorage; the last is `/impact`) runs on the real screens and records. `cc_story` resets the visitor's space and starts as Neha, the coordinator. While a step is active, tabs and other actions are hidden. Test with `db/check_story.py` and `db/check_day.py`.

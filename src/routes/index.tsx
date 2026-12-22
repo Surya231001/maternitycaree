@@ -118,8 +118,12 @@ function Index() {
         </ol>
         <p className="mx-auto max-w-3xl px-5 pb-12 text-lg sm:px-6">
           Planned next: a mother reports what feels wrong, is told how soon she needs care, and her
-          own doctor replies. {" "}
-          <Link to="/demo" search={{ as: "farah" }} className="font-semibold text-primary underline">
+          own doctor replies.{" "}
+          <Link
+            to="/demo"
+            search={{ as: "farah" }}
+            className="font-semibold text-primary underline"
+          >
             Try it as Farah
           </Link>
         </p>
