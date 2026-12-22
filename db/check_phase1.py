@@ -1,4 +1,4 @@
-"""Integration check against Lovable Cloud. Never prints session capabilities or credentials."""
+"""Integration check against Supabase. Never prints session capabilities or credentials."""
 import os,json,secrets,urllib.request,urllib.error
 from pathlib import Path
 url=os.environ['SUPABASE_URL'].rstrip('/')+'/rest/v1/'

@@ -610,7 +610,7 @@ describe("learn assistant request checks", () => {
   it("accepts only this app's own origin", () => {
     const own = ["localhost:8080"];
     expect(isAllowedOrigin("http://localhost:8080", own)).toBe(true);
-    expect(isAllowedOrigin("https://maternitycaree.lovable.app", own)).toBe(true);
+    expect(isAllowedOrigin("https://maternitycaree.lovable.app", own)).toBe(false);
     expect(isAllowedOrigin("https://evil.example", own)).toBe(false);
     expect(isAllowedOrigin(null, own)).toBe(false);
     expect(isAllowedOrigin("not a url", own)).toBe(false);

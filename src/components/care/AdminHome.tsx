@@ -124,6 +124,57 @@ export function AdminHome() {
           </table>
         </div>
       </Section>
+      <Section title="Reading rules and follow-up questions">
+        <p className="mb-3 text-muted-foreground">
+          {s.reading_rules.length} reading rules and {s.symptom_questions.length} questions run in
+          this demo. All are Draft. Those marked “no guideline cited” need the closest review.
+        </p>
+        <div className="max-h-96 overflow-auto rounded-2xl border border-border">
+          <table className="w-full min-w-[640px]">
+            <thead className="border-b border-border text-sm text-muted-foreground">
+              <tr>
+                <th className={cell}>Rule or question</th>
+                <th className={cell}>Raises to</th>
+                <th className={cell}>Source</th>
+                <th className={cell}>Review</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {s.reading_rules.map((r) => (
+                <tr key={field(r, "id")}>
+                  <td className={cell}>
+                    {readable(field(r, "kind"))}: {field(r, "level").toLowerCase()}
+                  </td>
+                  <td className={cell}>{readable(field(r, "urgency"))}</td>
+                  <td className={cell}>
+                    {field(r, "source_url") ? (
+                      <a
+                        className="text-primary underline"
+                        href={field(r, "source_url")}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {field(r, "source")}
+                      </a>
+                    ) : (
+                      field(r, "source")
+                    )}
+                  </td>
+                  <td className={cell}>{field(r, "review_status")}</td>
+                </tr>
+              ))}
+              {s.symptom_questions.map((q) => (
+                <tr key={field(q, "id")}>
+                  <td className={cell}>{field(q, "question")}</td>
+                  <td className={cell}>{readable(field(q, "if_yes"))}</td>
+                  <td className={cell}>{field(q, "source")}</td>
+                  <td className={cell}>{field(q, "review_status")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Section>
       <Section title="Content review status">
         <div className="max-h-96 overflow-auto rounded-2xl border border-border">
           <table className="w-full min-w-[560px]">

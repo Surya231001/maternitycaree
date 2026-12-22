@@ -1,6 +1,6 @@
-import { createOpenAI } from "@ai-sdk/openai";
 import { streamText } from "ai";
 import { closestArticle, guideCheck, parseGuideReply, type GuideReply } from "@/domain/care-guide";
+import { aiModel } from "./ai.server";
 import { openSpace } from "./care-space.server";
 
 const SYSTEM = `You are Priya, an AI guide inside a maternity care app. You are not a clinician.
@@ -20,16 +20,11 @@ export async function askGuide(question: string): Promise<GuideReply> {
     const article = closestArticle(question, space.articles);
     return article ? { kind: "match", article } : { kind: "none" };
   };
-  const apiKey = process.env["LOVABLE_API_KEY"];
-  if (!apiKey) return fallback();
+  const model = aiModel("guide");
+  if (!model) return fallback();
   try {
-    const provider = createOpenAI({
-      baseURL: "https://ai.gateway.lovable.dev/v1",
-      apiKey,
-      headers: { "Lovable-API-Key": apiKey, "X-Lovable-AIG-SDK": "vercel-ai-sdk" },
-    });
     const result = streamText({
-      model: provider.responses("openai/gpt-6-luna"),
+      model,
       system: SYSTEM,
       prompt: `Articles:\n${space.articles.map((a) => `[${a.id}] ${a.title}: ${a.body}`).join("\n")}\n\nQuestion: ${question}`,
       maxRetries: 0,

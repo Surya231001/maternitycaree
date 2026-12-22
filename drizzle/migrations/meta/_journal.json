@@ -71,6 +71,13 @@
       "when": 1797924607420,
       "tag": "0009_care_loss_closes_missed_visit",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797930000000,
+      "tag": "0010_care_health_record_and_adaptive_plans",
+      "breakpoints": true
     }
   ]
 }

@@ -20,6 +20,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useCare } from "./space";
 import { EmptyNote, Eyebrow, Pill, Section } from "./bits";
+import { ClinicalPicture, PatientQuestions, PlanChange, ReportEvidence } from "./ClinicalPicture";
 import { ActionDialog, type ActionSpec } from "./ActionDialog";
 import { Input } from "@/components/ui/input";
 
@@ -50,6 +51,9 @@ export function ClinicianHome() {
   const open = queue.filter(isUnanswered);
   const answered = queue.filter((a) => field(a, "status") === "answered");
   const closed = queue.filter((a) => field(a, "status") === "closed");
+  const approvals = s.plan_changes.filter(
+    (c) => field(c, "status") === "proposed" && field(c, "proposed_by") !== s.activeId,
+  );
   const patients = s.personas
     .filter((p) => p.role === "patient" && s.assigned_ids.includes(p.id))
     .filter((p) => p.name.toLowerCase().includes(query.trim().toLowerCase()));
@@ -130,7 +134,8 @@ export function ClinicianHome() {
           {field(a, "child_id") ? ` · ${s.child_names[field(a, "child_id")] ?? ""}` : ""}
         </p>
         {field(a, "note") && <p className="mt-1 text-muted-foreground">“{field(a, "note")}”</p>}
-        <p className="mt-1 text-sm text-muted-foreground">
+        {status !== "closed" && <ReportEvidence alert={a} />}
+        <p className="mt-2 text-sm text-muted-foreground">
           {["saved", "seen"].includes(status) ? "Waiting " : "Reported "}
           {["saved", "seen"].includes(status)
             ? waitingLabel(field(a, "created_at"), now)
@@ -158,6 +163,16 @@ export function ClinicianHome() {
             )}
             <button className="care-button care-button-quiet" onClick={() => setSpec(close(a))}>
               Close with reason
+            </button>
+            <button
+              className="care-button care-button-quiet"
+              onClick={() => {
+                setOpenId(field(a, "patient_id"));
+                setTab("patients");
+                window.scrollTo({ top: 0 });
+              }}
+            >
+              Open record
             </button>
           </div>
         )}
@@ -203,6 +218,16 @@ export function ClinicianHome() {
               <ul className="grid gap-3">{open.map((a) => row(a, true))}</ul>
             )}
           </Section>
+          {approvals.length > 0 && (
+            <Section title="Plan changes for you to approve">
+              <ul className="grid gap-3">
+                {approvals.map((c) => (
+                  <PlanChange key={field(c, "id")} change={c} who={name(field(c, "patient_id"))} />
+                ))}
+              </ul>
+            </Section>
+          )}
+          <PatientQuestions />
           {answered.length > 0 && (
             <Section title="Answered">
               <ul className="grid gap-3">{answered.map((a) => row(a, true))}</ul>
@@ -375,6 +400,7 @@ function PatientSummary({
         )}
         <ActionDialog spec={spec} onClose={() => setSpec(null)} />
       </section>
+      <ClinicalPicture id={id} name={name} />
       <Section title="Plan">
         {plans.length === 0 ? (
           <EmptyNote>No care plan. Routine steps are not running for this person.</EmptyNote>

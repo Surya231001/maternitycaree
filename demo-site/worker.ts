@@ -1,0 +1,127 @@
+/** Server side of the public demo: keeps each visitor's key in an HttpOnly cookie and talks to Supabase. */
+import { careSpaceSchema, careWriteSchema, impactSchema } from "@/domain/care-foundation";
+import { istDate, visitDateProblem } from "@/domain/care-view";
+import { closestArticle, guideCheck } from "@/domain/care-guide";
+
+declare const __SUPABASE_URL__: string;
+declare const __SUPABASE_KEY__: string;
+/** The project address and its publishable key. Both are public by design; access is decided in the database. */
+const API = { url: __SUPABASE_URL__, key: __SUPABASE_KEY__ };
+
+type Env = {
+  ASSETS: { fetch: (request: Request) => Promise<Response> };
+};
+const TOKEN = /^[a-f0-9]{64}$/;
+const COOKIE = "care_visitor";
+const MAX_BODY = 8_000;
+class Shown extends Error {}
+
+async function rpc(name: string, args: unknown): Promise<unknown> {
+  const response = await fetch(`${API.url}/rest/v1/rpc/${name}`, {
+    method: "POST",
+    headers: { apikey: API.key, "content-type": "application/json" },
+    body: JSON.stringify(args),
+  });
+  if (!response.ok) throw new Error(`${name} ${response.status}`);
+  return response.json();
+}
+const newToken = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
+
+async function handle(name: string, data: Record<string, unknown>, cookie: string | null) {
+  const token = cookie ?? newToken();
+  const read = () => rpc("cc_health", { p_token: token, p_action: "read" });
+  const open = async () => {
+    try {
+      return careSpaceSchema.parse(await read());
+    } catch {
+      await rpc("cc_demo", { p_token: token, p_action: "create" });
+      return careSpaceSchema.parse(await read());
+    }
+  };
+  if (name === "change") {
+    if (!cookie) throw new Shown("Your care space has expired. Reload the page.");
+    const { action, ...payload } = careWriteSchema.parse(data);
+    if (action === "request_visit" && "date" in payload) {
+      const problem = visitDateProblem(String(payload.date), istDate(new Date()));
+      if (problem) throw new Shown(problem);
+    }
+    const saved = await rpc("cc_health", { p_token: token, p_action: action, p_payload: payload });
+    return { token, result: careSpaceSchema.parse(saved) };
+  }
+  const space = await open();
+  if (name === "access") {
+    const action = data["action"];
+    const profile = data["profile"];
+    if (action !== "switch" && action !== "reset") return { token, result: space };
+    if (action === "switch" && (typeof profile !== "string" || profile.length > 40))
+      throw new Shown("Choose a person.");
+    await rpc("cc_demo", {
+      p_token: token,
+      p_action: action,
+      p_profile: action === "switch" ? profile : null,
+    });
+    return { token, result: careSpaceSchema.parse(await read()) };
+  }
+  if (name === "impact")
+    return { token, result: impactSchema.parse(await rpc("cc_impact", { p_token: token })) };
+  // Priya without AI: fixed safety rules first, then the closest approved article.
+  const question = String(data["question"] ?? "")
+    .trim()
+    .slice(0, 500);
+  if (!question) throw new Shown("Write a question first.");
+  if (space.role !== "patient") throw new Shown("Not available for this role");
+  const fixed = guideCheck(question, space.symptoms);
+  if (fixed) return { token, result: fixed };
+  const article = closestArticle(question, space.articles);
+  return { token, result: article ? { kind: "match", article } : { kind: "none" } };
+}
+
+const SECURITY = {
+  "content-security-policy":
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "no-referrer",
+  "strict-transport-security": "max-age=31536000",
+};
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    const name = /^\/api\/(access|change|impact|ask)$/.exec(url.pathname)?.[1];
+    if (!name) {
+      const page = await env.ASSETS.fetch(request);
+      const headers = new Headers(page.headers);
+      for (const [key, value] of Object.entries(SECURITY)) headers.set(key, value);
+      if (url.pathname.startsWith("/assets/") && page.ok)
+        headers.set("cache-control", "public, max-age=31536000, immutable");
+      return new Response(page.body, { status: page.status, headers });
+    }
+    const reply = (status: number, body: unknown, extra: Record<string, string> = {}) =>
+      Response.json(body, { status, headers: { "cache-control": "private, no-store", ...extra } });
+    if (request.method !== "POST" || request.headers.get("origin") !== url.origin)
+      return reply(403, { error: "Not allowed." });
+    const cookie =
+      new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`).exec(request.headers.get("cookie") ?? "")?.[1] ??
+      "";
+    try {
+      const text = await request.text();
+      if (text.length > MAX_BODY) return reply(413, { error: "That is too long." });
+      const data = JSON.parse(text || "{}") as Record<string, unknown>;
+      const { token, result } = await handle(name, data, TOKEN.test(cookie) ? cookie : null);
+      return reply(
+        200,
+        { result },
+        {
+          "set-cookie": `${COOKIE}=${token}; Path=/; Max-Age=604800; HttpOnly; Secure; SameSite=Lax`,
+        },
+      );
+    } catch (error) {
+      if (error instanceof Shown) return reply(400, { error: error.message });
+      console.error(name, error instanceof Error ? error.message.slice(0, 200) : "failed");
+      return reply(502, { error: "We couldn’t save this. Please try again." });
+    }
+  },
+};

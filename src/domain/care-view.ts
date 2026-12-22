@@ -286,6 +286,10 @@ export const CAREGIVER_ACTION: Record<string, string> = {
   "28-week visit": "Plan the travel and bring her reports.",
   "Birth plan talk": "Ask Asha what support she wants from you.",
   "Pack your hospital bag": "Pack it together and keep the ID ready.",
+  "Blood and urine tests": "Go along to the tests and keep the reports safe.",
+  "Baby growth scan": "Plan the travel and go to the scan together.",
+  "Repeat haemoglobin test": "Help with the travel and keep the report.",
+  "Food and activity advice": "Join the talk, so you can plan meals together.",
 };
 
 /* ---- Baby record ---- */

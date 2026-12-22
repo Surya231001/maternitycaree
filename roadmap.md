@@ -4,7 +4,9 @@
 - [x] Phase 2: patient Today, Plan, Ask, Family and Profile; caregiver shared view; visit requests, saved questions, sharing switches and contact choice stored per visitor.
 - [x] Phase 3: symptom check with the seeded rules running in the demo, clinician queue and patients tab, coordinator board, admin audit, rule versions and content status; owner data fixes A–G (22 Dec 2026).
 - [x] Final build (22 Dec 2026): queue fix (Waiting / Answered / Closed), Lakshmi and the Baby page, birth handover and loss, Impact page, Ask with stage articles and Priya the AI guide.
-- [ ] Not built: Hindi structure; staff screen to answer saved questions; second-clinician plan approval screen.
+- [x] Health depth: health record with trends, sourced reading rules, follow-up questions in the symptom check, doctor's evidence view, risk-based plan changes with second-clinician approval, answers to saved questions. Evidence: `db/check_health.py`.
+- [ ] Next: first six weeks (recovery, feeding, mood check-ins); baby growth charts and feeding to age two; Hindi and Kannada; follow-up questions for newborn symptoms.
+- [ ] Before real use: clinician review of every rule, question and article; real sign-in for staff and patients; approval of a first published plan version on screen.
 
 Clinical safety: Part 2 rules are Draft; articles need clinical review. Neither is clinically approved.
 Existing email/Google sign-in and account remain available by URL; existing auth tables must not be overwritten.

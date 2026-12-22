@@ -37,6 +37,9 @@ function Index() {
             <Link to="/demo" search={{ as: "asha" }} className="care-button care-button-primary">
               Explore as Asha <ArrowRight size={18} aria-hidden="true" />
             </Link>
+            <Link to="/demo" search={{ as: "farah" }} className="care-button care-button-quiet">
+              Follow Farah’s urgent report
+            </Link>
             <Link to="/demo" search={{ as: "lakshmi" }} className="care-button care-button-quiet">
               Explore as Lakshmi and her baby
             </Link>
@@ -130,8 +133,8 @@ function Index() {
         <div className="mt-5 max-w-3xl space-y-4 leading-relaxed text-muted-foreground">
           <p>
             CARE Companion brings families and their care team together from pregnancy through a
-            child’s first two years. Each visitor has a private care space on Lovable Cloud, with
-            records that stay when you refresh. Reset restores the starting records.
+            child’s first two years. Each visitor has a private care space on Supabase, with records
+            that stay when you refresh. Reset restores the starting records.
           </p>
           <p className="font-semibold text-foreground">
             Demo with fictional patients. Not for medical use.

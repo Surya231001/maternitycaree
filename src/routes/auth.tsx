@@ -2,7 +2,6 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { LockKeyhole } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 
-import { lovable } from "@/integrations/lovable/index";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -89,15 +88,12 @@ function AuthPage() {
 
   async function handleGoogle() {
     setError(null);
-    const result = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: window.location.origin,
+    // The browser leaves for Google and returns here; the effect above then opens the account.
+    const { error: oauthError } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}/auth` },
     });
-    if (result.error) {
-      setError("Sign-in could not be started. Please try again.");
-      return;
-    }
-    if (result.redirected) return; // browser is navigating to the provider
-    navigate({ to: "/account" });
+    if (oauthError) setError("Sign-in could not be started. Please try again.");
   }
 
   return (

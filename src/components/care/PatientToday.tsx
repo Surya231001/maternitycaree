@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, HeartPulse } from "lucide-react";
 import { field, template } from "@/domain/care-foundation";
 import {
+  GUIDANCE,
   REPORT_STATUS,
   daysBetween,
   dueLabel,
@@ -16,6 +17,7 @@ import {
   upcomingVisits,
 } from "@/domain/care-view";
 import { useCare } from "./space";
+import { LatestReadings } from "./HealthRecord";
 import { CareTeam, Eyebrow, Pill, Section, VisitItem } from "./bits";
 
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -116,8 +118,21 @@ export function PatientToday() {
     const child = s.children.find((c) => field(c, "id") === id);
     return child ? field(child, "name") : undefined;
   };
+  // Until someone answers an urgent report, going for care comes before everything else on this screen.
+  const urgent = s.my_reports.some(
+    (r) => field(r, "urgency") === "urgent" && ["saved", "seen"].includes(field(r, "status")),
+  );
   return (
     <>
+      {urgent && (
+        <section
+          role="alert"
+          className="mt-4 rounded-2xl bg-destructive p-6 text-destructive-foreground"
+        >
+          <h2 className="text-2xl">You sent an urgent report. {GUIDANCE.urgent.title}</h2>
+          <p className="mt-2 text-lg">{GUIDANCE.urgent.body}</p>
+        </section>
+      )}
       <section className="grid gap-8 py-7 lg:grid-cols-[1.4fr_1fr]">
         <div>
           <Eyebrow>Today · {formatDay(today)}</Eyebrow>
@@ -174,6 +189,19 @@ export function PatientToday() {
         </div>
         <CareTeam space={s} />
       </section>
+
+      {s.readings.length > 0 && (
+        <Section
+          title="Your health"
+          aside={
+            <Link to="/demo/health" search={{}} className="font-semibold text-primary underline">
+              Add a reading
+            </Link>
+          }
+        >
+          <LatestReadings space={s} patientId={s.activeId} />
+        </Section>
+      )}
 
       {visit && (
         <Section

@@ -15,7 +15,7 @@ import { SAVE_ERROR } from "./space";
 export type ActionField = {
   name: string;
   label: string;
-  type: "text" | "textarea" | "date" | "time" | "select";
+  type: "text" | "textarea" | "date" | "time" | "select" | "number";
   required?: boolean;
   options?: { value: string; label: string }[];
   initial?: string;
@@ -102,6 +102,7 @@ export function ActionDialog({ spec, onClose }: { spec: ActionSpec | null; onClo
                   <Input
                     id={id}
                     type={f.type}
+                    {...(f.type === "number" ? { step: "any", inputMode: "decimal" as const } : {})}
                     className="min-h-11 text-base"
                     {...(f.min ? { min: f.min } : {})}
                     maxLength={120}

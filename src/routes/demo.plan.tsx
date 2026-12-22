@@ -115,6 +115,12 @@ function Plan() {
         <p className="mt-3 text-lg text-muted-foreground">
           Each step, when it is due and why it matters.
         </p>
+        {s.plan_changes.map((c) => (
+          <p key={field(c, "id")} className="mt-4 rounded-2xl bg-accent p-4 text-accent-foreground">
+            <span className="font-semibold">Your plan has changed. </span>
+            {field(c, "patient_text")}
+          </p>
+        ))}
       </section>
 
       {s.care_plans.length === 0 && (

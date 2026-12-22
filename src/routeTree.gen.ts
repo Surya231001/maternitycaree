@@ -24,6 +24,7 @@ import { Route as DemoCareRouteImport } from './routes/demo.care'
 import { Route as DemoCaregiverRouteImport } from './routes/demo.caregiver'
 import { Route as DemoFamilyRouteImport } from './routes/demo.family'
 import { Route as DemoFeelRouteImport } from './routes/demo.feel'
+import { Route as DemoHealthRouteImport } from './routes/demo.health'
 import { Route as DemoOpsRouteImport } from './routes/demo.ops'
 import { Route as DemoPatientRouteImport } from './routes/demo.patient'
 import { Route as DemoPlanRouteImport } from './routes/demo.plan'
@@ -114,6 +115,11 @@ const DemoFamilyRoute = DemoFamilyRouteImport.update({
 const DemoFeelRoute = DemoFeelRouteImport.update({
   id: '/feel',
   path: '/feel',
+  getParentRoute: () => DemoRoute,
+} as any)
+const DemoHealthRoute = DemoHealthRouteImport.update({
+  id: '/health',
+  path: '/health',
   getParentRoute: () => DemoRoute,
 } as any)
 const DemoOpsRoute = DemoOpsRouteImport.update({
@@ -217,6 +223,7 @@ export interface FileRoutesByFullPath {
   '/demo/caregiver': typeof DemoCaregiverRoute
   '/demo/family': typeof DemoFamilyRoute
   '/demo/feel': typeof DemoFeelRoute
+  '/demo/health': typeof DemoHealthRoute
   '/demo/ops': typeof DemoOpsRoute
   '/demo/patient': typeof DemoPatientRouteWithChildren
   '/demo/plan': typeof DemoPlanRoute
@@ -248,6 +255,7 @@ export interface FileRoutesByTo {
   '/demo/caregiver': typeof DemoCaregiverRoute
   '/demo/family': typeof DemoFamilyRoute
   '/demo/feel': typeof DemoFeelRoute
+  '/demo/health': typeof DemoHealthRoute
   '/demo/ops': typeof DemoOpsRoute
   '/demo/plan': typeof DemoPlanRoute
   '/demo/profile': typeof DemoProfileRoute
@@ -282,6 +290,7 @@ export interface FileRoutesById {
   '/demo/caregiver': typeof DemoCaregiverRoute
   '/demo/family': typeof DemoFamilyRoute
   '/demo/feel': typeof DemoFeelRoute
+  '/demo/health': typeof DemoHealthRoute
   '/demo/ops': typeof DemoOpsRoute
   '/demo/patient': typeof DemoPatientRouteWithChildren
   '/demo/plan': typeof DemoPlanRoute
@@ -317,6 +326,7 @@ export interface FileRouteTypes {
     | '/demo/caregiver'
     | '/demo/family'
     | '/demo/feel'
+    | '/demo/health'
     | '/demo/ops'
     | '/demo/patient'
     | '/demo/plan'
@@ -348,6 +358,7 @@ export interface FileRouteTypes {
     | '/demo/caregiver'
     | '/demo/family'
     | '/demo/feel'
+    | '/demo/health'
     | '/demo/ops'
     | '/demo/plan'
     | '/demo/profile'
@@ -381,6 +392,7 @@ export interface FileRouteTypes {
     | '/demo/caregiver'
     | '/demo/family'
     | '/demo/feel'
+    | '/demo/health'
     | '/demo/ops'
     | '/demo/patient'
     | '/demo/plan'
@@ -516,6 +528,13 @@ declare module '@tanstack/react-router' {
       path: '/feel'
       fullPath: '/demo/feel'
       preLoaderRoute: typeof DemoFeelRouteImport
+      parentRoute: typeof DemoRoute
+    }
+    '/demo/health': {
+      id: '/demo/health'
+      path: '/health'
+      fullPath: '/demo/health'
+      preLoaderRoute: typeof DemoHealthRouteImport
       parentRoute: typeof DemoRoute
     }
     '/demo/ops': {
@@ -703,6 +722,7 @@ interface DemoRouteChildren {
   DemoCaregiverRoute: typeof DemoCaregiverRoute
   DemoFamilyRoute: typeof DemoFamilyRoute
   DemoFeelRoute: typeof DemoFeelRoute
+  DemoHealthRoute: typeof DemoHealthRoute
   DemoOpsRoute: typeof DemoOpsRoute
   DemoPatientRoute: typeof DemoPatientRouteWithChildren
   DemoPlanRoute: typeof DemoPlanRoute
@@ -718,6 +738,7 @@ const DemoRouteChildren: DemoRouteChildren = {
   DemoCaregiverRoute: DemoCaregiverRoute,
   DemoFamilyRoute: DemoFamilyRoute,
   DemoFeelRoute: DemoFeelRoute,
+  DemoHealthRoute: DemoHealthRoute,
   DemoOpsRoute: DemoOpsRoute,
   DemoPatientRoute: DemoPatientRouteWithChildren,
   DemoPlanRoute: DemoPlanRoute,

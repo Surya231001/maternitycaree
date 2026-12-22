@@ -12,6 +12,7 @@ import {
   visitStatus,
   type CareRow,
 } from "@/domain/care-view";
+import { isExtraStep } from "@/domain/care-health";
 
 const TONE = {
   teal: "bg-secondary text-secondary-foreground",
@@ -148,6 +149,7 @@ export function StepItem({ step, today, help }: { step: CareRow; today: string; 
           >
             {STEP_LABEL[status] ?? status}
           </Pill>
+          {isExtraStep(step) && !done && <Pill tone="coral">Added for you</Pill>}
         </div>
         <p className="mt-1 text-muted-foreground">{field(step, "reason")}</p>
         <p className="mt-1 text-sm text-muted-foreground">

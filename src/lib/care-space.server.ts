@@ -39,12 +39,12 @@ export async function openSpace(action: "read" | "switch" | "reset", profile?: s
     token = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>
       b.toString(16).padStart(2, "0"),
     ).join("");
-  let response = await db.rpc("cc_more", { p_token: token, p_action: "read" });
+  let response = await db.rpc("cc_health", { p_token: token, p_action: "read" });
   if (response.error) {
     // A space can only be created by the server; it never accepts a caller's ownership ID.
     const created = await db.rpc("cc_demo", { p_token: token, p_action: "create" });
     if (created.error) throw new Error("We couldn’t open your care space. Please try again.");
-    response = await db.rpc("cc_more", { p_token: token, p_action: "read" });
+    response = await db.rpc("cc_health", { p_token: token, p_action: "read" });
   }
   if (!response.error && (action !== "read" || profile)) {
     const changed = await db.rpc("cc_demo", {
@@ -53,7 +53,7 @@ export async function openSpace(action: "read" | "switch" | "reset", profile?: s
       p_profile: profile ?? null,
     });
     if (changed.error) throw new Error("We couldn’t save this. Please try again.");
-    response = await db.rpc("cc_more", { p_token: token, p_action: "read" });
+    response = await db.rpc("cc_health", { p_token: token, p_action: "read" });
   }
   if (response.error) throw new Error("We couldn’t save this. Please try again.");
   keep(token);
@@ -81,7 +81,7 @@ export async function writeSpace(input: CareWrite) {
     if (problem) throw new Error(problem);
   }
   const { action, ...payload } = input;
-  const response = await client().rpc("cc_more", {
+  const response = await client().rpc("cc_health", {
     p_token: token,
     p_action: action,
     p_payload: payload,

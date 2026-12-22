@@ -1,4 +1,4 @@
-"""Phase 2 integration check against Lovable Cloud. Never prints session capabilities or credentials."""
+"""Phase 2 integration check against Supabase. Never prints session capabilities or credentials."""
 import os,json,secrets,uuid,datetime,urllib.request,urllib.error
 url=os.environ['SUPABASE_URL'].rstrip('/')+'/rest/v1/'
 key=os.environ.get('SUPABASE_PUBLISHABLE_KEY') or os.environ['SUPABASE_ANON_KEY']

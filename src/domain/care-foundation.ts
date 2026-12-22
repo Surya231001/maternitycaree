@@ -84,6 +84,25 @@ export const careSpaceSchema = z.object({
   milestones: z.array(row).default([]),
   milestones_seen: z.array(row).default([]),
   child_names: z.record(z.string()).default({}),
+  // Health record: the person and assigned clinicians only.
+  readings: z.array(row).default([]),
+  health_facts: z.array(row).default([]),
+  plan_changes: z.array(row).default([]),
+  reading_rules: z.array(row).default([]),
+  symptom_questions: z.array(row).default([]),
+  // Clinician only.
+  checks: z
+    .array(
+      z.object({
+        alert_id: z.string(),
+        answers: z.record(z.enum(["yes", "no", "unsure"])),
+        reading_id: z.string().nullable(),
+        reasons: z.array(z.string()),
+      }),
+    )
+    .default([]),
+  risks: z.array(row).default([]),
+  patient_questions: z.array(row).default([]),
 });
 export type CareSpace = z.infer<typeof careSpaceSchema>;
 export const field = (row: Record<string, unknown>, name: string) =>
@@ -101,6 +120,8 @@ export const template = (space: CareSpace, id: string) =>
 
 const uuid = z.string().regex(/^[a-f0-9-]{36}$/);
 const id60 = z.string().min(1).max(60);
+const systolic = z.number().int().min(60).max(260);
+const diastolic = z.number().int().min(30).max(160);
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 /** The only changes a patient can make. The acting person always comes from the visitor session. */
 export const careWriteSchema = z.discriminatedUnion("action", [
@@ -125,13 +146,46 @@ export const careWriteSchema = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("set_contact"), value: z.enum(["app", "sms", "phone"]) }),
   z.object({
-    action: z.literal("report_symptom"),
+    action: z.literal("report_check"),
     request_key: uuid,
     symptom: z.string().min(1).max(80),
     severity: z.enum(["mild", "moderate", "severe"]),
     started_at: z.string().datetime(),
     note: z.string().max(500).optional(),
     child_id: z.string().max(40).optional(),
+    answers: z.record(z.enum(["yes", "no", "unsure"])),
+    systolic: systolic.optional(),
+    diastolic: diastolic.optional(),
+  }),
+  // A patient records blood pressure or weight at home; a clinician records any kind for an assigned patient.
+  z.object({
+    action: z.literal("add_reading"),
+    request_key: uuid,
+    kind: z.enum(["blood_pressure", "haemoglobin", "glucose_2h", "weight", "urine_protein"]),
+    systolic: systolic.optional(),
+    diastolic: diastolic.optional(),
+    value: z.number().min(0).max(500).optional(),
+    taken_at: z.string().datetime(),
+    patient_id: id60.optional(),
+  }),
+  // Clinician: propose extra care for a risk; a second clinician decides.
+  z.object({
+    action: z.literal("propose_change"),
+    request_key: uuid,
+    patient_id: id60,
+    risk_code: id60,
+    text: z.string().trim().max(500).optional(),
+  }),
+  z.object({
+    action: z.literal("decide_change"),
+    id: id60,
+    approve: z.boolean(),
+    text: z.string().trim().max(500).optional(),
+  }),
+  z.object({
+    action: z.literal("answer_question"),
+    id: id60,
+    text: z.string().trim().min(1).max(500),
   }),
   // Clinician actions on a report.
   z.object({ action: z.literal("ack_alert"), id: id60 }),

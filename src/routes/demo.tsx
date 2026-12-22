@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
+  Activity,
   Baby,
   ListChecks,
   MessageCircleQuestion,
@@ -32,6 +33,7 @@ const SCREENS = [
   "/demo",
   "/demo/feel",
   "/demo/plan",
+  "/demo/health",
   "/demo/ask",
   "/demo/baby",
   "/demo/family",
@@ -60,6 +62,7 @@ const tabsFor = (hasChild: boolean) =>
   [
     { to: "/demo", label: "Today", icon: Sun },
     { to: "/demo/plan", label: "Plan", icon: ListChecks },
+    { to: "/demo/health", label: "Health", icon: Activity },
     ...(hasChild ? [BABY] : []),
     { to: "/demo/ask", label: "Ask", icon: MessageCircleQuestion },
     ...(hasChild ? [] : [FAMILY]),
@@ -190,7 +193,7 @@ function CareLayout() {
         {isPatient && (
           <nav
             aria-label="Your care"
-            className="sticky bottom-0 z-30 order-last -mx-5 mt-6 grid grid-cols-4 border-t border-border bg-card px-2 pb-[env(safe-area-inset-bottom)] sm:static sm:order-none sm:mx-0 sm:mt-2 sm:flex sm:gap-1 sm:border-t-0 sm:border-b sm:bg-transparent sm:px-0"
+            className="sticky bottom-0 z-30 order-last -mx-5 mt-6 grid grid-cols-5 border-t border-border bg-card px-2 pb-[env(safe-area-inset-bottom)] sm:static sm:order-none sm:mx-0 sm:mt-2 sm:flex sm:gap-1 sm:border-t-0 sm:border-b sm:bg-transparent sm:px-0"
           >
             {tabsFor(s.children.length > 0).map(({ to, label, icon: Icon }) => (
               <NavLink
@@ -211,7 +214,7 @@ function CareLayout() {
           <section className="border-t border-border py-7">
             <h2 className="text-xl">Explore another role</h2>
             <div className="mt-4 flex flex-wrap gap-3">
-              {["asha", "lakshmi", "ravi", "meera", "neha", "sam"]
+              {["asha", "farah", "lakshmi", "ravi", "meera", "kiran", "neha", "sam"]
                 .filter((id) => id !== s.activeId)
                 .map((id) => {
                   const p = s.personas.find((x) => x.id === id);
@@ -222,7 +225,7 @@ function CareLayout() {
                       disabled={persona.isPending}
                       onClick={() => persona.mutate({ action: "switch", profile: id })}
                     >
-                      {p.role === "patient" ? p.name : roleLabel[p.role]}{" "}
+                      {["patient", "clinician"].includes(p.role) ? p.name : roleLabel[p.role]}{" "}
                       <ArrowRight size={16} aria-hidden="true" />
                     </button>
                   ) : null;

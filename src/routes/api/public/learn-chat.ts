@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { createOpenAI } from "@ai-sdk/openai";
 import { streamText } from "ai";
 
+import { aiModel } from "@/lib/ai.server";
 import {
   RATE_WINDOW_MS,
   cleanMessages,
@@ -29,8 +29,8 @@ export const Route = createFileRoute("/api/public/learn-chat")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const apiKey = process.env["LOVABLE_API_KEY"];
-        if (!apiKey) return new Response("The assistant is unavailable.", { status: 500 });
+        const model = aiModel("chat");
+        if (!model) return new Response("The assistant is unavailable.", { status: 500 });
         const headers = request.headers;
         const ownHosts = [
           new URL(request.url).host,
@@ -55,13 +55,8 @@ export const Route = createFileRoute("/api/public/learn-chat")({
           return new Response("Invalid request.", { status: 400 });
         }
         if (!messages.length) return new Response("Invalid request.", { status: 400 });
-        const provider = createOpenAI({
-          baseURL: "https://ai.gateway.lovable.dev/v1",
-          apiKey,
-          headers: { "Lovable-API-Key": apiKey, "X-Lovable-AIG-SDK": "vercel-ai-sdk" },
-        });
         const result = streamText({
-          model: provider.responses("openai/gpt-6-astra"),
+          model,
           system: SYSTEM,
           messages,
           abortSignal: request.signal,

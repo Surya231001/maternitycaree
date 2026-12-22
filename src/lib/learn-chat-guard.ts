@@ -5,9 +5,6 @@ export const MAX_CHARS = 500;
 export const RATE_LIMIT = 10;
 export const RATE_WINDOW_MS = 10 * 60 * 1000;
 
-const PROJECT_ID = "7b9c8ed8-fcea-47bb-bbca-2af72562d55b";
-const PUBLISHED_HOST = "maternitycaree.lovable.app";
-
 /** Only the visitor's own questions are accepted: the last 6, 500 characters each. */
 export function cleanMessages(input: unknown): { role: "user"; content: string }[] {
   if (!Array.isArray(input)) return [];
@@ -24,7 +21,7 @@ export function cleanMessages(input: unknown): { role: "user"; content: string }
     .map((m) => ({ role: "user" as const, content: m.content.trim().slice(0, MAX_CHARS) }));
 }
 
-/** True when the browser's Origin is this app itself (same host, its preview or its published site). */
+/** True when the browser's Origin is this app itself (same host). */
 export function isAllowedOrigin(origin: string | null, ownHosts: (string | null | undefined)[]) {
   if (!origin) return false;
   let host: string;
@@ -33,9 +30,7 @@ export function isAllowedOrigin(origin: string | null, ownHosts: (string | null 
   } catch {
     return false;
   }
-  return (
-    ownHosts.some((h) => !!h && h === host) || host === PUBLISHED_HOST || host.includes(PROJECT_ID)
-  );
+  return ownHosts.some((h) => !!h && h === host);
 }
 
 /**
