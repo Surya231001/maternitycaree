@@ -160,7 +160,7 @@ export function ClinicianHome() {
                 Reply
               </button>
             )}
-            {status === "saved" && (
+            {status === "saved" && !guided && (
               <button
                 className="care-button care-button-quiet"
                 disabled={saving}
@@ -174,16 +174,18 @@ export function ClinicianHome() {
                 Close
               </button>
             )}
-            <button
-              className="care-button care-button-quiet"
-              onClick={() => {
-                setOpenId(field(a, "patient_id"));
-                setTab("patients");
-                window.scrollTo({ top: 0 });
-              }}
-            >
-              Open record
-            </button>
+            {!guided && (
+              <button
+                className="care-button care-button-quiet"
+                onClick={() => {
+                  setOpenId(field(a, "patient_id"));
+                  setTab("patients");
+                  window.scrollTo({ top: 0 });
+                }}
+              >
+                Open record
+              </button>
+            )}
           </div>
         )}
       </li>
