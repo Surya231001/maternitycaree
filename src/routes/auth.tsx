@@ -11,18 +11,18 @@ import { Label } from "@/components/ui/label";
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
-      { title: "Sign in or create an account — Manipal Maternity CARE Companion" },
+      { title: "Sign in or create an account — CARE Companion" },
       {
         name: "description",
-        content: "Sign in or create an account for the Manipal Maternity CARE Companion.",
+        content: "Sign in or create an account for the CARE Companion.",
       },
       {
         property: "og:title",
-        content: "Sign in or create an account — Manipal Maternity CARE Companion",
+        content: "Sign in or create an account — CARE Companion",
       },
       {
         property: "og:description",
-        content: "Sign in or create an account for the Manipal Maternity CARE Companion.",
+        content: "Sign in or create an account for the CARE Companion.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -137,7 +137,7 @@ function AuthPage() {
               </h1>
               <p className="mt-2 text-center text-sm text-muted-foreground">
                 {mode === "sign-in"
-                  ? "Sign in to the Manipal Maternity CARE Companion."
+                  ? "Sign in to the CARE Companion."
                   : "Your profile is saved so it is here when you come back."}
               </p>
 

@@ -1,4 +1,5 @@
 <!-- LOVABLE:BEGIN -->
+
 > [!IMPORTANT]
 > This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
 > published git history — force pushing, or rebasing/amending/squashing commits
@@ -7,6 +8,7 @@
 >
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
+
 <!-- LOVABLE:END -->
 
 # AGENTS.md
@@ -19,9 +21,11 @@
 - Privileged role assignment is intentionally not implemented in app code. Do not add a role-editing UI.
 - The single `onAuthStateChange` subscriber lives in `src/routes/__root.tsx`, filtered to SIGNED_IN/SIGNED_OUT/USER_UPDATED; no other component subscribes. Sign-out follows the four-step hygiene in `_authenticated/account.tsx` (cancel queries, clear cache, signOut, navigate with replace).
 - Root error and 404 fallbacks must stay router-free (plain `<a>`, no `Link`/`useRouter`) — they render before the router context exists.
-- Demo-mode business logic lives in `src/domain/` (pure TS store + services, tested in `src/test/demo-domain.test.ts`); `/demo/*` routes are `ssr: false` and only render/call it. Why: one tested source of rules, swappable for a database adapter later without UI rewrites; SSR would share in-memory state across visitors.
-- Demo data is in-browser memory only (never localStorage, never sent to a backend). The one exception is the Learn AI assistant, which sends only the typed questions to `/api/public/learn-chat` (owner-approved, public, unstored). Why: health records must not live in browser storage.
-- The active demo persona is the validated `as` search param on `/demo` (kept across demo links by `retainSearchParams`), never store state; `useDemo()` resolves it. Why: reloads and shared links must open the same persona.
-- Every demo screen must show seeded data or a working action; no placeholder panels for unbuilt features, and the top banner is the only prototype notice. Seed data is built relative to today in `src/domain/fixtures.ts`, with an audit entry for every seeded event.
+- CARE Companion foundation data lives in Lovable Cloud `cc_*` tables; `src/domain/care-foundation.ts` holds pure parsing and display rules. The old in-memory domain is preserved but legacy demo routes redirect to `/demo`. Why: migrate incrementally without exposing conflicting records.
+- Guest demo identity uses a 256-bit HttpOnly Secure SameSite=None cookie and a hashed capability in `cc_demo_sessions`; `cc_demo` validates the capability and projects only role-allowed records. No anonymous Auth signups or client ownership IDs. Why: private guest persistence without changing existing auth accounts.
+- The active foundation persona is stored in `cc_demo_sessions`; a validated `as` parameter is an entry hint only, checked against that visitor’s profiles. Why: switching and refresh preserve a server-verified identity inside the visitor space.
+- Disclose fictional data only in landing About, with no banner. `db/phase1.sql` is the exact initial seed source; migrations own application. Template cloning shifts IST calendar dates and elapsed timestamps at create/reset, with an audit entry for each seeded entity. Why: stable per-visitor records and reproducible resets.
 - Navigation tabs use `src/components/NavLink.tsx` (exact match, classes merged with `cn()`), and each route sets its own `head()` (demo routes via `src/lib/demo-head.ts`).
 - `/api/public/learn-chat` checks live in `src/lib/learn-chat-guard.ts` (own-origin only, user messages only, size caps, in-memory per-IP limit). The limit is best-effort by the owner's choice: it is per server instance and resets on restart.
+
+- Existing `profiles` and `user_roles` remain auth-only; `cc_profiles` and `cc_user_roles` are separate fictional identities. Private `cc_*` tables deny direct browser access; the capability RPC enforces assignments and consent without leaking clinical notes to coordinators or admins. Why: preserve account isolation during the rebuild.

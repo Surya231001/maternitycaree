@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 export const Route = createFileRoute("/_authenticated/account")({
   head: () => ({
     meta: [
-      { title: "Your account — Manipal Maternity CARE Companion" },
+      { title: "Your account — CARE Companion" },
       {
         name: "description",
         content: "Your account, profile and role.",
@@ -180,7 +180,7 @@ function AccountPage() {
               </h2>
               <p className="mt-2 text-sm text-muted-foreground">
                 Your account and profile are saved. The working features today live in the demo
-                workspace, which uses synthetic sample data in this browser only.
+                workspace. Your private visitor space keeps its records when you refresh.
               </p>
               <div className="mt-4 flex flex-col gap-3 sm:flex-row">
                 <Link

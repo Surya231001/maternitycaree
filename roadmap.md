@@ -1,19 +1,13 @@
-# Roadmap
+# CARE Companion rebuild
 
-- [x] Landing page, sign-in (Lovable Cloud: email/password + Google), profile + role
-- [x] Demo app (`/demo`): patient, caregiver, clinician, operations and security-admin workspaces on in-browser synthetic data, with tested rules in `src/domain`
-- [x] Learn tab AI assistant (Lovable AI), limited to this app's pages with a rough per-visitor request limit
-- [x] Final pass: every screen backed by seeded data and working actions; persona kept in the URL; placeholders removed
-- [ ] Move the demo rules onto the database — needs the owner's go-ahead and Security/IT agreement on data isolation
-- [ ] Real clinical content, safety rules and immunization schedules — need clinical approval before they can be shown
+- [x] Phase 1: design system and landing; private persistent visitor spaces; database and access; exact Part 2 seeds; reset, expiry and verification.
+- [ ] Phase 2: patient and caregiver apps — waits for “continue”.
+- [ ] Phase 3: symptom check, clinician queue and coordinator board — waits for phase approval and clinical rule approval.
+- [ ] Phase 4: birth handover, baby record and loss pathway — waits for phase approval.
+- [ ] Phase 5: Priya, articles, admin, Impact and Hindi structure — waits for phase approval.
+- [ ] Phase 6: full test and polish — waits for phase approval.
 
-## CARE Companion rebuild (brief of 22 Dec 2026)
+Clinical safety: Part 2 rules are Draft; articles need clinical review. Neither is clinically approved.
+Existing email/Google sign-in and account remain available by URL; existing auth tables must not be overwritten.
 
-Waiting on Part 2 (seed data and exact text) before any building starts. Stop after each phase until the owner says continue.
-
-- [ ] Phase 1: design system, landing, database, access rules, demo mode, all seed data
-- [ ] Phase 2: patient and caregiver apps
-- [ ] Phase 3: symptom check, clinician queue, coordinator board
-- [ ] Phase 4: birth handover, baby record, loss pathway
-- [ ] Phase 5: Priya, articles, admin, Impact, Hindi structure
-- [ ] Phase 6: full test and polish
+Phase 1 evidence and row counts: `db/phase1-verification.md`. Full accessibility audit, seven-day elapsed cleanup and preserved account flow have not been independently exercised.

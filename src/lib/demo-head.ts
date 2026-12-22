@@ -1,4 +1,4 @@
-const APP_NAME = "Manipal Maternity CARE Companion";
+const APP_NAME = "CARE Companion";
 
 /** Page title and share text for one demo screen. */
 export const demoHead = (title: string, description: string) => () => ({

@@ -15,22 +15,11 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
 import { Toaster } from "@/components/ui/sonner";
 import { NavLink } from "@/components/NavLink";
+import { CareHelp } from "@/components/CareHelp";
 
-const APP_NAME = "Manipal Maternity CARE Companion";
+const APP_NAME = "CARE Companion";
 const APP_DESCRIPTION =
   "A companion for coordinating maternity, postpartum, newborn and early pediatric care.";
-
-function PrototypeBanner() {
-  return (
-    <div
-      role="note"
-      aria-label="Prototype notice"
-      className="bg-banner px-4 py-2 text-center text-sm font-medium text-banner-foreground"
-    >
-      Prototype · Not for clinical use · Uses synthetic sample data only
-    </div>
-  );
-}
 
 function SkipLink() {
   return (
@@ -48,17 +37,18 @@ function AppHeader() {
     <header className="border-b border-border bg-card">
       <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-2 gap-y-1 px-4 py-3 sm:px-6">
         <Link to="/" className="mr-2 text-base font-bold text-foreground">
-          Manipal Maternity <span className="text-primary">CARE</span> Companion
+          <span className="text-primary">CARE</span> Companion
         </Link>
         <nav aria-label="Main" className="ml-auto flex items-center gap-1">
           <NavLink
             to="/demo"
-            className="inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-semibold whitespace-nowrap"
+            className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold whitespace-nowrap"
             activeClassName="bg-secondary text-foreground"
             inactiveClassName="text-muted-foreground hover:bg-secondary hover:text-foreground"
           >
-            Demo workspace
+            Explore
           </NavLink>
+          <CareHelp />
         </nav>
       </div>
     </header>
@@ -73,7 +63,7 @@ function NotFoundComponent() {
         <h1 className="mt-2 text-4xl text-foreground">Page not found</h1>
         <p className="mt-4 text-base text-muted-foreground">
           The page you are looking for does not exist or may have been moved. You can return to the
-          Manipal Maternity CARE Companion home page below.
+          CARE Companion home page below.
         </p>
         <div className="mt-8">
           {/* Plain anchor: this fallback can render without a router context. */}
@@ -96,10 +86,8 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   }, [error]);
 
   return (
-    // A root error replaces the entire shell, so this fallback renders its
-    // own banner and footer to keep every page consistently labelled.
+    // Router-free fallback: the router may not exist yet.
     <div className="flex min-h-screen flex-col">
-      <PrototypeBanner />
       <main id="main-content" className="flex flex-1 items-center justify-center px-4 py-16">
         <div className="max-w-md text-center">
           <h1 className="text-3xl text-foreground">This page didn&apos;t load</h1>
@@ -211,14 +199,13 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <div className="flex min-h-screen flex-col">
         <SkipLink />
-        <PrototypeBanner />
         <AppHeader />
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <Outlet />
         <footer className="mt-auto border-t border-border bg-secondary/40">
           <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <p>{APP_NAME}</p>
-            <p>Not a substitute for advice from a qualified clinician.</p>
+            <p>One plan. A connected care team.</p>
           </div>
         </footer>
         <Toaster richColors position="top-center" />

@@ -6,7 +6,7 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Manipal Maternity CARE Companion — M0 design system.
+ * CARE Companion — design system.
  *
  * Calm, clinical palette: deep teal primary, warm paper background,
  * sage/peach supporting tones. All colors are oklch and exposed as
@@ -61,10 +61,8 @@
 @theme {
   --font-sans: "Source Sans 3", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Fraunces", Georgia, serif;
-  --shadow-soft: 0 1px 2px oklch(0.35 0.03 200 / 6%),
-    0 12px 32px -12px oklch(0.35 0.03 200 / 14%);
-  --shadow-lift: 0 2px 4px oklch(0.35 0.03 200 / 8%),
-    0 20px 48px -16px oklch(0.35 0.03 200 / 22%);
+  --shadow-soft: 0 1px 2px oklch(0.35 0.03 200 / 6%), 0 12px 32px -12px oklch(0.35 0.03 200 / 14%);
+  --shadow-lift: 0 2px 4px oklch(0.35 0.03 200 / 8%), 0 20px 48px -16px oklch(0.35 0.03 200 / 22%);
 }
 
 :root {
@@ -79,7 +77,7 @@
   --popover-foreground: oklch(0.245 0.025 215);
 
   /* Deep clinical teal */
-  --primary: oklch(0.475 0.085 195);
+  --primary: oklch(0.39 0.065 195);
   --primary-foreground: oklch(0.985 0.004 180);
 
   /* Soft sage secondary surfaces */
@@ -88,10 +86,10 @@
 
   /* Muted warm grey for secondary text/surfaces */
   --muted: oklch(0.955 0.008 105);
-  --muted-foreground: oklch(0.5 0.02 215);
+  --muted-foreground: oklch(0.46 0.02 215);
 
   /* Gentle peach accent (used sparingly, e.g. highlights) */
-  --accent: oklch(0.93 0.035 60);
+  --accent: oklch(0.91 0.045 40);
   --accent-foreground: oklch(0.38 0.06 45);
 
   --destructive: oklch(0.55 0.19 25);
@@ -166,6 +164,7 @@
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
+    font-size: 16px;
   }
 
   h1,
@@ -189,5 +188,20 @@
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
     }
+  }
+}
+
+@layer components {
+  .care-container {
+    @apply mx-auto w-full max-w-6xl px-5 sm:px-6;
+  }
+  .care-button {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-base font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .care-button-primary {
+    @apply bg-primary text-primary-foreground hover:bg-primary/90;
+  }
+  .care-button-quiet {
+    @apply border border-border bg-card text-primary hover:bg-secondary;
   }
 }

@@ -1,71 +1,58 @@
-# Manipal Maternity CARE Companion
+# CARE Companion
 
-A working demo of a companion app for pregnancy, birth, recovery after birth, newborn care and a
-child's first 24 months. It shows how patients and a hospital care team could share one record
-safely. Everything in it is fictional: the people, the records and the hospital contact details.
+One care plan, from pregnancy to age two. Built with TanStack Start, React 19,
+TypeScript, Tailwind CSS v4 and Lovable Cloud.
 
-**Live app**: https://maternitycaree.lovable.app
+Live address: https://maternitycaree.lovable.app (publishing is separate from saving code).
 
-## The five roles
+## Phase 1
 
-Open the demo and pick who to view as. The choice is kept in the URL (`?as=p-asha`), so a reload
-or a shared link opens the same person.
+The landing opens a private visitor space with the exact Part 2 starting records.
+Fifteen people cover five roles: patient, caregiver, clinician, coordinator and admin.
+Switching people and refreshing preserve the space. Reset restores its starting records.
+Later phase workflows are deliberately not exposed through the old demo screens.
+Legacy demo URLs redirect to the foundation workspace. Email/Google sign-in and account
+remain available by URL and use their existing, separate account tables.
 
-| Role           | Sample people       | What they can do                                                                                   |
-| -------------- | ------------------- | -------------------------------------------------------------------------------------------------- |
-| Patient        | Asha, Lakshmi       | See pregnancy week or weeks since birth, log symptoms, read the care plan, request appointments, manage consent |
-| Caregiver      | Ravi                | See the care plan and appointment requests a patient agreed to share                               |
-| Clinician      | Dr. Meera, Dr. Kiran | Triage symptom entries, record safety reviews, write and approve care plans, handle incidents      |
-| Operations     | Neha                | Forward, confirm or decline appointment requests, finish follow-up tasks, track escalations        |
-| Security admin | Sam, Priya          | Revoke access after a verification step, resolve incidents, read the audit trail                   |
+## Data and safety
 
-## Safety design
+- Fictional people and records only; not for medical use.
+- `cc_*` tables keep the rebuild separate from existing account profiles and roles.
+- A 256-bit Secure HttpOnly cookie identifies a visitor; only its SHA-256 hash is stored.
+- Private tables enable RLS and deny direct public/authenticated table access.
+- The restricted `cc_demo` capability function validates the visitor and returns fixed
+  role projections. The caller cannot supply a sandbox or ownership ID.
+- Caregivers receive consented published plans and visits, never symptom notes.
+- Clinicians see assigned records. Coordinators never receive symptom notes or alert
+  outcome notes. Admin audit records exclude clinical payloads.
+- Published plans require a different approver and immutable published versions.
+- All 48 safety rules remain Draft and inactive. Articles retain Needs clinical review.
+- Spaces expire after seven days. Every request denies expired spaces; hourly SQL cleanup
+  removes them. No health data is stored in browser storage or analytics.
 
-- **Versioned consent.** Each sharing choice records the policy version agreed to and can be
-  turned off at any time. Symptoms can't be logged, and caregivers see nothing, without it.
-- **Two-clinician plan approval.** A care plan is published only after a clinician other than
-  its author approves it.
-- **Human-only triage.** Every symptom entry lands in a queue unassessed. The app never sets
-  urgency; a clinician does. The patient is shown a fixed safety message with the emergency
-  number (112), and the exact text shown is recorded.
-- **Audit trail.** Consent, dating, triage, plans, appointments, incidents and access changes
-  are all logged with who did it and when.
-- **Sharing holds.** Reporting a wrong record or an unknown caregiver pauses sharing at once;
-  lifting the hold needs a different person than the reporter.
-- **AI assistant limits.** The Learn assistant is labelled as AI, gives general education only,
-  and refuses to diagnose, judge urgency or name medicines.
+The guest mechanism intentionally uses capability sessions, not anonymous Auth sign-ups.
+The user approved private visitor persistence; existing auth providers are unchanged.
 
-## Stack
-
-- TanStack Start (React 19, TanStack Router, Vite) with TypeScript in strict mode
-- Tailwind CSS v4
-- Lovable Cloud for accounts (`/auth`, `/account`)
-- Lovable AI for the Learn assistant (`/api/public/learn-chat`)
-- Vitest for the rule tests
-
-The demo's rules live in `src/domain/` as plain TypeScript with no UI code, and are covered by
-`src/test/demo-domain.test.ts`. Demo data is kept in browser memory only: it is never written to
-browser storage or sent to a server, and it resets on reload. The one exception is the questions
-typed into the Learn assistant, which are sent to the AI service and not stored.
-
-## Run and test
-
-You need [Bun](https://bun.sh) (or Node.js with npm).
+## Run and check
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
 bun install
-bun run dev        # start the app on http://localhost:8080
-bun run test       # run the rule tests
-bun run typecheck  # check types
-bun run build      # production build
+bun run dev
+bun run test --maxWorkers=2
+bun run typecheck
+bun run build
 ```
 
-Accounts and the Learn assistant need the Lovable Cloud settings in `.env` and a
-`LOVABLE_API_KEY`; the rest of the demo runs without them.
+Cloud configuration is supplied by Lovable. Never commit private credentials.
+`db/phase1.sql` records the initial migration source, not a command to rerun manually.
+Applied migrations are managed in `drizzle/migrations`.
+`db/seed-counts.json` lists initial per-space counts and shared reference counts.
+With the Cloud server environment configured, `python3 db/check_phase1.py` exercises
+real counts, reset, all personas, separate visitors and access denials. It does not print
+credentials or visitor capabilities.
 
-## Not for clinical use
+## Remaining phases
 
-This is a demonstration with synthetic data. It is not a medical device and not a substitute for
-advice from a qualified clinician.
+Patient/caregiver editing, concern reporting and clinical queues, coordinator actions,
+birth/baby/loss workflows, Priya/admin/Impact/Hindi, and final accessibility testing wait
+for their phase approvals. Clinical automation also needs actual clinical approval.

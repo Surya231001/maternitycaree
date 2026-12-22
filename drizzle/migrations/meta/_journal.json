@@ -8,6 +8,20 @@
       "when": 1792140702154,
       "tag": "0000_profiles_and_user_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797920180166,
+      "tag": "0001_care_companion_phase_one",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797920209167,
+      "tag": "0002_care_space_expiry_and_indexes",
+      "breakpoints": true
     }
   ]
 }
