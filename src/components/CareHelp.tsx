@@ -28,7 +28,7 @@ export function CareHelp() {
           <DialogDescription>
             {number
               ? "This opens your phone to make a real call."
-              : "Choose the clinic, emergency services or emotional support."}
+              : "Call for an emergency or for emotional support."}
           </DialogDescription>
           {number ? (
             <div className="flex flex-wrap gap-3">
@@ -45,16 +45,16 @@ export function CareHelp() {
           ) : (
             <>
               <p className="rounded-xl bg-secondary p-4 text-base">
-                Calling is turned off in this demo.
+                This demo has no clinic number. The two numbers below are real.
               </p>
               <button
                 onClick={() => setNumber("112")}
                 className="care-button border border-destructive text-destructive"
               >
-                Emergency · 112
+                Emergency, 112
               </button>
               <button onClick={() => setNumber("14416")} className="care-button care-button-quiet">
-                Tele-MANAS · 14416
+                Emotional support, 14416
               </button>
             </>
           )}

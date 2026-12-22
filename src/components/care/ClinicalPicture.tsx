@@ -11,7 +11,7 @@ import {
   type ReadingKind,
 } from "@/domain/care-health";
 import { useCare } from "./space";
-import { EmptyNote, Pill, Section } from "./bits";
+import { Pill, Section } from "./bits";
 import { ActionDialog, type ActionSpec } from "./ActionDialog";
 import { Flag, HealthFacts, LatestReadings, ReadingsTable, isPregnant } from "./HealthRecord";
 import { PressureChart } from "./PressureChart";
@@ -333,42 +333,39 @@ export function PatientQuestions() {
   const [spec, setSpec] = useState<ActionSpec | null>(null);
   const open = s.patient_questions.filter((q) => field(q, "status") === "saved");
   const name = (id: string) => s.personas.find((p) => p.id === id)?.name ?? "";
+  if (open.length === 0) return null;
   return (
-    <Section title={`Questions from patients (${open.length})`}>
-      {open.length === 0 ? (
-        <EmptyNote>No questions are waiting.</EmptyNote>
-      ) : (
-        <ul className="grid gap-3">
-          {open.map((q) => (
-            <li key={field(q, "id")} className="rounded-2xl border border-border bg-card p-4">
-              <p className="font-semibold">{name(field(q, "patient_id"))}</p>
-              <p className="mt-1 text-lg break-words">{field(q, "question")}</p>
-              <p className="text-sm text-muted-foreground">
-                Waiting {waitingLabel(field(q, "created_at"), new Date())}
-              </p>
-              <button
-                className="care-button care-button-quiet mt-3"
-                onClick={() =>
-                  setSpec({
-                    title: "Answer this question",
-                    description: `${name(field(q, "patient_id"))} asked: ${field(q, "question")}`,
-                    submit: "Send answer",
-                    fields: [{ name: "text", label: "Answer", type: "textarea", required: true }],
-                    run: (v) =>
-                      change({
-                        action: "answer_question",
-                        id: field(q, "id"),
-                        text: v["text"] ?? "",
-                      }),
-                  })
-                }
-              >
-                Answer
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+    <Section title={`Questions, not urgent (${open.length})`}>
+      <ul className="grid gap-3">
+        {open.map((q) => (
+          <li key={field(q, "id")} className="rounded-2xl border border-border bg-card p-4">
+            <p className="font-semibold">{name(field(q, "patient_id"))}</p>
+            <p className="mt-1 text-lg break-words">{field(q, "question")}</p>
+            <p className="text-sm text-muted-foreground">
+              Waiting {waitingLabel(field(q, "created_at"), new Date())}
+            </p>
+            <button
+              className="care-button care-button-quiet mt-3"
+              onClick={() =>
+                setSpec({
+                  title: "Answer this question",
+                  description: `${name(field(q, "patient_id"))} asked: ${field(q, "question")}`,
+                  submit: "Send answer",
+                  fields: [{ name: "text", label: "Answer", type: "textarea", required: true }],
+                  run: (v) =>
+                    change({
+                      action: "answer_question",
+                      id: field(q, "id"),
+                      text: v["text"] ?? "",
+                    }),
+                })
+              }
+            >
+              Answer
+            </button>
+          </li>
+        ))}
+      </ul>
       <ActionDialog spec={spec} onClose={() => setSpec(null)} />
     </Section>
   );

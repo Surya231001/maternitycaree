@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { field } from "@/domain/care-foundation";
 import {
@@ -20,15 +20,14 @@ import {
 import { isPregnant } from "@/components/care/HealthRecord";
 import { PressureFields } from "@/components/care/PressureFields";
 import { demoHead } from "@/lib/demo-head";
+import { AT, FARAH, setStory, useStory } from "@/lib/story";
 import { cn } from "@/lib/utils";
 import { PatientOnly } from "@/components/care/PatientOnly";
 import { useCare } from "@/components/care/space";
-import { Eyebrow } from "@/components/care/bits";
 import { CareHelp } from "@/components/CareHelp";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   Select,
   SelectContent,
@@ -38,7 +37,7 @@ import {
 } from "@/components/ui/select";
 
 export const Route = createFileRoute("/demo/feel")({
-  head: demoHead("Tell us how you feel", "Report a symptom and see what to do next."),
+  head: demoHead("What feels wrong?", "Say what you notice and see what to do next."),
   component: () => (
     <PatientOnly>
       <Feel />
@@ -57,9 +56,11 @@ const NO_DETAILS: Details = { answers: {} };
 
 function Feel() {
   const { space: s, change } = useCare();
+  const story = useStory();
+  const guided = story !== null && s.activeId === "farah";
   const [who, setWho] = useState("me");
-  const [symptom, setSymptom] = useState("");
-  const [severity, setSeverity] = useState("");
+  const [symptom, setSymptom] = useState<string>(guided ? FARAH.symptom : "");
+  const [severity, setSeverity] = useState<string>(guided ? FARAH.severity : "");
   const [started, setStarted] = useState(localNow);
   const [note, setNote] = useState("");
   const [problem, setProblem] = useState("");
@@ -73,6 +74,11 @@ function Feel() {
   const [details, setDetails] = useState<Details>(NO_DETAILS);
   const [answered, setAnswered] = useState(false);
   const [sent, setSent] = useState<Sent>("sending");
+  // The story’s second step describes the result, so a reload without one goes back to the form.
+  useEffect(() => {
+    if (!guided) return;
+    if (!result) setStory(asking ? AT.questions : AT.report);
+  }, [guided, result, asking]);
   const list = s.symptoms.filter((x) =>
     who === "me" ? x.population !== "newborn" : x.population !== "mother",
   );
@@ -119,7 +125,10 @@ function Feel() {
     setProblem("");
     // An urgent symptom gets its advice and is sent at once; questions wait until after.
     if (urgencyFor(chosen.rules, severity) === "urgent" || !hasMore) finish(NO_DETAILS);
-    else setAsking(true);
+    else {
+      setAsking(true);
+      window.scrollTo({ top: 0 });
+    }
   };
   /** Guidance first, from the rules already in the page. Saving happens after. */
   const finish = (extra: Details) => {
@@ -138,6 +147,8 @@ function Feel() {
     setAnswered(Object.keys(extra.answers).length > 0 || !!extra.pressure);
     setAsking(false);
     setResult({ ...decided, symptomId: chosen.id });
+    if (guided) setStory(AT.result);
+    window.scrollTo({ top: 0 });
     void save(extra);
   };
 
@@ -166,14 +177,13 @@ function Feel() {
           <CareHelp />
         </div>
         <div role="status" className="mt-6 border-t border-border pt-5">
-          {sent === "sending" && <p>Saving your report…</p>}
+          {sent === "sending" && <p>Sending your report…</p>}
           {sent === "saved" && (
             <>
-              <p className="text-lg font-semibold">Report status: Saved</p>
-              <p className="text-muted-foreground">
-                {owner ? `${field(owner, "name")} owns this report. ` : ""}Its status shows on
-                Today.
+              <p className="text-lg font-semibold">
+                {owner ? `Sent to ${field(owner, "name")}.` : "Sent to your care team."}
               </p>
+              <p className="text-muted-foreground">You’ll see the reply on Today.</p>
             </>
           )}
           {sent === "offline" && (
@@ -203,9 +213,11 @@ function Feel() {
             />
           </div>
         )}
-        <Link to="/demo" search={{}} className="care-button care-button-quiet mt-6">
-          Back to Today
-        </Link>
+        {!guided && (
+          <Link to="/demo" search={{}} className="care-button care-button-quiet mt-6">
+            Back to Today
+          </Link>
+        )}
       </section>
     );
   }
@@ -213,16 +225,16 @@ function Feel() {
   if (asking)
     return (
       <section className="max-w-2xl py-7">
-        <Eyebrow>Symptom check</Eyebrow>
-        <h1 className="mt-3 text-3xl leading-tight sm:text-4xl">A few quick questions</h1>
+        <h1 className="text-3xl leading-tight sm:text-4xl">A few quick questions</h1>
         <p className="mt-3 text-lg text-muted-foreground">
-          Your answers help decide how soon you need care.
+          These help decide how soon you need care.
         </p>
         <MoreQuestions
           questions={questions}
           wantsPressure={wantsPressure}
           submitLabel="See what to do"
           needAll
+          {...(guided ? { filled: FARAH } : {})}
           onDone={finish}
         />
         <button
@@ -239,10 +251,9 @@ function Feel() {
 
   return (
     <section className="max-w-2xl py-7">
-      <Eyebrow>Symptom check</Eyebrow>
-      <h1 className="mt-3 text-3xl leading-tight sm:text-4xl">Tell us how you feel</h1>
+      <h1 className="text-3xl leading-tight sm:text-4xl">What feels wrong?</h1>
       <p className="mt-3 text-lg text-muted-foreground">
-        You’ll see what to do straight away. Fixed rules decide this, not AI.
+        You’ll see what to do straight away, and your doctor will see it too.
       </p>
       <form onSubmit={submit} className="mt-6 grid gap-5" noValidate>
         {s.children.length > 0 && (
@@ -298,48 +309,52 @@ function Feel() {
           <Label id="feel-severity" className="text-base">
             How strong is it?
           </Label>
-          <RadioGroup
-            aria-labelledby="feel-severity"
-            value={severity}
-            onValueChange={setSeverity}
-            className="grid gap-1 sm:grid-cols-3"
-          >
+          <div role="radiogroup" aria-labelledby="feel-severity" className="grid grid-cols-3 gap-2">
             {["mild", "moderate", "severe"].map((v) => (
-              <div key={v} className="flex min-h-11 items-center gap-3">
-                <RadioGroupItem id={`sev-${v}`} value={v} />
-                <Label htmlFor={`sev-${v}`} className="py-2 text-base capitalize">
-                  {v}
-                </Label>
-              </div>
+              <Choice
+                key={v}
+                name="severity"
+                value={v}
+                label={v.charAt(0).toUpperCase() + v.slice(1)}
+                checked={severity === v}
+                onChoose={() => setSeverity(v)}
+              />
             ))}
-          </RadioGroup>
+          </div>
         </div>
-        <div className="grid gap-2">
-          <Label htmlFor="feel-start" className="text-base">
-            When did it start?
-          </Label>
-          <Input
-            id="feel-start"
-            type="datetime-local"
-            className="min-h-11 bg-card text-base"
-            max={localNow()}
-            value={started}
-            onChange={(e) => setStarted(e.target.value)}
-          />
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="feel-note" className="text-base">
-            Anything to add? (optional)
-          </Label>
-          <Textarea
-            id="feel-note"
-            rows={3}
-            maxLength={500}
-            className="bg-card text-base"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-          />
-        </div>
+        <details>
+          <summary className="cursor-pointer py-2 font-semibold text-primary">
+            Add when it started or a note
+          </summary>
+          <div className="mt-3 grid gap-5">
+            <div className="grid gap-2">
+              <Label htmlFor="feel-start" className="text-base">
+                When did it start?
+              </Label>
+              <Input
+                id="feel-start"
+                type="datetime-local"
+                className="min-h-11 bg-card text-base"
+                max={localNow()}
+                value={started}
+                onChange={(e) => setStarted(e.target.value)}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="feel-note" className="text-base">
+                Anything to add? (optional)
+              </Label>
+              <Textarea
+                id="feel-note"
+                rows={3}
+                maxLength={500}
+                className="bg-card text-base"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </div>
+          </div>
+        </details>
         {problem && (
           <p role="alert" className="text-destructive">
             {problem}
@@ -355,22 +370,54 @@ function Feel() {
   );
 }
 
+/** One large tap target. Every single-choice answer on this page looks the same. */
+function Choice({
+  name,
+  value,
+  label,
+  checked,
+  onChoose,
+}: {
+  name: string;
+  value: string;
+  label: string;
+  checked: boolean;
+  onChoose: () => void;
+}) {
+  return (
+    <label className="flex min-h-12 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-2 text-center font-semibold has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring">
+      <input
+        type="radio"
+        name={name}
+        value={value}
+        checked={checked}
+        onChange={onChoose}
+        className="sr-only"
+      />
+      {label}
+    </label>
+  );
+}
+
 function MoreQuestions({
   questions,
   wantsPressure,
   submitLabel,
   needAll = false,
+  filled,
   onDone,
 }: {
   questions: CareRow[];
   wantsPressure: boolean;
   submitLabel: string;
   needAll?: boolean;
+  /** Answers already known, used by the guided story. */
+  filled?: { answers: Record<string, Answer>; systolic: string; diastolic: string };
   onDone: (details: Details) => void;
 }) {
-  const [answers, setAnswers] = useState<Record<string, Answer>>({});
-  const [systolic, setSystolic] = useState("");
-  const [diastolic, setDiastolic] = useState("");
+  const [answers, setAnswers] = useState<Record<string, Answer>>(filled?.answers ?? {});
+  const [systolic, setSystolic] = useState(filled?.systolic ?? "");
+  const [diastolic, setDiastolic] = useState(filled?.diastolic ?? "");
   const [problem, setProblem] = useState("");
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -403,20 +450,14 @@ function MoreQuestions({
                   ["unsure", "Not sure"],
                 ] as const
               ).map(([value, label]) => (
-                <label
+                <Choice
                   key={value}
-                  className="flex min-h-12 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-2 text-center font-semibold has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring"
-                >
-                  <input
-                    type="radio"
-                    name={id}
-                    value={value}
-                    checked={answers[id] === value}
-                    onChange={() => setAnswers((a) => ({ ...a, [id]: value }))}
-                    className="sr-only"
-                  />
-                  {label}
-                </label>
+                  name={id}
+                  value={value}
+                  label={label}
+                  checked={answers[id] === value}
+                  onChoose={() => setAnswers((a) => ({ ...a, [id]: value }))}
+                />
               ))}
             </div>
           </fieldset>

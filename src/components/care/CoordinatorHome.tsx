@@ -15,17 +15,15 @@ import {
 } from "@/domain/care-view";
 import { cn } from "@/lib/utils";
 import { useCare } from "./space";
-import { EmptyNote, Eyebrow, Pill } from "./bits";
+import { EmptyNote, Pill } from "./bits";
 import { ActionDialog, type ActionSpec } from "./ActionDialog";
 
 const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const FILTERS = [
   { id: "all", label: "All" },
   { id: "overdue", label: "Overdue" },
-  { id: "unconfirmed", label: "Unconfirmed visits" },
+  { id: "unconfirmed", label: "Visits to confirm" },
   { id: "missed", label: "Missed visits" },
-  { id: "handover", label: "Birth handover" },
-  { id: "phone", label: "Phone-only" },
 ] as const;
 const COLUMNS: { id: BoardColumn; label: string }[] = [
   { id: "to_do", label: "To do" },
@@ -79,9 +77,6 @@ export function CoordinatorHome() {
     if (filter === "unconfirmed")
       return i.kind === "visit" && ["requested", "sent_to_scheduling"].includes(status);
     if (filter === "missed") return i.kind === "visit" && status === "missed";
-    if (filter === "handover")
-      return i.kind === "task" && field(i.row, "title").toLowerCase().includes("handover");
-    if (filter === "phone") return phoneOnly(field(i.row, "patient_id"));
     return true;
   });
   const sorted = (column: BoardColumn) =>
@@ -223,7 +218,7 @@ export function CoordinatorHome() {
               {visitStatus(status).label}
             </Pill>
           )}
-          {phoneOnly(field(r, "patient_id")) && <Pill tone="quiet">Phone-only</Pill>}
+          {phoneOnly(field(r, "patient_id")) && <Pill tone="quiet">No smartphone, call her</Pill>}
         </div>
         <h3 className="mt-2 font-sans text-lg font-semibold">
           {i.kind === "task" ? field(r, "title") : cap(field(r, "type"))}
@@ -231,7 +226,7 @@ export function CoordinatorHome() {
         <p>{who(r)}</p>
         <p className="mt-1 text-sm text-muted-foreground">
           {i.kind === "task"
-            ? `Owner ${name(field(r, "owner_id"))} · due ${formatDay(istDate(field(r, "due_at")))}`
+            ? `Due ${formatDay(istDate(field(r, "due_at")))}`
             : `${field(r, "handled_by") ? `Handled by ${name(field(r, "handled_by"))}` : "Not yet handled"} · ${
                 status === "confirmed"
                   ? formatDateTime(field(r, "confirmed_for"))
@@ -294,14 +289,14 @@ export function CoordinatorHome() {
             )}
           {i.kind === "task" && status !== "done" && (
             <>
+              <button className="care-button care-button-primary" onClick={() => setSpec(done(r))}>
+                Complete
+              </button>
               <button className="care-button care-button-quiet" onClick={() => setSpec(call(r))}>
                 Log a call
               </button>
               <button className="care-button care-button-quiet" onClick={() => setSpec(next(r))}>
                 Set next date
-              </button>
-              <button className="care-button care-button-primary" onClick={() => setSpec(done(r))}>
-                Complete
               </button>
             </>
           )}
@@ -313,8 +308,7 @@ export function CoordinatorHome() {
   return (
     <>
       <section className="py-7">
-        <Eyebrow>Coordinator · {name(s.activeId)}</Eyebrow>
-        <h1 className="mt-3 text-3xl leading-tight sm:text-4xl">What needs follow-up</h1>
+        <h1 className="text-3xl leading-tight sm:text-4xl">What needs follow-up</h1>
         <div role="group" aria-label="Filters" className="mt-5 flex flex-wrap gap-2">
           {FILTERS.map((f) => (
             <button

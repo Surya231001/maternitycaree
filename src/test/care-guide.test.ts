@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closestArticle, guideCheck, parseGuideReply, searchArticles } from "@/domain/care-guide";
+import { closestArticle, safetyFor } from "@/domain/care-guide";
 import { sortQueue, isUnanswered, vaccineStatus } from "@/domain/care-view";
 
 const symptoms = [
@@ -19,45 +19,21 @@ const articles = [
   },
   { id: "article-10", title: "Safe sleep", body: "Place your baby on the back for every sleep." },
 ];
-describe("AI guide rules", () => {
-  it("runs the safety rules before anything else", () => {
-    expect(guideCheck("I have heavy bleeding, what medicine helps?", symptoms)).toMatchObject({
-      kind: "safety",
+describe("question box rules", () => {
+  it("shows fixed safety guidance when the question names a symptom", () => {
+    expect(safetyFor("I have heavy bleeding, what medicine helps?", symptoms)).toMatchObject({
       urgent: true,
       title: "This needs care now.",
     });
-    expect(guideCheck("Is a headache normal?", symptoms)).toMatchObject({
-      kind: "safety",
+    expect(safetyFor("Is a headache normal?", symptoms)).toMatchObject({
       urgent: false,
       title: "Speak to the clinic today.",
     });
-  });
-  it("refuses diagnosis, medicines, doses and report reading", () => {
-    for (const q of [
-      "What dose should I take?",
-      "Can you read my scan report?",
-      "Which medicine is safe?",
-      "Can you diagnose this?",
-    ])
-      expect(guideCheck(q, symptoms)?.kind).toBe("refusal");
-    expect(guideCheck("What should I pack for hospital?", symptoms)).toBeUndefined();
-  });
-  it("answers only with a known article and names it", () => {
-    expect(
-      parseGuideReply('{"article_id":"article-10","answer":"On the back."}', articles),
-    ).toEqual({
-      kind: "answer",
-      text: "On the back.",
-      source: "Safe sleep",
-    });
-    expect(parseGuideReply('{"article_id":"article-99","answer":"x"}', articles).kind).toBe("none");
-    expect(parseGuideReply('{"article_id":null,"answer":""}', articles).kind).toBe("none");
-    expect(parseGuideReply("not json", articles).kind).toBe("none");
+    expect(safetyFor("What should I pack for hospital?", symptoms)).toBeUndefined();
   });
   it("finds the closest article, or none", () => {
     expect(closestArticle("What goes in my hospital bag?", articles)?.id).toBe("article-5");
     expect(closestArticle("Tell me about football", articles)).toBeUndefined();
-    expect(searchArticles("sleep", articles).map((a) => a.id)).toEqual(["article-10"]);
   });
 });
 describe("queue and baby record", () => {

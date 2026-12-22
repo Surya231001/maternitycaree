@@ -11,7 +11,7 @@ import {
   upcomingVisits,
 } from "@/domain/care-view";
 import { useCare } from "./space";
-import { EmptyNote, Eyebrow, Section, StepItem, VisitItem } from "./bits";
+import { EmptyNote, Section, StepItem, VisitItem } from "./bits";
 
 /**
  * What a linked family member can see. The server sends only the categories
@@ -48,10 +48,7 @@ export function CaregiverHome() {
   return (
     <>
       <section className="py-7">
-        <Eyebrow>
-          {first}’s {field(link, "relationship")} · Shared with you
-        </Eyebrow>
-        <h1 className="mt-3 text-3xl leading-tight sm:text-4xl">
+        <h1 className="text-3xl leading-tight sm:text-4xl">
           Here’s how you can help {first} this week.
         </h1>
         {nothing ? (

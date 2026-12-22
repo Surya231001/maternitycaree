@@ -1,14 +1,9 @@
 import { GUIDANCE, higherUrgency, isSelfHarm, type Urgency } from "./care-view";
 
-/** Pure rules for Priya, the AI guide. Safety and refusals run before any AI call. */
+/** Pure rules for the question box: fixed safety guidance first, then the closest article. No AI. */
 export type GuideArticle = { id: string; title: string; body: string };
 export type GuideSymptom = { id: string; label: string; rules: { urgency: string }[] };
-export type GuideReply =
-  | { kind: "safety"; urgent: boolean; title: string; body: string }
-  | { kind: "refusal"; text: string }
-  | { kind: "answer"; text: string; source: string }
-  | { kind: "match"; article: GuideArticle }
-  | { kind: "none" };
+export type SafetyNote = { urgent: boolean; title: string; body: string };
 
 const clean = (text: string) =>
   text
@@ -18,7 +13,7 @@ const clean = (text: string) =>
     .trim();
 
 /** A question that names a listed symptom gets the fixed guidance, at that symptom's highest urgency. */
-export const safetyFor = (question: string, symptoms: GuideSymptom[]): GuideReply | undefined => {
+export const safetyFor = (question: string, symptoms: GuideSymptom[]): SafetyNote | undefined => {
   const q = ` ${clean(question)} `;
   let found: Urgency | undefined;
   let selfHarm = false;
@@ -32,17 +27,10 @@ export const safetyFor = (question: string, symptoms: GuideSymptom[]): GuideRepl
     }
     found ??= "same_day";
   }
-  if (selfHarm) return { kind: "safety", urgent: true, ...GUIDANCE.self_harm };
+  if (selfHarm) return { urgent: true, ...GUIDANCE.self_harm };
   if (!found) return undefined;
-  return { kind: "safety", urgent: found === "urgent", ...GUIDANCE[found] };
+  return { urgent: found === "urgent", ...GUIDANCE[found] };
 };
-
-const REFUSE =
-  /\b(diagnos\w*|medicines?|medications?|tablets?|pills?|drugs?|dos(e|es|age)|mg|prescri\w*|antibiotics?|painkillers?|reports?|results?)\b/i;
-export const REFUSAL_TEXT =
-  "I can’t diagnose, advise on medicines or doses, or read reports. Your care team can help with this.";
-export const refusalFor = (question: string): GuideReply | undefined =>
-  REFUSE.test(question) ? { kind: "refusal", text: REFUSAL_TEXT } : undefined;
 
 const STOP = new Set(
   "what when where which while with would should could about after before have does this that your from they them there will been being into more than then very much many some just also know tell need want feel like".split(
@@ -73,27 +61,3 @@ export const closestArticle = (
   }
   return best;
 };
-export const searchArticles = (query: string, articles: GuideArticle[]): GuideArticle[] => {
-  const q = clean(query);
-  return q ? articles.filter((a) => clean(`${a.title} ${a.body}`).includes(q)) : articles;
-};
-
-/** Reads the AI's JSON. Anything without a known article becomes "no approved answer". */
-export const parseGuideReply = (raw: string, articles: GuideArticle[]): GuideReply => {
-  try {
-    const start = raw.indexOf("{");
-    const end = raw.lastIndexOf("}");
-    const data: unknown = JSON.parse(raw.slice(start, end + 1));
-    if (typeof data !== "object" || data === null) return { kind: "none" };
-    const record = data as Record<string, unknown>;
-    const article = articles.find((a) => a.id === record["article_id"]);
-    const answer = typeof record["answer"] === "string" ? record["answer"].trim() : "";
-    if (!article || !answer) return { kind: "none" };
-    return { kind: "answer", text: answer.slice(0, 400), source: article.title };
-  } catch {
-    return { kind: "none" };
-  }
-};
-/** Checks that never need a network: safety first, then refusals. */
-export const guideCheck = (question: string, symptoms: GuideSymptom[]): GuideReply | undefined =>
-  safetyFor(question, symptoms) ?? refusalFor(question);

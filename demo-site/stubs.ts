@@ -1,4 +1,4 @@
-/** Parts of the full app that the public demo leaves out: accounts, the server runtime and AI calls. */
+/** Parts of the full app that the public demo leaves out: accounts, the server runtime. */
 export * from "@tanstack/react-router";
 export const useServerFn = <T>(fn: T): T => fn;
 const signedOut = { data: { user: null, session: null }, error: null };
@@ -18,7 +18,3 @@ export const supabase = {
   },
 };
 export const createClient = () => supabase;
-export const aiModel = () => null;
-export const streamText = () => {
-  throw new Error("AI is off in this demo.");
-};

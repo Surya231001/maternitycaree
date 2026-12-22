@@ -1,6 +1,5 @@
 /** Browser side of the demo build: the same calls as src/lib/care-space.functions.ts, answered by worker.ts. */
 import type { CareSpace, CareWrite, Impact } from "@/domain/care-foundation";
-import type { GuideReply } from "@/domain/care-guide";
 
 async function call<T>(name: string, data: unknown): Promise<T> {
   const response = await fetch(`/api/${name}`, {
@@ -17,5 +16,3 @@ export const accessCareSpace = (input: { data: { action: string; profile?: strin
 export const changeCareSpace = (input: { data: CareWrite }) =>
   call<CareSpace>("change", input.data);
 export const getImpact = () => call<Impact>("impact", {});
-export const askPriya = (input: { data: { question: string } }) =>
-  call<GuideReply>("ask", input.data);

@@ -30,8 +30,9 @@ const keep = (token: string) =>
     maxAge: 60 * 60 * 24 * 7,
   });
 
+type Open = "read" | "switch" | "reset" | "story";
 /** Opens the visitor's space, creating it if needed, and returns the capability with the records. */
-export async function openSpace(action: "read" | "switch" | "reset", profile?: string) {
+export async function openSpace(action: Open, profile?: string) {
   setResponseHeader("Cache-Control", "private, no-store");
   let token = getCookie("care_visitor");
   const db = client();
@@ -47,11 +48,14 @@ export async function openSpace(action: "read" | "switch" | "reset", profile?: s
     response = await db.rpc("cc_health", { p_token: token, p_action: "read" });
   }
   if (!response.error && (action !== "read" || profile)) {
-    const changed = await db.rpc("cc_demo", {
-      p_token: token,
-      p_action: action === "reset" ? "reset" : "switch",
-      p_profile: profile ?? null,
-    });
+    const changed =
+      action === "story"
+        ? await db.rpc("cc_story", { p_token: token })
+        : await db.rpc("cc_demo", {
+            p_token: token,
+            p_action: action === "reset" ? "reset" : "switch",
+            p_profile: profile ?? null,
+          });
     if (changed.error) throw new Error("We couldn’t save this. Please try again.");
     response = await db.rpc("cc_health", { p_token: token, p_action: "read" });
   }
@@ -59,7 +63,7 @@ export async function openSpace(action: "read" | "switch" | "reset", profile?: s
   keep(token);
   return { token, space: careSpaceSchema.parse(response.data) };
 }
-export const accessSpace = async (action: "read" | "switch" | "reset", profile?: string) =>
+export const accessSpace = async (action: Open, profile?: string) =>
   (await openSpace(action, profile)).space;
 
 /** Totals for the Impact page, computed in the database. No names or records leave it. */

@@ -13,7 +13,7 @@ import {
 import { demoHead } from "@/lib/demo-head";
 import { PatientOnly } from "@/components/care/PatientOnly";
 import { SAVE_ERROR, useCare } from "@/components/care/space";
-import { EmptyNote, Eyebrow, Section } from "@/components/care/bits";
+import { EmptyNote, Section } from "@/components/care/bits";
 import { Switch } from "@/components/ui/switch";
 
 export const Route = createFileRoute("/demo/family")({
@@ -54,8 +54,7 @@ function Family() {
   return (
     <>
       <section className="py-7">
-        <Eyebrow>Family</Eyebrow>
-        <h1 className="mt-3 text-3xl leading-tight sm:text-4xl">You choose what family sees.</h1>
+        <h1 className="text-3xl leading-tight sm:text-4xl">You choose what family sees.</h1>
         <p className="mt-3 text-lg text-muted-foreground">
           Changes apply straight away. Symptom reports stay between you and your care team.
         </p>

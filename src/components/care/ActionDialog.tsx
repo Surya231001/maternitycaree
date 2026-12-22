@@ -92,7 +92,7 @@ export function ActionDialog({ spec, onClose }: { spec: ActionSpec | null; onClo
                 ) : f.type === "textarea" ? (
                   <Textarea
                     id={id}
-                    rows={3}
+                    rows={5}
                     maxLength={500}
                     className="text-base"
                     value={values[f.name] ?? ""}

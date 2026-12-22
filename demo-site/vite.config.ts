@@ -5,9 +5,8 @@ import { defineConfig, type Plugin } from "vite";
 
 const here = import.meta.dirname;
 const stubs = path.join(here, "stubs.ts");
-/** Old demo screens already redirect to /demo; sign-in pages go home here, since accounts are off. */
-const UNUSED =
-  /\/src\/routes\/(demo\.(patient|care|admin|caregiver|ops)\b.*|auth|login|_authenticated\/.*|api\/.*)\.tsx?$/;
+/** Sign-in pages go home here, since accounts are off. */
+const UNUSED = /\/src\/routes\/(auth|login|_authenticated\/.*)\.tsx?$/;
 const leaveOut: Plugin = {
   name: "leave-out-unused-routes",
   enforce: "pre",
@@ -20,7 +19,7 @@ export const Route = createFileRoute(${JSON.stringify(route)})({ beforeLoad: () 
   },
 };
 
-/** The public demo: the same screens and database, without accounts or AI. See README. */
+/** The public demo: the same screens and database, without accounts. See README. */
 export default defineConfig({
   root: here,
   publicDir: false,
@@ -29,8 +28,7 @@ export default defineConfig({
     alias: [
       { find: "@/lib/care-space.functions", replacement: path.join(here, "api-client.ts") },
       { find: /^@\/integrations\/supabase\/client$/, replacement: stubs },
-      { find: "@/lib/ai.server", replacement: stubs },
-      { find: /^(@tanstack\/react-start|ai)$/, replacement: stubs },
+      { find: /^@tanstack\/react-start$/, replacement: stubs },
       { find: "@", replacement: path.join(here, "../src") },
     ],
     dedupe: ["react", "react-dom"],

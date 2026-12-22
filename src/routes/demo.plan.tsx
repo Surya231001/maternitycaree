@@ -9,11 +9,12 @@ import {
   sortSteps,
   visitDateProblem,
   visitDay,
+  type CareRow,
 } from "@/domain/care-view";
 import { demoHead } from "@/lib/demo-head";
 import { PatientOnly } from "@/components/care/PatientOnly";
 import { SAVE_ERROR, useCare } from "@/components/care/space";
-import { EmptyNote, Eyebrow, Section, StepItem, VisitItem } from "@/components/care/bits";
+import { EmptyNote, Section, StepItem, VisitItem } from "@/components/care/bits";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -33,6 +34,23 @@ export const Route = createFileRoute("/demo/plan")({
     </PatientOnly>
   ),
 });
+
+/** Finished steps are a record, not a task, so they stay folded. */
+function DoneSteps({ steps, today }: { steps: CareRow[]; today: string }) {
+  if (steps.length === 0) return null;
+  return (
+    <details className="mt-5">
+      <summary className="cursor-pointer py-2 font-semibold text-primary">
+        Done ({steps.length})
+      </summary>
+      <ol className="mt-3">
+        {steps.map((x) => (
+          <StepItem key={field(x, "id")} step={x} today={today} />
+        ))}
+      </ol>
+    </details>
+  );
+}
 
 function Plan() {
   const { space: s, change, saving } = useCare();
@@ -110,11 +128,8 @@ function Plan() {
   return (
     <>
       <section className="py-7">
-        <Eyebrow>Plan</Eyebrow>
-        <h1 className="mt-3 text-3xl leading-tight sm:text-4xl">Your care plan</h1>
-        <p className="mt-3 text-lg text-muted-foreground">
-          Each step, when it is due and why it matters.
-        </p>
+        <h1 className="text-3xl leading-tight sm:text-4xl">Your plan</h1>
+        <p className="mt-3 text-lg text-muted-foreground">What’s next, when, and why it matters.</p>
         {s.plan_changes.map((c) => (
           <p key={field(c, "id")} className="mt-4 rounded-2xl bg-accent p-4 text-accent-foreground">
             <span className="font-semibold">Your plan has changed. </span>
@@ -138,10 +153,13 @@ function Plan() {
         return (
           <Section key={field(plan, "id")} title={child ? `${child}’s steps` : "Your steps"}>
             <ol>
-              {steps.map((x) => (
-                <StepItem key={field(x, "id")} step={x} today={today} />
-              ))}
+              {steps
+                .filter((x) => field(x, "status") !== "done")
+                .map((x) => (
+                  <StepItem key={field(x, "id")} step={x} today={today} />
+                ))}
             </ol>
+            <DoneSteps steps={steps.filter((x) => field(x, "status") === "done")} today={today} />
           </Section>
         );
       })}

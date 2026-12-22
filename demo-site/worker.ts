@@ -1,7 +1,6 @@
 /** Server side of the public demo: keeps each visitor's key in an HttpOnly cookie and talks to Supabase. */
 import { careSpaceSchema, careWriteSchema, impactSchema } from "@/domain/care-foundation";
 import { istDate, visitDateProblem } from "@/domain/care-view";
-import { closestArticle, guideCheck } from "@/domain/care-guide";
 
 declare const __SUPABASE_URL__: string;
 declare const __SUPABASE_KEY__: string;
@@ -55,6 +54,10 @@ async function handle(name: string, data: Record<string, unknown>, cookie: strin
   if (name === "access") {
     const action = data["action"];
     const profile = data["profile"];
+    if (action === "story") {
+      await rpc("cc_story", { p_token: token });
+      return { token, result: careSpaceSchema.parse(await read()) };
+    }
     if (action !== "switch" && action !== "reset") return { token, result: space };
     if (action === "switch" && (typeof profile !== "string" || profile.length > 40))
       throw new Shown("Choose a person.");
@@ -67,16 +70,7 @@ async function handle(name: string, data: Record<string, unknown>, cookie: strin
   }
   if (name === "impact")
     return { token, result: impactSchema.parse(await rpc("cc_impact", { p_token: token })) };
-  // Priya without AI: fixed safety rules first, then the closest approved article.
-  const question = String(data["question"] ?? "")
-    .trim()
-    .slice(0, 500);
-  if (!question) throw new Shown("Write a question first.");
-  if (space.role !== "patient") throw new Shown("Not available for this role");
-  const fixed = guideCheck(question, space.symptoms);
-  if (fixed) return { token, result: fixed };
-  const article = closestArticle(question, space.articles);
-  return { token, result: article ? { kind: "match", article } : { kind: "none" } };
+  throw new Shown("Not available.");
 }
 
 const SECURITY = {
@@ -90,7 +84,7 @@ const SECURITY = {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
-    const name = /^\/api\/(access|change|impact|ask)$/.exec(url.pathname)?.[1];
+    const name = /^\/api\/(access|change|impact)$/.exec(url.pathname)?.[1];
     if (!name) {
       const page = await env.ASSETS.fetch(request);
       const isAsset = url.pathname.startsWith("/assets/");

@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { CareHelp } from "@/components/CareHelp";
 import { PatientOnly } from "@/components/care/PatientOnly";
 import { SAVE_ERROR, useCare } from "@/components/care/space";
-import { Eyebrow, Section } from "@/components/care/bits";
+import { Section } from "@/components/care/bits";
 import {
   HealthFacts,
   LatestReadings,
@@ -93,8 +93,7 @@ function Health() {
   return (
     <>
       <section className="py-7">
-        <Eyebrow>Health</Eyebrow>
-        <h1 className="mt-3 text-3xl leading-tight sm:text-4xl">Your health record</h1>
+        <h1 className="text-3xl leading-tight sm:text-4xl">Your health record</h1>
         <p className="mt-3 text-lg text-muted-foreground">
           Only you and your care team can see this.
         </p>
@@ -133,7 +132,7 @@ function Health() {
               )}
               {!saved.rule && kind === "blood_pressure" && (
                 <p className="mt-2 text-lg">
-                  If you feel unwell, tell us how you feel, whatever the number says.
+                  If something feels wrong, report it on Today, whatever the number says.
                 </p>
               )}
             </div>

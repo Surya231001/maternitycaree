@@ -78,6 +78,13 @@
       "when": 1797930000000,
       "tag": "0010_care_health_record_and_adaptive_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797946000000,
+      "tag": "0011_care_guided_story",
+      "breakpoints": true
     }
   ]
 }

@@ -5,13 +5,13 @@ import { CONTACT_CHOICES, SHARE_CATEGORIES, firstName, isShared } from "@/domain
 import { demoHead } from "@/lib/demo-head";
 import { PatientOnly } from "@/components/care/PatientOnly";
 import { SAVE_ERROR, useCare } from "@/components/care/space";
-import { EmptyNote, Eyebrow, Section } from "@/components/care/bits";
+import { EmptyNote, Section } from "@/components/care/bits";
 import { CareHelp } from "@/components/CareHelp";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 export const Route = createFileRoute("/demo/profile")({
-  head: demoHead("Profile", "Your sharing choices, how we reach you, and help."),
+  head: demoHead("Contact and sharing", "How we reach you and who can see your care."),
   component: () => (
     <PatientOnly>
       <Profile />
@@ -41,11 +41,7 @@ function Profile() {
   return (
     <>
       <section className="py-7">
-        <Eyebrow>Profile</Eyebrow>
-        <h1 className="mt-3 text-3xl leading-tight sm:text-4xl">
-          {me ? field(me, "full_name") : "Your profile"}
-        </h1>
-        <p className="mt-3 text-lg text-muted-foreground">Language: English</p>
+        <h1 className="text-3xl leading-tight sm:text-4xl">Contact and sharing</h1>
       </section>
 
       <Section title="How we reach you">
@@ -75,22 +71,8 @@ function Profile() {
         )}
       </Section>
 
-      <Section title="Messages">
-        {s.notifications.length === 0 ? (
-          <EmptyNote>No messages yet.</EmptyNote>
-        ) : (
-          <ul className="divide-y divide-border">
-            {s.notifications.map((n) => (
-              <li key={field(n, "id")} className="py-3">
-                {field(n, "message_key")} · {field(n, "status")}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
-
       <Section
-        title="Sharing and consent"
+        title="Who can see your care"
         aside={
           <Link to="/demo/family" search={{}} className="font-semibold text-primary underline">
             Change sharing
@@ -116,7 +98,7 @@ function Profile() {
         )}
       </Section>
 
-      <Section title="Help">
+      <Section title="Your hospital">
         <p className="text-lg font-semibold">{field(s.clinic, "name")}</p>
         <p className="text-muted-foreground">
           {field(s.clinic, "opening_days")} · {field(s.clinic, "opening_time").slice(0, 5)}–

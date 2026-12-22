@@ -38,10 +38,6 @@ export function Pill({
   );
 }
 
-export function Eyebrow({ children }: { children: ReactNode }) {
-  return <p className="text-sm font-semibold tracking-widest text-primary uppercase">{children}</p>;
-}
-
 export function Section({
   title,
   children,
@@ -109,7 +105,7 @@ export function VisitItem({
             <MapPin size={16} aria-hidden="true" /> {field(visit, "location")}
           </p>
         )}
-        <p className="mt-1">{status.text}</p>
+        {!status.booked && <p className="mt-1">{status.text}</p>}
         {action && <div className="mt-3">{action}</div>}
       </div>
     </li>

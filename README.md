@@ -1,6 +1,8 @@
 # CARE Companion
 
-One care plan, from pregnancy to age two. Built with TanStack Start, React 19,
+Between check-ups, no pregnant woman should have to guess. An app a maternity hospital gives its
+patients: she reports what feels wrong, sees how soon she needs care, and her own doctor replies.
+Requirements: https://claude.ai/artifact/9QZT5YrP4e6GYHNgpnFQwH. Built with TanStack Start, React 19,
 TypeScript, Tailwind CSS v4 and Supabase.
 
 ## Phase 1
@@ -50,8 +52,7 @@ bun run build        # Cloudflare by default; set NITRO_PRESET for another host
 ```
 
 The `VITE_` values must be present when building. On the host, set the others as
-secrets. Without `OPENAI_API_KEY`, Priya shows the closest article instead of an AI
-answer and the Learn chat is unavailable. Never commit private credentials.
+secrets. Never commit private credentials.
 `db/phase1.sql` records the initial migration source, not a command to rerun manually.
 Applied migrations are managed in `drizzle/migrations`.
 `db/seed-counts.json` lists initial per-space counts and shared reference counts.
@@ -61,7 +62,7 @@ credentials or visitor capabilities.
 
 ## Public demo on Cloudflare Pages
 
-`demo-site/` builds the same screens and database without accounts or AI calls, as one folder
+`demo-site/` builds the same screens and database without accounts, as one folder
 with its own small server (`_worker.js`). Run `demo-site/build.sh` with `SUPABASE_URL` and
 `SUPABASE_PUBLISHABLE_KEY` set, zip `dist-demo/site`, and upload it as a new deployment.
 

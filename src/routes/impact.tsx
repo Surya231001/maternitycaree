@@ -4,11 +4,15 @@ import { useQuery } from "@tanstack/react-query";
 import { getImpact } from "@/lib/care-space.functions";
 import { demoHead } from "@/lib/demo-head";
 
+/** For the head of maternity. One question: are urgent reports answered in time? */
 export const Route = createFileRoute("/impact")({
   ssr: false,
-  head: demoHead("Impact", "Care totals for this demo, each with its formula and record count."),
+  head: demoHead("Are we answering in time?", "How long urgent reports waited for a reply."),
   component: ImpactPage,
 });
+/** Minutes, from cc_clinic_settings.urgent_minutes. A draft target for the hospital to set. */
+const TARGET = 15;
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 function ImpactPage() {
   const load = useServerFn(getImpact);
@@ -19,50 +23,15 @@ function ImpactPage() {
     staleTime: 0,
   });
   const d = query.data;
-  const items = d
-    ? [
-        {
-          title: "On-time care completion",
-          value:
-            d.steps_due > 0
-              ? `${Math.round((d.steps_on_time / d.steps_due) * 100)}%`
-              : "No data yet",
-          formula:
-            "Steps confirmed done by their due date ÷ steps already due. Cancelled steps, steps not needed and draft plans are left out.",
-          count: `${d.steps_on_time} of ${d.steps_due} steps`,
-        },
-        {
-          title: "Median urgent response time",
-          value:
-            d.urgent_median_minutes === null ? "No data yet" : `${d.urgent_median_minutes} min`,
-          formula: "Middle value of (time acknowledged − time reported) for urgent reports.",
-          count: `${d.urgent_count} acknowledged urgent ${d.urgent_count === 1 ? "report" : "reports"}`,
-        },
-        {
-          title: "Overdue tasks",
-          value: String(d.tasks_overdue),
-          formula: "Open tasks whose due time has passed.",
-          count: `${d.tasks_open} open ${d.tasks_open === 1 ? "task" : "tasks"}`,
-        },
-        {
-          title: "Visits awaiting confirmation",
-          value: String(d.visits_waiting),
-          formula: "Visits requested or sent to scheduling and not yet confirmed.",
-          count: `${d.visits_total} ${d.visits_total === 1 ? "visit" : "visits"} in total`,
-        },
-      ]
-    : [];
   return (
-    <main id="main-content" className="care-container py-10">
-      <p className="text-sm font-semibold tracking-widest text-primary uppercase">Demo data</p>
-      <h1 className="mt-3 text-3xl leading-tight sm:text-4xl">Impact</h1>
-      <p className="mt-3 max-w-2xl text-lg text-muted-foreground">
-        Totals from the records in your private care space, counted on the server. They change as
-        you use the demo. No patient names are shown.
+    <main id="main-content" className="mx-auto w-full max-w-3xl flex-1 px-5 py-10 sm:px-6">
+      <h1 className="text-3xl leading-tight sm:text-4xl">Are we answering in time?</h1>
+      <p className="mt-3 text-lg text-muted-foreground">
+        For the head of maternity. Totals only, no patient names.
       </p>
       {query.isPending && (
         <p role="status" className="mt-8">
-          Loading totals…
+          Loading…
         </p>
       )}
       {query.isError && (
@@ -73,29 +42,46 @@ function ImpactPage() {
           </button>
         </div>
       )}
-      <dl className="mt-8 grid gap-4 sm:grid-cols-2">
-        {items.map((i) => (
-          <div key={i.title} className="rounded-2xl border border-border bg-card p-5">
-            <dt className="text-lg font-semibold">{i.title}</dt>
-            <dd className="mt-2">
-              <span className="block font-display text-4xl text-primary" data-testid={i.title}>
-                {i.value}
-              </span>
-              <span className="mt-3 block text-muted-foreground">{i.formula}</span>
-              <span className="mt-2 block font-semibold">Records: {i.count}</span>
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <div className="mt-8 flex flex-wrap gap-3">
-        <Link to="/demo" search={{}} className="care-button care-button-primary">
-          Open the demo
+      {d && (
+        <>
+          <section className="mt-8 rounded-2xl bg-secondary p-6">
+            <h2 className="text-xl">Typical wait on an urgent report</h2>
+            <p className="mt-2 font-display text-5xl text-primary">
+              {d.urgent_median_minutes === null
+                ? "No reports yet"
+                : `${d.urgent_median_minutes} min`}
+            </p>
+            <p className="mt-3 text-lg">
+              {d.urgent_median_minutes === null
+                ? `The target is ${TARGET} minutes.`
+                : d.urgent_median_minutes <= TARGET
+                  ? `Within the ${TARGET}-minute target.`
+                  : `Longer than the ${TARGET}-minute target.`}
+            </p>
+            <p className="mt-1 text-muted-foreground">
+              From report to a doctor seeing it. The middle value of{" "}
+              {count(d.urgent_count, "report", "reports")}.
+            </p>
+          </section>
+          <dl className="mt-6 divide-y divide-border border-y border-border text-lg">
+            <div className="flex items-baseline justify-between gap-4 py-4">
+              <dt>Visits waiting to be confirmed</dt>
+              <dd className="font-semibold">{d.visits_waiting}</dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-4 py-4">
+              <dt>Follow-ups past their date</dt>
+              <dd className="font-semibold">
+                {d.tasks_overdue} of {d.tasks_open}
+              </dd>
+            </div>
+          </dl>
+        </>
+      )}
+      <p className="mt-8">
+        <Link to="/explore" className="font-semibold text-primary underline">
+          Look around as someone else
         </Link>
-        <Link to="/" className="care-button care-button-quiet">
-          Back to start
-        </Link>
-      </div>
-      <p className="mt-8 font-semibold">Demo with fictional patients. Not for medical use.</p>
+      </p>
     </main>
   );
 }

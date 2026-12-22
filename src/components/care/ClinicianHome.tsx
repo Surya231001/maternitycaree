@@ -17,9 +17,10 @@ import {
   waitingLabel,
   type CareRow,
 } from "@/domain/care-view";
+import { AT, FARAH, useStory } from "@/lib/story";
 import { cn } from "@/lib/utils";
 import { useCare } from "./space";
-import { EmptyNote, Eyebrow, Pill, Section } from "./bits";
+import { EmptyNote, Pill, Section } from "./bits";
 import { ClinicalPicture, PatientQuestions, PlanChange, ReportEvidence } from "./ClinicalPicture";
 import { ActionDialog, type ActionSpec } from "./ActionDialog";
 import { Input } from "@/components/ui/input";
@@ -33,6 +34,8 @@ const URGENCY: Record<string, string> = {
 
 export function ClinicianHome() {
   const { space: s, change, saving } = useCare();
+  const story = useStory();
+  const guided = story === AT.doctor;
   const today = s.today || istDate(new Date());
   const now = new Date();
   const [tab, setTab] = useState<"queue" | "patients">("queue");
@@ -50,7 +53,6 @@ export function ClinicianHome() {
   const queue = sortQueue(s.queue);
   const open = queue.filter(isUnanswered);
   const answered = queue.filter((a) => field(a, "status") === "answered");
-  const closed = queue.filter((a) => field(a, "status") === "closed");
   const approvals = s.plan_changes.filter(
     (c) => field(c, "status") === "proposed" && field(c, "proposed_by") !== s.activeId,
   );
@@ -59,17 +61,19 @@ export function ClinicianHome() {
     .filter((p) => p.name.toLowerCase().includes(query.trim().toLowerCase()));
 
   const outcome = (a: CareRow): ActionSpec => ({
-    title: "Record outcome",
-    description: `${name(field(a, "patient_id"))} sees this reply and the status Answered.`,
-    submit: "Save outcome",
-    fields: [
-      { name: "text", label: "Outcome for the patient", type: "textarea", required: true },
-      { name: "follow_up", label: "Follow-up for the coordinator", type: "text" },
-      { name: "date", label: "Follow-up due", type: "date", initial: today, min: today },
-    ],
+    title: `Reply to ${name(field(a, "patient_id"))}`,
+    description: "She sees this in the app straight away.",
+    submit: "Send reply",
+    fields: guided
+      ? [{ name: "text", label: "Reply", type: "textarea", required: true, initial: FARAH.reply }]
+      : [
+          { name: "text", label: "Reply", type: "textarea", required: true },
+          { name: "follow_up", label: "Ask the coordinator to", type: "text" },
+          { name: "date", label: "By", type: "date", initial: today, min: today },
+        ],
     check: (v) => (v["follow_up"]?.trim() && !v["date"] ? "Choose a follow-up date." : undefined),
-    run: (v) =>
-      change({
+    run: async (v) => {
+      await change({
         action: "answer_alert",
         id: field(a, "id"),
         text: v["text"] ?? "",
@@ -80,7 +84,9 @@ export function ClinicianHome() {
               request_key: crypto.randomUUID(),
             }
           : {}),
-      }),
+      });
+      if (guided) window.scrollTo({ top: 0 });
+    },
   });
   const close = (a: CareRow): ActionSpec => ({
     title: "Close report",
@@ -107,7 +113,7 @@ export function ClinicianHome() {
         key={field(a, "id")}
         className={cn(
           "rounded-2xl border bg-card p-4",
-          urgent && status !== "closed" ? "border-destructive/60" : "border-border",
+          urgent && ["saved", "seen"].includes(status) ? "border-destructive/60" : "border-border",
         )}
       >
         <div className="flex flex-wrap items-center gap-2">
@@ -123,47 +129,51 @@ export function ClinicianHome() {
           >
             {URGENCY[field(a, "urgency")] ?? field(a, "urgency")}
           </span>
-          <Pill tone={status === "saved" ? "quiet" : "teal"}>
-            {REPORT_STATUS[status] ?? status}
-          </Pill>
-          {overdue && <Pill tone="coral">Overdue</Pill>}
-          {a["moved"] === true && <Pill tone="coral">Moved to {name(field(a, "owner_id"))}</Pill>}
+          {status === "seen" && <Pill>Seen</Pill>}
+          {overdue && (
+            <Pill tone="coral">
+              {a["moved"] === true ? `Late, passed to ${name(field(a, "owner_id"))}` : "Late"}
+            </Pill>
+          )}
         </div>
         <p className="mt-2 text-lg">
           {cap(field(a, "symptom"))} · {field(a, "severity")}
           {field(a, "child_id") ? ` · ${s.child_names[field(a, "child_id")] ?? ""}` : ""}
         </p>
         {field(a, "note") && <p className="mt-1 text-muted-foreground">“{field(a, "note")}”</p>}
-        {status !== "closed" && <ReportEvidence alert={a} />}
+        {["saved", "seen"].includes(status) && <ReportEvidence alert={a} />}
         <p className="mt-2 text-sm text-muted-foreground">
-          {["saved", "seen"].includes(status) ? "Waiting " : "Reported "}
           {["saved", "seen"].includes(status)
-            ? waitingLabel(field(a, "created_at"), now)
-            : formatDateTime(field(a, "created_at"))}{" "}
-          · Owner {name(field(a, "owner_id"))}
+            ? `Waiting ${waitingLabel(field(a, "created_at"), now)}`
+            : `Reported ${formatDateTime(field(a, "created_at"))}`}
         </p>
         {field(a, "outcome") && (
           <p className="mt-2 rounded-xl bg-secondary p-3">{field(a, "outcome")}</p>
         )}
         {actions && (
           <div className="mt-3 flex flex-wrap gap-2">
-            {status === "saved" && (
+            {status !== "answered" && (
               <button
                 className="care-button care-button-primary"
+                onClick={() => setSpec(outcome(a))}
+              >
+                Reply
+              </button>
+            )}
+            {status === "saved" && (
+              <button
+                className="care-button care-button-quiet"
                 disabled={saving}
                 onClick={() => acknowledge(field(a, "id"))}
               >
-                Acknowledge
+                Mark as seen
               </button>
             )}
-            {status !== "answered" && (
-              <button className="care-button care-button-quiet" onClick={() => setSpec(outcome(a))}>
-                Record outcome
+            {status === "answered" && (
+              <button className="care-button care-button-quiet" onClick={() => setSpec(close(a))}>
+                Close
               </button>
             )}
-            <button className="care-button care-button-quiet" onClick={() => setSpec(close(a))}>
-              Close with reason
-            </button>
             <button
               className="care-button care-button-quiet"
               onClick={() => {
@@ -184,24 +194,28 @@ export function ClinicianHome() {
   return (
     <>
       <section className="py-7">
-        <Eyebrow>Clinician · {name(s.activeId)}</Eyebrow>
-        <h1 className="mt-3 text-3xl leading-tight sm:text-4xl">Who needs you first</h1>
-        <div role="tablist" aria-label="Clinician views" className="mt-5 flex gap-2">
-          {(["queue", "patients"] as const).map((t) => (
-            <button
-              key={t}
-              role="tab"
-              aria-selected={tab === t}
-              className={cn("care-button", tab === t ? "care-button-primary" : "care-button-quiet")}
-              onClick={() => {
-                setTab(t);
-                setOpenId("");
-              }}
-            >
-              {t === "queue" ? `Queue (${open.length})` : "Patients"}
-            </button>
-          ))}
-        </div>
+        <h1 className="text-3xl leading-tight sm:text-4xl">Who needs you first</h1>
+        {!guided && (
+          <div role="tablist" aria-label="Clinician views" className="mt-5 flex gap-2">
+            {(["queue", "patients"] as const).map((t) => (
+              <button
+                key={t}
+                role="tab"
+                aria-selected={tab === t}
+                className={cn(
+                  "care-button",
+                  tab === t ? "care-button-primary" : "care-button-quiet",
+                )}
+                onClick={() => {
+                  setTab(t);
+                  setOpenId("");
+                }}
+              >
+                {t === "queue" ? "Reports" : "Patients"}
+              </button>
+            ))}
+          </div>
+        )}
         {failed && (
           <p role="alert" className="mt-3 text-destructive">
             {failed}
@@ -211,14 +225,16 @@ export function ClinicianHome() {
 
       {tab === "queue" && (
         <>
-          <Section title="Waiting for a response">
+          <Section title={`Waiting for a reply (${open.length})`}>
             {open.length === 0 ? (
               <EmptyNote>No reports are waiting.</EmptyNote>
             ) : (
-              <ul className="grid gap-3">{open.map((a) => row(a, true))}</ul>
+              <ul className="grid gap-3">
+                {open.map((a) => row(a, !guided || field(a, "patient_id") === "farah"))}
+              </ul>
             )}
           </Section>
-          {approvals.length > 0 && (
+          {!guided && approvals.length > 0 && (
             <Section title="Plan changes for you to approve">
               <ul className="grid gap-3">
                 {approvals.map((c) => (
@@ -227,15 +243,10 @@ export function ClinicianHome() {
               </ul>
             </Section>
           )}
-          <PatientQuestions />
+          {!guided && <PatientQuestions />}
           {answered.length > 0 && (
             <Section title="Answered">
-              <ul className="grid gap-3">{answered.map((a) => row(a, true))}</ul>
-            </Section>
-          )}
-          {closed.length > 0 && (
-            <Section title="Closed">
-              <ul className="grid gap-3">{closed.map((a) => row(a, false))}</ul>
+              <ul className="grid gap-3">{answered.map((a) => row(a, !guided))}</ul>
             </Section>
           )}
         </>

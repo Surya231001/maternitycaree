@@ -3,6 +3,7 @@ import {
   Outlet,
   Link,
   createRootRouteWithContext,
+  useLocation,
   useRouter,
   HeadContent,
   Scripts,
@@ -13,12 +14,11 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { supabase } from "@/integrations/supabase/client";
 import { Toaster } from "@/components/ui/sonner";
-import { NavLink } from "@/components/NavLink";
 import { CareHelp } from "@/components/CareHelp";
 
 const APP_NAME = "CARE Companion";
 const APP_DESCRIPTION =
-  "A companion for coordinating maternity, postpartum, newborn and early pediatric care.";
+  "An app maternity hospitals give their patients, for help between pregnancy check-ups.";
 
 function SkipLink() {
   return (
@@ -31,24 +31,20 @@ function SkipLink() {
   );
 }
 
+/** Emergency numbers sit in the header only inside the app, where someone may need them. */
 function AppHeader() {
+  const inApp = useLocation({ select: (l) => l.pathname.startsWith("/demo") });
   return (
     <header className="border-b border-border bg-card">
       <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-2 gap-y-1 px-4 py-3 sm:px-6">
         <Link to="/" className="mr-2 text-base font-bold text-foreground">
           <span className="text-primary">CARE</span> Companion
         </Link>
-        <nav aria-label="Main" className="ml-auto flex items-center gap-1">
-          <NavLink
-            to="/demo"
-            className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold whitespace-nowrap"
-            activeClassName="bg-secondary text-foreground"
-            inactiveClassName="text-muted-foreground hover:bg-secondary hover:text-foreground"
-          >
-            Explore
-          </NavLink>
-          <CareHelp />
-        </nav>
+        {inApp && (
+          <div className="ml-auto">
+            <CareHelp />
+          </div>
+        )}
       </div>
     </header>
   );
@@ -201,7 +197,7 @@ function RootComponent() {
         <footer className="mt-auto border-t border-border bg-secondary/40">
           <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <p>{APP_NAME}</p>
-            <p>One plan. A connected care team.</p>
+            <p>Demo with fictional patients. Not for medical use.</p>
           </div>
         </footer>
         <Toaster richColors position="top-center" />

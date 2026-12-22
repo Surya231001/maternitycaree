@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { field, readable, roleLabel } from "@/domain/care-foundation";
 import { formatDateTime } from "@/domain/care-view";
 import { useCare } from "./space";
-import { EmptyNote, Eyebrow, Section } from "./bits";
+import { EmptyNote, Section } from "./bits";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 
@@ -19,8 +19,7 @@ export function AdminHome() {
   return (
     <>
       <section className="py-7">
-        <Eyebrow>Admin · {name(s.activeId)}</Eyebrow>
-        <h1 className="mt-3 text-3xl leading-tight sm:text-4xl">Access, consent and audit</h1>
+        <h1 className="text-3xl leading-tight sm:text-4xl">Access, consent and audit</h1>
         <p className="mt-3 text-lg text-muted-foreground">Clinical notes are never shown here.</p>
         <Link to="/impact" className="care-button care-button-quiet mt-4">
           Impact totals
