@@ -1,0 +1,118 @@
+import { describe, expect, it } from "vitest";
+import {
+  ageLabel,
+  dueLabel,
+  isShared,
+  missedSteps,
+  nextStep,
+  pregnancyWeeks,
+  stepsThisWeek,
+  upcomingVisits,
+  visitDateProblem,
+  visitStatus,
+} from "@/domain/care-view";
+import { careWriteSchema } from "@/domain/care-foundation";
+
+const T = "2026-12-22"; // a Tuesday
+const step = (id: string, due_end: string, status: string) => ({ id, due_end, status });
+
+describe("Today wording", () => {
+  it("counts Asha as 28 weeks when her due date is 84 days away", () => {
+    expect(pregnancyWeeks("2027-03-16", T)).toBe(28);
+  });
+  it("counts Meenakshi as 12 weeks when her due date is 196 days away", () => {
+    expect(pregnancyWeeks("2027-07-06", T)).toBe(12);
+  });
+  it("says a step two days away is due in 2 days", () => {
+    expect(dueLabel("2026-12-24", T)).toBe("due in 2 days");
+    expect(dueLabel(T, T)).toBe("due today");
+    expect(dueLabel("2026-12-20", T)).toBe("was due 2 days ago");
+  });
+  it("describes a baby born 35 days ago as 5 weeks old and 10 days ago as 10 days old", () => {
+    expect(ageLabel("2026-11-17", T)).toBe("5 weeks old");
+    expect(ageLabel("2026-12-12", T)).toBe("10 days old");
+  });
+});
+
+describe("care steps", () => {
+  const steps = [
+    step("a", "2026-12-08", "done"),
+    step("b", "2026-12-28", "confirmed"),
+    step("c", "2026-12-24", "next"),
+    step("d", "2027-01-19", "upcoming"),
+    step("e", "2026-12-15", "missed"),
+  ];
+  it("uses the step the care team marked next", () => {
+    expect(nextStep(steps)?.["id"]).toBe("c");
+  });
+  it("falls back to the earliest step still to come, never a done or missed one", () => {
+    expect(nextStep(steps.filter((s) => s["status"] !== "next"))?.["id"]).toBe("b");
+  });
+  it("lists missed steps separately", () => {
+    expect(missedSteps(steps).map((s) => s["id"])).toEqual(["e"]);
+  });
+  it("gives the caregiver only open steps due within seven days", () => {
+    expect(stepsThisWeek(steps, T).map((s) => s["id"])).toEqual(["c", "b"]);
+  });
+});
+
+describe("visits", () => {
+  it("never reads as booked before it is confirmed", () => {
+    expect(visitStatus("requested")).toMatchObject({
+      booked: false,
+      text: "Request received. This visit isn’t booked yet.",
+    });
+    expect(visitStatus("sent_to_scheduling").booked).toBe(false);
+    expect(visitStatus("confirmed")).toMatchObject({
+      booked: true,
+      text: "Your visit is confirmed.",
+    });
+  });
+  it("accepts a request only from tomorrow, within six months, Monday to Saturday", () => {
+    expect(visitDateProblem(T, T)).toBeDefined();
+    expect(visitDateProblem("2026-12-21", T)).toBeDefined();
+    expect(visitDateProblem("2026-12-27", T)).toMatch(/Sundays/); // a Sunday
+    expect(visitDateProblem("2027-07-01", T)).toBeDefined();
+    expect(visitDateProblem("not-a-date", T)).toBeDefined();
+    expect(visitDateProblem("2026-12-23", T)).toBeUndefined();
+  });
+  it("leaves missed and cancelled visits out of what is coming up", () => {
+    const visits = [
+      { id: "1", status: "missed", requested_for: "2026-12-20T05:30:00Z" },
+      { id: "2", status: "requested", requested_for: "2027-01-11T03:30:00Z" },
+      { id: "3", status: "confirmed", confirmed_for: "2026-12-28T05:00:00Z" },
+      { id: "4", status: "cancelled", requested_for: "2026-12-29T03:30:00Z" },
+    ];
+    expect(upcomingVisits(visits, T).map((v) => v["id"])).toEqual(["3", "2"]);
+  });
+});
+
+describe("sharing", () => {
+  const consents = [
+    { patient_id: "asha", grantee_id: "ravi", category: "visits", status: "granted" },
+    { patient_id: "asha", grantee_id: "ravi", category: "care_plan", status: "withdrawn" },
+    { patient_id: "asha", grantee_id: "ravi", category: "symptom_reports", status: "not_granted" },
+  ];
+  it("treats only a granted category as shared", () => {
+    expect(isShared(consents, "asha", "ravi", "visits")).toBe(true);
+    expect(isShared(consents, "asha", "ravi", "care_plan")).toBe(false);
+    expect(isShared(consents, "asha", "ravi", "symptom_reports")).toBe(false);
+    expect(isShared(consents, "asha", "someone-else", "visits")).toBe(false);
+  });
+  it("refuses a request to share symptom reports", () => {
+    const attempt = {
+      action: "set_sharing",
+      grantee_id: "ravi",
+      category: "symptom_reports",
+      granted: true,
+    };
+    expect(careWriteSchema.safeParse(attempt).success).toBe(false);
+    expect(careWriteSchema.safeParse({ ...attempt, category: "visits" }).success).toBe(true);
+  });
+  it("limits a saved question to 500 characters", () => {
+    const base = { action: "save_question", request_key: "0b1c2d3e-0000-4000-8000-000000000000" };
+    expect(careWriteSchema.safeParse({ ...base, question: "x".repeat(500) }).success).toBe(true);
+    expect(careWriteSchema.safeParse({ ...base, question: "x".repeat(501) }).success).toBe(false);
+    expect(careWriteSchema.safeParse({ ...base, question: "   " }).success).toBe(false);
+  });
+});

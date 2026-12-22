@@ -29,6 +29,27 @@
       "when": 1797920759251,
       "tag": "0003_lock_reference_content_reads",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797921254809,
+      "tag": "0004_care_patient_caregiver_actions",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797921684002,
+      "tag": "0005_care_reset_restores_profiles",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797921951180,
+      "tag": "0006_care_clock_times_keep_their_time",
+      "breakpoints": true
     }
   ]
 }

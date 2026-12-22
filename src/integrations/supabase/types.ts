@@ -2111,6 +2111,10 @@ export type Database = {
         Args: { patient: string; s: string; staff: string }
         Returns: boolean
       }
+      cc_care: {
+        Args: { p_action?: string; p_payload?: Json; p_token: string }
+        Returns: Json
+      }
       cc_demo: {
         Args: { p_action?: string; p_profile?: string; p_token: string }
         Returns: Json

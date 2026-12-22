@@ -1,0 +1,274 @@
+import { useState, type FormEvent } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { CalendarPlus } from "lucide-react";
+import { field, template } from "@/domain/care-foundation";
+import {
+  VISIT_TYPES,
+  addDays,
+  istDate,
+  sortSteps,
+  visitDateProblem,
+  visitDay,
+} from "@/domain/care-view";
+import { demoHead } from "@/lib/demo-head";
+import { PatientOnly } from "@/components/care/PatientOnly";
+import { SAVE_ERROR, useCare } from "@/components/care/space";
+import { EmptyNote, Eyebrow, Section, StepItem, VisitItem } from "@/components/care/bits";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+export const Route = createFileRoute("/demo/plan")({
+  head: demoHead("Your plan", "Your care steps, why each one matters, and your visits."),
+  component: () => (
+    <PatientOnly>
+      <Plan />
+    </PatientOnly>
+  ),
+});
+
+function Plan() {
+  const { space: s, change, saving } = useCare();
+  const today = s.today || istDate(new Date());
+  const [open, setOpen] = useState(false);
+  const [key, setKey] = useState("");
+  const [type, setType] = useState<string>(VISIT_TYPES[0].value);
+  const [who, setWho] = useState("me");
+  const [day, setDay] = useState("");
+  const [problem, setProblem] = useState("");
+  const [notice, setNotice] = useState("");
+  const [failed, setFailed] = useState("");
+
+  const pregnancy = s.pregnancies.find((p) => field(p, "patient_id") === s.activeId);
+  const loss = pregnancy ? field(pregnancy, "status") === "loss" : false;
+  const provisional = pregnancy ? field(pregnancy, "dating_status") === "provisional" : false;
+  const childName = (id: string) => {
+    const child = s.children.find((c) => field(c, "id") === id);
+    return child ? field(child, "name") : "";
+  };
+  const visits = [...s.appointments].sort((a, b) => visitDay(b).localeCompare(visitDay(a)));
+  const active = visits.filter((v) =>
+    ["confirmed", "requested", "sent_to_scheduling"].includes(field(v, "status")),
+  );
+  const past = visits.filter((v) => !active.includes(v));
+
+  const start = () => {
+    // One key per opened form, so a double tap creates one request.
+    setKey(crypto.randomUUID());
+    setDay("");
+    setProblem("");
+    setFailed("");
+    setOpen(true);
+  };
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    const issue = visitDateProblem(day, today);
+    setProblem(issue ?? "");
+    if (issue) return;
+    setFailed("");
+    try {
+      await change({
+        action: "request_visit",
+        request_key: key,
+        type: type === "follow-up" ? "follow-up" : "routine visit",
+        date: day,
+        ...(who !== "me" ? { child_id: who } : {}),
+      });
+      setOpen(false);
+      setNotice(template(s, "requested").title + " " + template(s, "requested").body);
+    } catch {
+      setFailed(SAVE_ERROR);
+    }
+  };
+  const cancel = async (id: string) => {
+    setNotice("");
+    setFailed("");
+    try {
+      await change({ action: "cancel_visit", id });
+      setNotice("Your request is cancelled.");
+    } catch {
+      setFailed(SAVE_ERROR);
+    }
+  };
+
+  if (loss) {
+    const text = template(s, "loss");
+    return (
+      <section className="py-7">
+        <h1 className="text-3xl leading-tight sm:text-4xl">{text.title}</h1>
+        <p className="mt-4 text-lg">{text.body}</p>
+      </section>
+    );
+  }
+  return (
+    <>
+      <section className="py-7">
+        <Eyebrow>Plan</Eyebrow>
+        <h1 className="mt-3 text-3xl leading-tight sm:text-4xl">Your care plan</h1>
+        <p className="mt-3 text-lg text-muted-foreground">
+          Each step, when it is due and why it matters.
+        </p>
+      </section>
+
+      {s.care_plans.length === 0 && (
+        <EmptyNote>
+          {provisional
+            ? "Your plan isn’t ready yet. It appears here once your care team confirms your due date."
+            : "Your care team hasn’t published a plan yet."}
+        </EmptyNote>
+      )}
+      {s.care_plans.map((plan) => {
+        const steps = sortSteps(
+          s.care_steps.filter((x) => field(x, "plan_id") === field(plan, "id")),
+        );
+        const child = childName(field(plan, "child_id"));
+        return (
+          <Section key={field(plan, "id")} title={child ? `${child}’s steps` : "Your steps"}>
+            <ol>
+              {steps.map((x) => (
+                <StepItem key={field(x, "id")} step={x} today={today} />
+              ))}
+            </ol>
+          </Section>
+        );
+      })}
+
+      <Section title="Visits">
+        <p role="status" className="min-h-6 font-semibold text-primary">
+          {notice}
+        </p>
+        {failed && !open && (
+          <p role="alert" className="text-destructive">
+            {failed}
+          </p>
+        )}
+        {visits.length === 0 ? (
+          <EmptyNote>You have no visits yet.</EmptyNote>
+        ) : (
+          <ul className="divide-y divide-border">
+            {[...active]
+              .reverse()
+              .concat(past)
+              .map((v) => (
+                <VisitItem
+                  key={field(v, "id")}
+                  visit={v}
+                  {...(childName(field(v, "child_id"))
+                    ? { who: childName(field(v, "child_id")) }
+                    : {})}
+                  {...(field(v, "status") === "requested"
+                    ? {
+                        action: (
+                          <button
+                            className="care-button care-button-quiet"
+                            disabled={saving}
+                            onClick={() => cancel(field(v, "id"))}
+                          >
+                            Cancel request
+                          </button>
+                        ),
+                      }
+                    : {})}
+                />
+              ))}
+          </ul>
+        )}
+        <button className="care-button care-button-primary mt-5" onClick={start}>
+          <CalendarPlus size={18} aria-hidden="true" /> Request a visit
+        </button>
+      </Section>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-[calc(100%-2rem)] rounded-2xl sm:max-w-md">
+          <DialogTitle>Request a visit</DialogTitle>
+          <DialogDescription>
+            Your coordinator confirms the day and time. A request is not a booking.
+          </DialogDescription>
+          <form onSubmit={submit} className="grid gap-4" noValidate>
+            {s.children.length > 0 && (
+              <div className="grid gap-2">
+                <Label id="visit-who">Who is it for?</Label>
+                <Select value={who} onValueChange={setWho}>
+                  <SelectTrigger aria-labelledby="visit-who" className="min-h-11 w-full text-base">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="me">Me</SelectItem>
+                    {s.children.map((c) => (
+                      <SelectItem key={field(c, "id")} value={field(c, "id")}>
+                        {field(c, "name")}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            <div className="grid gap-2">
+              <Label id="visit-type">What is it for?</Label>
+              <Select value={type} onValueChange={setType}>
+                <SelectTrigger aria-labelledby="visit-type" className="min-h-11 w-full text-base">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {VISIT_TYPES.map((t) => (
+                    <SelectItem key={t.value} value={t.value}>
+                      {t.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="visit-day">Day you would like</Label>
+              <Input
+                id="visit-day"
+                type="date"
+                className="min-h-11 text-base"
+                min={addDays(today, 1)}
+                max={addDays(today, 180)}
+                value={day}
+                onChange={(e) => {
+                  setDay(e.target.value);
+                  setProblem("");
+                }}
+                aria-invalid={problem ? true : undefined}
+                aria-describedby="visit-day-help"
+              />
+              <p id="visit-day-help" className="text-sm text-muted-foreground">
+                {field(s.clinic, "opening_days")}, {field(s.clinic, "opening_time").slice(0, 5)} to{" "}
+                {field(s.clinic, "closing_time").slice(0, 5)}.
+              </p>
+              {problem && (
+                <p role="alert" className="text-destructive">
+                  {problem}
+                </p>
+              )}
+            </div>
+            {failed && (
+              <p role="alert" className="text-destructive">
+                {failed}
+              </p>
+            )}
+            <button type="submit" className="care-button care-button-primary" disabled={saving}>
+              {saving ? "Saving…" : "Send request"}
+            </button>
+            <button
+              type="button"
+              className="care-button care-button-quiet"
+              onClick={() => setOpen(false)}
+            >
+              Not now
+            </button>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

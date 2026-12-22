@@ -51,6 +51,15 @@ export const careSpaceSchema = z.object({
   tasks: z.array(row),
   consents: z.array(row),
   audit_log: z.array(row),
+  // Patient and caregiver screens. Absent keys mean "not available to this role".
+  care_team: z.array(row).default([]),
+  care_links: z.array(row).default([]),
+  saved_questions: z.array(row).default([]),
+  my_reports: z.array(row).default([]),
+  warning_signs: z.array(row).default([]),
+  notifications: z.array(row).default([]),
+  templates: z.record(z.object({ title: z.string(), body: z.string() })).default({}),
+  today: z.string().default(""),
 });
 export type CareSpace = z.infer<typeof careSpaceSchema>;
 export const field = (row: Record<string, unknown>, name: string) =>
@@ -61,3 +70,33 @@ export function foundationSummary(space: CareSpace) {
   if (!active || active.role !== space.role) throw new Error("Visitor profile is invalid");
   return { active, planCount: space.care_plans.length, visitCount: space.appointments.length };
 }
+
+/** Owner-supplied screen text, read from the stored message templates. */
+export const template = (space: CareSpace, id: string) =>
+  space.templates[id] ?? { title: "", body: "" };
+
+const uuid = z.string().regex(/^[a-f0-9-]{36}$/);
+/** The only changes a patient can make. The acting person always comes from the visitor session. */
+export const careWriteSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("request_visit"),
+    request_key: uuid,
+    type: z.enum(["routine visit", "follow-up"]),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    child_id: z.string().max(40).optional(),
+  }),
+  z.object({ action: z.literal("cancel_visit"), id: z.string().min(1).max(60) }),
+  z.object({
+    action: z.literal("set_sharing"),
+    grantee_id: z.string().min(1).max(40),
+    category: z.enum(["visits", "care_plan", "warning_signs"]),
+    granted: z.boolean(),
+  }),
+  z.object({
+    action: z.literal("save_question"),
+    request_key: uuid,
+    question: z.string().trim().min(1).max(500),
+  }),
+  z.object({ action: z.literal("set_contact"), value: z.enum(["app", "sms", "phone"]) }),
+]);
+export type CareWrite = z.infer<typeof careWriteSchema>;

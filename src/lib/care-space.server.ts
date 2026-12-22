@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { getCookie, setCookie, setResponseHeader } from "@tanstack/react-start/server";
-import { careSpaceSchema } from "@/domain/care-foundation";
+import { careSpaceSchema, type CareWrite } from "@/domain/care-foundation";
+import { istDate, visitDateProblem } from "@/domain/care-view";
 
 function client() {
   const url = process.env["SUPABASE_URL"];
@@ -19,29 +20,8 @@ function client() {
     },
   });
 }
-export async function accessSpace(action: "read" | "switch" | "reset", profile?: string) {
-  setResponseHeader("Cache-Control", "private, no-store");
-  let token = getCookie("care_visitor");
-  const db = client();
-  if (!token || !/^[a-f0-9]{64}$/.test(token))
-    token = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>
-      b.toString(16).padStart(2, "0"),
-    ).join("");
-  let response = await db.rpc("cc_demo", { p_token: token, p_action: "read" });
-  if (response.error) {
-    // A space can only be created by the server; it never accepts a caller's ownership ID.
-    const created = await db.rpc("cc_demo", { p_token: token, p_action: "create" });
-    if (created.error) throw new Error("We couldn’t open your care space. Please try again.");
-    response = created;
-  }
-  if (action !== "read" || profile) {
-    response = await db.rpc("cc_demo", {
-      p_token: token,
-      p_action: action === "reset" ? "reset" : "switch",
-      p_profile: profile ?? null,
-    });
-  }
-  if (response.error) throw new Error("We couldn’t save this. Please try again.");
+const TOKEN = /^[a-f0-9]{64}$/;
+const keep = (token: string) =>
   setCookie("care_visitor", token, {
     httpOnly: true,
     secure: true,
@@ -49,5 +29,53 @@ export async function accessSpace(action: "read" | "switch" | "reset", profile?:
     path: "/",
     maxAge: 60 * 60 * 24 * 7,
   });
+
+export async function accessSpace(action: "read" | "switch" | "reset", profile?: string) {
+  setResponseHeader("Cache-Control", "private, no-store");
+  let token = getCookie("care_visitor");
+  const db = client();
+  if (!token || !TOKEN.test(token))
+    token = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>
+      b.toString(16).padStart(2, "0"),
+    ).join("");
+  let response = await db.rpc("cc_care", { p_token: token, p_action: "read" });
+  if (response.error) {
+    // A space can only be created by the server; it never accepts a caller's ownership ID.
+    const created = await db.rpc("cc_demo", { p_token: token, p_action: "create" });
+    if (created.error) throw new Error("We couldn’t open your care space. Please try again.");
+    response = await db.rpc("cc_care", { p_token: token, p_action: "read" });
+  }
+  if (!response.error && (action !== "read" || profile)) {
+    const changed = await db.rpc("cc_demo", {
+      p_token: token,
+      p_action: action === "reset" ? "reset" : "switch",
+      p_profile: profile ?? null,
+    });
+    if (changed.error) throw new Error("We couldn’t save this. Please try again.");
+    response = await db.rpc("cc_care", { p_token: token, p_action: "read" });
+  }
+  if (response.error) throw new Error("We couldn’t save this. Please try again.");
+  keep(token);
+  return careSpaceSchema.parse(response.data);
+}
+
+/** Runs one patient change. The database resolves who is acting from the visitor session. */
+export async function writeSpace(input: CareWrite) {
+  setResponseHeader("Cache-Control", "private, no-store");
+  const token = getCookie("care_visitor");
+  if (!token || !TOKEN.test(token))
+    throw new Error("Your care space has expired. Reload the page.");
+  if (input.action === "request_visit") {
+    const problem = visitDateProblem(input.date, istDate(new Date()));
+    if (problem) throw new Error(problem);
+  }
+  const { action, ...payload } = input;
+  const response = await client().rpc("cc_care", {
+    p_token: token,
+    p_action: action,
+    p_payload: payload,
+  });
+  if (response.error) throw new Error("We couldn’t save this. Please try again.");
+  keep(token);
   return careSpaceSchema.parse(response.data);
 }
