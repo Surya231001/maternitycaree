@@ -22,6 +22,13 @@
       "when": 1797920209167,
       "tag": "0002_care_space_expiry_and_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797920759251,
+      "tag": "0003_lock_reference_content_reads",
+      "breakpoints": true
     }
   ]
 }
