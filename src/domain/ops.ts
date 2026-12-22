@@ -53,6 +53,18 @@ export const problems = (day: Day) =>
     return why ? [{ visit, why }] : [];
   });
 
+/** Kept with the visit when she cancelled first, so nobody expects her at the old time. */
+export const SHE_CANCELLED = "You cancelled your earlier time";
+/** Mothers who may still arrive for a visit that can't go ahead, because nobody has settled it with them. */
+export const mayArrive = (day: Day): DayVisit[] =>
+  day.visits.filter(
+    (v) =>
+      (v.state === "offered" && v.reason !== SHE_CANCELLED) ||
+      (v.state !== "cancelled" && visitProblem(day, v)),
+  );
+export const callsText = (calls: number): string =>
+  calls === 0 ? "" : `Called ${calls === 1 ? "once" : `${calls} times`}, no answer`;
+
 export type Slot = { doctor_id: string; time: string };
 const HALF_HOURS = Array.from(
   { length: 16 },

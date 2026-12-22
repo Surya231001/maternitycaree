@@ -205,16 +205,19 @@ function Results({ d }: { d: Impact }) {
       </section>
 
       <section className="mt-9 border-t border-border pt-7">
-        <h2 className="text-2xl">Are we answering in time?</h2>
+        <h2 className="text-2xl">What you can see in the first weeks</h2>
+        <p className="mt-2 text-muted-foreground">
+          Births take months to show. These move within days.
+        </p>
         <dl className="mt-3 divide-y divide-border text-lg">
           {(
             [
+              ["Affected visits given a new time today", `${d.day_moved} of ${d.day_affected}`],
+              ["Mothers whose birth plan we know", `${d.plans_known} of ${d.plans_total}`],
               [
                 `Typical wait on an urgent report (target ${d.urgent_minutes} min)`,
                 d.urgent_median_minutes === null ? "None yet" : `${d.urgent_median_minutes} min`,
               ],
-              ["Visits today given a new time", `${d.day_moved} of ${d.day_visits}`],
-              ["Visit requests waiting", String(d.visits_waiting)],
               ["Calls and tasks past their date", `${d.tasks_overdue} of ${d.tasks_open}`],
             ] as const
           ).map(([label, n]) => (

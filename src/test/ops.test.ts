@@ -9,6 +9,7 @@ import {
   rupees,
   LEAVE_REASONS,
   OFFER,
+  mayArrive,
   sortStays,
   stillToDo,
   suggestSlots,
@@ -44,6 +45,7 @@ const visit = (
   state: "booked",
   offers: [],
   reason: "",
+  calls: 0,
   ...more,
 });
 const day = (over: Partial<Day> = {}): Day => ({
@@ -166,5 +168,38 @@ describe("results", () => {
     expect(stillToDo({ ...stay, plan: "elsewhere" }, 31, false)).toEqual([
       "ask about the baby’s checks",
     ]);
+  });
+  it("tells the front desk who may still walk in, but not mothers who cancelled or agreed a new time", () => {
+    const visit = (id: string, state: DayVisit["state"], doctor_id: string) => ({
+      id,
+      patient_id: null,
+      name: id,
+      phone_only: false,
+      kind: "visit",
+      doctor_id,
+      time: "11:30",
+      first_time: "11:30",
+      state,
+      offers: [],
+      reason: "",
+      calls: 0,
+    });
+    const day = {
+      date: "2026-12-22",
+      status: [
+        status("main", "clinic", "open"),
+        status("away", "doctor", "on_leave"),
+        status("free", "doctor", "available"),
+      ],
+      visits: [
+        visit("a", "booked", "away"),
+        visit("b", "offered", "away"),
+        visit("c", "cancelled", "away"),
+        { ...visit("f", "offered", "away"), reason: "You cancelled your earlier time" },
+        visit("d", "moved", "free"),
+        visit("e", "booked", "free"),
+      ],
+    };
+    expect(mayArrive(day).map((v) => v.id)).toEqual(["a", "b"]);
   });
 });

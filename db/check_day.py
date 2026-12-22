@@ -44,6 +44,10 @@ as_('ritu'); no('day_settle',id='day-ritu',doctor_id='doc-kiran',time='12:30'); 
 s=do('day_settle',id='day-ritu',doctor_id='doc-meera',time='14:00'); assert V(s,'day-ritu')['state']=='moved' and V(s,'day-ritu')['time']=='14:00'
 as_('neha'); s=do('day_settle',id='day-pooja',doctor_id='doc-kiran',time='12:00'); assert V(s,'day-pooja')['time']=='12:00'  # released
 no('day_settle',id='day-rehana',doctor_id='doc-kiran',time='12:00')
+# A call nobody answers is kept, and only the care team can record it.
+s=do('day_no_answer',id='day-rehana'); s=do('day_no_answer',id='day-rehana'); assert V(s,'day-rehana')['calls']==2 and V(s,'day-rehana')['state']=='booked'
+no('day_no_answer',id='day-grace')
+as_('sam'); no('day_no_answer',id='day-rehana')
 # A mother cancels; the care team sees it.
 as_('ritu'); no('day_cancel',id='day-ritu',text=''); do('day_cancel',id='day-ritu',text='I can’t get there'); s=as_('neha'); assert V(s,'day-ritu')['state']=='cancelled'
 no('stay_save',patient_id='ritu',plan='not_asked'); s=do('stay_save',patient_id='kavya',plan='elsewhere',text='Too far'); assert next(x for x in s['stays'] if x['patient_id']=='kavya')['plan']=='elsewhere'
@@ -54,7 +58,7 @@ s=do('stay_save',patient_id='kavya',plan='elsewhere',text='Too far'); assert k(s
 no('stay_save',patient_id='kavya',plan='here',after_birth='maybe')
 assert next(x for x in s['stays'] if x['patient_id']=='asha')['estimate_given'] is True
 # Results: counts only.
-r=rpc('cc_results',me); assert r['registered']==240 and r['delivered_here']==132 and r['left_reasons']=={'visit_changed':19,'no_follow_up':18,'no_answer':15,'parents_home':20,'referred':12,'cost':10,'family':6,'distance':4,'unknown':4} and r['day_moved']==1
+r=rpc('cc_results',me); assert r['registered']==240 and r['delivered_here']==132 and r['left_reasons']=={'visit_changed':19,'no_follow_up':18,'no_answer':15,'parents_home':20,'referred':12,'cost':10,'family':6,'distance':4,'unknown':4} and r['day_moved']==1 and r['day_affected']==5 and r['plans_total']==6 and r['plans_known']==4
 # Older actions still pass through, other visitors are untouched, reset restores.
 as_('asha'); do('set_contact',value='sms')
 s=as_('neha',other); assert V(s,'day-ritu')['state']=='booked' and s['day']['status'][2]['state']=='available'

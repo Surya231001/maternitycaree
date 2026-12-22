@@ -2,7 +2,7 @@ import { formatDay } from "@/domain/care-view";
 import { problems } from "@/domain/ops";
 import { useCare } from "./space";
 import { Section } from "./bits";
-import { StatusList, TodaysVisits } from "./DayBoard";
+import { MayArrive, StatusList, TodaysVisits } from "./DayBoard";
 
 /** Floor and operations manager. Keeps the hospital's day true; the care team acts on it. */
 export function FloorHome() {
@@ -21,6 +21,7 @@ export function FloorHome() {
             : `${count} ${count === 1 ? "visit needs" : "visits need"} the care team right now.`}
         </p>
       </section>
+      <MayArrive />
       <Section title="Clinics, doctors and theatres">
         <StatusList />
       </Section>

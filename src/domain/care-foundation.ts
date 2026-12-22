@@ -51,6 +51,8 @@ const dayVisitSchema = z.object({
   state: z.enum(["booked", "arrived", "cancelled", "offered", "moved"]),
   offers: z.array(slotSchema),
   reason: z.string(),
+  /** Calls to her about this visit that nobody answered. */
+  calls: z.number().default(0),
 });
 const daySchema = z.object({
   date: z.string(),
@@ -298,6 +300,7 @@ export const careWriteSchema = z.discriminatedUnion("action", [
     time: z.string().regex(/^\d{2}:\d{2}$/),
     text: z.string().trim().max(200).optional(),
   }),
+  z.object({ action: z.literal("day_no_answer"), id: id60 }),
   z.object({
     action: z.literal("day_cancel"),
     id: id60,
@@ -342,6 +345,9 @@ export const impactSchema = z.object({
   left_reasons: z.record(z.number()),
   day_visits: z.number(),
   day_moved: z.number(),
+  day_affected: z.number(),
+  plans_known: z.number(),
+  plans_total: z.number(),
   urgent_minutes: z.number(),
 });
 export type Impact = z.infer<typeof impactSchema>;

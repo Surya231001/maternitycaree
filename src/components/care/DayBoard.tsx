@@ -2,6 +2,9 @@ import { useState } from "react";
 import { Phone } from "lucide-react";
 import type { DayStatus, DayVisit } from "@/domain/care-foundation";
 import {
+  SHE_CANCELLED,
+  callsText,
+  mayArrive,
   STATE_LABEL,
   STATES,
   clock,
@@ -160,33 +163,73 @@ export function VisitsToSort() {
           action: "day_offer",
           id: v.id,
           offers: [parse(x["a"] ?? ""), parse(x["b"] ?? "")],
-          text: v.state === "cancelled" ? "You cancelled your earlier time" : why,
+          text: v.state === "cancelled" ? SHE_CANCELLED : why,
         });
         if (guided) window.scrollTo({ top: 0 });
       },
     };
   };
+  /** The messages go out together, so the team's time is left for the calls. */
+  const withApp = list.filter((x) => !x.visit.phone_only);
+  const offerAll: ActionSpec = {
+    title: `Offer new times to ${withApp.length} mothers`,
+    description: `${withApp.map((x) => x.visit.name).join(", ")}. Each gets two free times, one with her own doctor if there is one.`,
+    submit: `Send to ${withApp.length} mothers`,
+    fields: [],
+    run: async () => {
+      // One at a time, so two mothers are never offered the same slot.
+      let now = day;
+      for (const { visit, why } of withApp) {
+        const offers = suggestSlots(now, visit);
+        if (offers.length === 0) continue;
+        now = (
+          await change({
+            action: "day_offer",
+            id: visit.id,
+            offers,
+            text: visit.state === "cancelled" ? SHE_CANCELLED : why,
+          })
+        ).day;
+      }
+    },
+  };
   const settle = (v: DayVisit, why: string): ActionSpec => ({
     title: `Call ${v.name}`,
-    description: "She has no smartphone. Agree a time on the call, then save it here.",
-    submit: "Save the time she chose",
+    description: "If nobody answers, save that too. The front desk will then expect her.",
+    submit: "Save",
     fields: [
+      {
+        name: "result",
+        label: "What happened?",
+        type: "select",
+        required: true,
+        initial: "chose",
+        options: [
+          { value: "chose", label: "She chose a time" },
+          { value: "none", label: "No answer" },
+        ],
+      },
       {
         name: "a",
         label: "Time she chose",
         type: "select",
-        required: true,
+        required: choices(v).length > 0,
         initial: pick(suggestSlots(day, v)[0]),
         options: choices(v),
       },
     ],
+    check: (x) => (x["result"] === "chose" && !x["a"] ? "Choose her time." : undefined),
     run: (x) =>
-      change({
-        action: "day_settle",
-        id: v.id,
-        ...parse(x["a"] ?? ""),
-        ...(v.state === "cancelled" ? {} : { text: why }),
-      }),
+      change(
+        x["result"] === "none"
+          ? { action: "day_no_answer", id: v.id }
+          : {
+              action: "day_settle",
+              id: v.id,
+              ...parse(x["a"] ?? ""),
+              ...(v.state === "cancelled" ? {} : { text: why }),
+            },
+      ),
   });
   // In the story, the mother the visitor will follow comes first.
   const ordered = guided
@@ -200,31 +243,42 @@ export function VisitsToSort() {
         {list.length === 0 ? (
           <EmptyNote>Every visit today has a doctor and an open clinic.</EmptyNote>
         ) : (
-          <ul className="grid gap-3">
-            {ordered.map(({ visit: v, why }) => (
-              <li key={v.id} className="rounded-2xl border border-border bg-card p-4">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <h3 className="font-sans text-lg font-semibold">
-                    {clock(v.time)}, {v.name}
-                  </h3>
-                  {v.phone_only && <Pill tone="quiet">No smartphone</Pill>}
-                </div>
-                <p className="text-muted-foreground">
-                  {v.kind} · {doctor(v.doctor_id)}
-                </p>
-                <p className="mt-1">{why}.</p>
-                {(!guided || v.id === "day-ritu") && (
-                  <button
-                    className="care-button care-button-primary mt-3"
-                    onClick={() => setSpec(v.phone_only ? settle(v, why) : offer(v, why))}
-                  >
-                    {v.phone_only && <Phone size={16} aria-hidden="true" />}
-                    {v.phone_only ? "Call her" : "Offer new times"}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
+          <>
+            {!guided && withApp.length > 1 && (
+              <button
+                className="care-button care-button-primary mb-4"
+                onClick={() => setSpec(offerAll)}
+              >
+                Offer new times to {withApp.length} mothers with the app
+              </button>
+            )}
+            <ul className="grid gap-3">
+              {ordered.map(({ visit: v, why }) => (
+                <li key={v.id} className="rounded-2xl border border-border bg-card p-4">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <h3 className="font-sans text-lg font-semibold">
+                      {clock(v.time)}, {v.name}
+                    </h3>
+                    {v.phone_only && <Pill tone="quiet">No smartphone</Pill>}
+                  </div>
+                  <p className="text-muted-foreground">
+                    {v.kind} · {doctor(v.doctor_id)}
+                  </p>
+                  <p className="mt-1">{why}.</p>
+                  {v.calls > 0 && <p className="mt-1 font-semibold">{callsText(v.calls)}.</p>}
+                  {(!guided || v.id === "day-ritu") && (
+                    <button
+                      className="care-button care-button-primary mt-3"
+                      onClick={() => setSpec(v.phone_only ? settle(v, why) : offer(v, why))}
+                    >
+                      {v.phone_only && <Phone size={16} aria-hidden="true" />}
+                      {v.phone_only ? "Call her" : "Offer new times"}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </Section>
       {waiting.length > 0 && (
@@ -234,17 +288,13 @@ export function VisitsToSort() {
               <li key={v.id} className="py-3">
                 <p className="font-semibold">{v.name}</p>
                 <p className="text-muted-foreground">Offered {v.offers.map(label).join(" or ")}</p>
+                {v.calls > 0 && <p className="font-semibold">{callsText(v.calls)}.</p>}
                 {!guided && (
                   <button
                     className="min-h-11 font-semibold text-primary underline"
-                    onClick={() =>
-                      setSpec({
-                        ...settle(v, v.reason),
-                        description: "If she calls instead, save the time she chose here.",
-                      })
-                    }
+                    onClick={() => setSpec(settle(v, v.reason))}
                   >
-                    She called and chose
+                    No reply? Call her
                   </button>
                 )}
               </li>
@@ -264,6 +314,32 @@ const VISIT_STATE: Record<DayVisit["state"], string> = {
   offered: "Choosing a time",
   moved: "Moved",
 };
+/** For the front desk: who may walk in for a visit that can't go ahead. */
+export function MayArrive() {
+  const { space: s } = useCare();
+  const list = mayArrive(s.day);
+  if (list.length === 0) return null;
+  return (
+    <Section title={`May arrive without knowing (${list.length})`}>
+      <p className="mb-3 text-muted-foreground">
+        If one of them walks in, seat her and call the care team. Don’t send her home.
+      </p>
+      <ul className="divide-y divide-border">
+        {list.map((v) => (
+          <li key={v.id} className="py-3">
+            <p className="font-semibold">
+              {clock(v.time)}, {v.name}
+            </p>
+            <p className="text-muted-foreground">
+              {callsText(v.calls) ||
+                (v.state === "offered" ? "Has two times to choose from" : "Not told yet")}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
 export function TodaysVisits() {
   const { space: s } = useCare();
   return (
