@@ -19,7 +19,7 @@ import { EmptyNote, Pill, Section } from "./bits";
 import { ActionDialog, type ActionSpec } from "./ActionDialog";
 import { StatusList, TodaysVisits, VisitsToSort } from "./DayBoard";
 import { BirthPlans } from "./BirthPlans";
-import { problems } from "@/domain/ops";
+import { laterDays, problems } from "@/domain/ops";
 import { AT, useStory } from "@/lib/story";
 
 const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -161,7 +161,10 @@ function FollowUps() {
         type: "date",
         required: true,
         min: today,
-        initial: action === "visit_confirm" && visitDay(v) >= today ? visitDay(v) : "",
+        initial:
+          action === "visit_confirm" && visitDay(v) >= today
+            ? visitDay(v)
+            : (laterDays(today, field(v, "book_by"))[0] ?? ""),
       },
       { name: "time", label: "Time", type: "time", required: true, initial: "10:00" },
       {
@@ -175,7 +178,10 @@ function FollowUps() {
     check: (x) => {
       const d = x["date"] ?? "";
       const t = x["time"] ?? "";
+      const last = field(v, "book_by");
       if (d < today) return "Choose today or a later date.";
+      if (last && d > last)
+        return `Too late for her stage. Choose ${formatDay(last)} or earlier. Only a doctor can agree to wait longer.`;
       if (isSunday(d)) return "The clinic is closed on Sundays.";
       if (
         t < field(s.clinic, "opening_time").slice(0, 5) ||
@@ -299,6 +305,11 @@ function FollowUps() {
                   : formatDay(visitDay(r))
               }`}
         </p>
+        {i.kind === "visit" && status === "missed" && field(r, "book_by") && (
+          <p className="mt-1 font-semibold">
+            See her by {formatDay(field(r, "book_by"))}. Only a doctor can agree to wait longer.
+          </p>
+        )}
         {field(r, "location") && (
           <p className="text-sm text-muted-foreground">{field(r, "location")}</p>
         )}

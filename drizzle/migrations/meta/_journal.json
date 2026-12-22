@@ -134,6 +134,20 @@
       "when": 1797952005000,
       "tag": "0018_care_on_time_and_hold_expiry",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797952065000,
+      "tag": "0019_care_safe_to_move",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797952125000,
+      "tag": "0020_care_safe_to_rebook",
+      "breakpoints": true
     }
   ]
 }

@@ -115,6 +115,15 @@ function Results({ d }: { d: Impact }) {
           of mothers who registered gave birth here: {d.delivered_here} of {d.registered}.
         </span>
       </p>
+      {(d.left_reasons["referred"] ?? 0) > 0 && (
+        <p className="mt-1 text-lg">
+          Without the {d.left_reasons["referred"]} sent to a bigger hospital for safety, it is{" "}
+          {Math.round(
+            (d.delivered_here / (d.registered - (d.left_reasons["referred"] ?? 0))) * 100,
+          )}
+          %.
+        </p>
+      )}
       <p className="mt-1 text-muted-foreground">Invented numbers, six months, no patient names.</p>
 
       <section className="mt-9 border-t border-border pt-7">
@@ -209,14 +218,45 @@ function Results({ d }: { d: Impact }) {
         <p className="mt-2 text-muted-foreground">
           Births take months to show. These move within days.
         </p>
-        <dl className="mt-3 divide-y divide-border text-lg">
+        <p className="mt-5 text-lg">
+          <span className="font-display text-4xl text-primary">
+            {d.mothers_current} of {d.mothers_counted}
+          </span>
+          <span className="mt-1 block">
+            mothers in care now are up to date with every visit, scan and test.
+          </span>
+        </p>
+        <ul className="mt-2 list-disc pl-5 text-lg">
+          {d.mothers_overdue > 0 && (
+            <li>
+              {d.mothers_overdue === 1
+                ? `1 has missed care${d.mothers_behind_late === 1 ? ", and she is in the last month of pregnancy" : ""}.`
+                : `${d.mothers_overdue} have missed care. ${d.mothers_behind_late} of them are in the last month of pregnancy.`}
+            </li>
+          )}
+          {d.mothers_no_plan > 0 && (
+            <li>
+              {d.mothers_no_plan} registered over a week ago and still{" "}
+              {d.mothers_no_plan === 1 ? "has" : "have"} no approved plan.
+            </li>
+          )}
+          {d.exits_loss + d.exits_referred > 0 && (
+            <li>
+              Not counted:{" "}
+              {[
+                d.exits_loss > 0 && `${d.exits_loss} after a pregnancy loss`,
+                d.exits_referred > 0 && `${d.exits_referred} sent to a bigger hospital for safety`,
+              ]
+                .filter(Boolean)
+                .join(", ")}
+              .
+            </li>
+          )}
+        </ul>
+        <dl className="mt-5 divide-y divide-border text-lg">
           {(
             [
-              [
-                "Planned care done within a week of its date",
-                `${d.steps_on_time} of ${d.steps_due}`,
-              ],
-              ["Mothers with care overdue now", `${d.mothers_overdue} of ${d.mothers_planned}`],
+              ["Visits, scans and tests done on time", `${d.steps_on_time} of ${d.steps_due}`],
               ["Planned care taken off the list", String(d.steps_removed)],
               ["Affected visits given a new time today", `${d.day_moved} of ${d.day_affected}`],
               ["Mothers whose birth plan we know", `${d.plans_known} of ${d.plans_total}`],
@@ -233,6 +273,11 @@ function Results({ d }: { d: Impact }) {
             </div>
           ))}
         </dl>
+        <p className="mt-3 text-muted-foreground">
+          On time means at most 7 days late before 28 weeks, 3 days from 28 weeks and 2 days from 36
+          weeks. A scan or test must be done before its window closes. The hospital’s doctors set
+          the final limits.
+        </p>
       </section>
     </>
   );

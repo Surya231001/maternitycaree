@@ -53,6 +53,27 @@ export const problems = (day: Day) =>
     return why ? [{ visit, why }] : [];
   });
 
+/** The mother who can't be moved to another day comes first, so she gets the soonest time. */
+export const urgentFirst = <T extends { visit: DayVisit }>(list: T[]): T[] =>
+  [...list].sort((a, b) => Number(b.visit.see_today !== "") - Number(a.visit.see_today !== ""));
+/** Days a visit can move to, from tomorrow up to `last`. Sundays are left out. */
+export const laterDays = (today: string, last: string | null | undefined): string[] => {
+  const days: string[] = [];
+  if (!last) return days;
+  const at = new Date(`${today}T00:00:00Z`);
+  for (;;) {
+    at.setUTCDate(at.getUTCDate() + 1);
+    const day = at.toISOString().slice(0, 10);
+    if (day > last) return days;
+    if (at.getUTCDay() !== 0) days.push(day);
+  }
+};
+/** How long the care team waits for a doctor before asking her to come in. */
+export const DOCTOR_MINUTES = 15;
+/** Said on every message and call that changes a visit. The hospital's doctors must approve these words. */
+export const DANGER_SIGNS =
+  "If you have bleeding, a bad headache, blurred vision, strong tummy pain, fever, trouble breathing or leaking water, or your baby moves less, don’t wait for your visit. Come to the hospital now or call 112.";
+
 /** Kept with the visit when she cancelled first, so nobody expects her at the old time. */
 export const SHE_CANCELLED = "You cancelled your earlier time";
 /** Mothers who may still arrive for a visit that can't go ahead, because nobody has settled it with them. */
@@ -60,6 +81,7 @@ export const mayArrive = (day: Day): DayVisit[] =>
   day.visits.filter(
     (v) =>
       (v.state === "offered" && v.reason !== SHE_CANCELLED) ||
+      ["asked", "come_now", "can_wait", "coming"].includes(v.state) ||
       (v.state !== "cancelled" && visitProblem(day, v)),
   );
 export const callsText = (calls: number): string =>
@@ -90,9 +112,9 @@ export const freeSlots = (day: Day, visit: DayVisit, now = new Date()): Slot[] =
           ? stillHeld(v, now)
             ? v.offers.map((o) => o.doctor_id + o.time)
             : []
-          : v.state === "cancelled"
-            ? []
-            : [v.doctor_id + v.time],
+          : ["booked", "arrived", "moved"].includes(v.state)
+            ? [v.doctor_id + v.time]
+            : [],
       ),
   );
   const all = day.status
@@ -138,6 +160,7 @@ export const offerMessage = (day: Day, visit: DayVisit): string => {
     "Which time suits you?",
     ...times,
     "Reply with the number.",
+    DANGER_SIGNS,
   ].join("\n");
 };
 
@@ -191,7 +214,7 @@ const PLAN_ORDER: Record<string, number> = { unsure: 0, not_asked: 1, here: 2, e
 export const visitsChanged = (day: Day): Set<string> =>
   new Set(
     day.visits
-      .filter((v) => ["cancelled", "offered", "moved"].includes(v.state) || visitProblem(day, v))
+      .filter((v) => !["booked", "arrived"].includes(v.state) || visitProblem(day, v))
       .flatMap((v) => (v.patient_id ? [v.patient_id] : [])),
   );
 const undecided = (plan: string) => plan === "unsure" || plan === "not_asked";

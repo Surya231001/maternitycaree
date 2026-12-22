@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { clock } from "@/domain/ops";
+import { DANGER_SIGNS, clock } from "@/domain/ops";
+import { formatDay } from "@/domain/care-view";
 import { useCare } from "./space";
 import { ActionDialog, type ActionSpec } from "./ActionDialog";
 
@@ -64,6 +65,23 @@ export function DayVisitCard({ guided }: { guided: boolean }) {
           <h2 className="text-2xl">Your visit today is cancelled</h2>
           <p className="mt-2 text-lg">Your care team will offer you new times here.</p>
         </>
+      ) : ["asked", "come_now", "can_wait"].includes(v.state) ? (
+        <>
+          <h2 className="text-2xl">A doctor is deciding when to see you</h2>
+          <p className="mt-2 text-lg">
+            Your care team will call you shortly. Keep your phone near.
+          </p>
+        </>
+      ) : v.state === "coming" ? (
+        <>
+          <h2 className="text-2xl">Please come in now</h2>
+          <p className="mt-2 text-lg">The front desk is expecting you.</p>
+        </>
+      ) : v.state === "later" ? (
+        <>
+          <h2 className="text-2xl">Your visit is now on {formatDay(v.later_on ?? "")}</h2>
+          <p className="mt-2 text-lg">Your care team will call you with the time.</p>
+        </>
       ) : (
         <>
           <h2 className="text-2xl">
@@ -79,6 +97,9 @@ export function DayVisitCard({ guided }: { guided: boolean }) {
             </button>
           )}
         </>
+      )}
+      {!guided && !["booked", "arrived"].includes(v.state) && (
+        <p className="mt-4">{DANGER_SIGNS}</p>
       )}
       {failed && (
         <p role="alert" className="mt-3 text-destructive">

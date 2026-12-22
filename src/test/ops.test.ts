@@ -11,6 +11,9 @@ import {
   OFFER,
   mayArrive,
   offerMessage,
+  laterDays,
+  urgentFirst,
+  DANGER_SIGNS,
   sortStays,
   stillToDo,
   suggestSlots,
@@ -47,6 +50,7 @@ const visit = (
   offers: [],
   reason: "",
   calls: 0,
+  see_today: "",
   ...more,
 });
 const day = (over: Partial<Day> = {}): Day => ({
@@ -184,6 +188,7 @@ describe("results", () => {
       offers: [],
       reason: "",
       calls: 0,
+      see_today: "",
     });
     const day = {
       date: "2026-12-22",
@@ -229,5 +234,22 @@ describe("results", () => {
     expect(text).toContain("Hello Pooja.");
     expect(text).toContain("please don’t travel for your 11:30 am visit yet");
     expect(text).toContain("1: 12:00 pm with kiran");
+    expect(text).toContain(DANGER_SIGNS);
+  });
+  it("puts a mother who can't be moved first, and gives her time away only once a doctor has it", () => {
+    const list = [
+      { visit: visit("a", "k", "10:00") },
+      { visit: visit("b", "k", "12:00", { see_today: "36 weeks or more" }) },
+    ];
+    expect(urgentFirst(list).map((x) => x.visit.id)).toEqual(["b", "a"]);
+    const asked = visit("x", "k", "13:00", { state: "asked" });
+    const d = day({ visits: [asked, visit("c", "k", "12:00")] });
+    expect(problems(d)).toEqual([]);
+    expect(mayArrive(d).map((v) => v.id)).toEqual(["x"]);
+    expect(freeSlots(d, d.visits[1]!).map((s) => s.doctor_id + s.time)).toContain("k13:00");
+  });
+  it("lists the days a visit can move to, without Sundays, and none when a doctor must decide", () => {
+    expect(laterDays("2026-12-25", "2026-12-28")).toEqual(["2026-12-26", "2026-12-28"]);
+    expect(laterDays("2026-12-25", null)).toEqual([]);
   });
 });

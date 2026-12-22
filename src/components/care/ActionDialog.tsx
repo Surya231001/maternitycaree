@@ -20,6 +20,8 @@ export type ActionField = {
   options?: { value: string; label: string }[];
   initial?: string;
   min?: string;
+  /** Shown and checked only when this is true for the values so far. */
+  when?: (values: Record<string, string>) => boolean;
 };
 export type ActionSpec = {
   title: string;
@@ -43,7 +45,9 @@ export function ActionDialog({ spec, onClose }: { spec: ActionSpec | null; onClo
   if (!spec) return null;
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const missing = spec.fields.find((f) => f.required && !(values[f.name] ?? "").trim());
+    const missing = spec.fields.find(
+      (f) => f.required && (f.when?.(values) ?? true) && !(values[f.name] ?? "").trim(),
+    );
     const issue = missing ? `${missing.label} is needed.` : spec.check?.(values);
     if (issue) return setProblem(issue);
     setBusy(true);
@@ -64,6 +68,7 @@ export function ActionDialog({ spec, onClose }: { spec: ActionSpec | null; onClo
         <DialogDescription>{spec.description}</DialogDescription>
         <form onSubmit={submit} className="grid gap-4" noValidate>
           {spec.fields.map((f) => {
+            if (f.when && !f.when(values)) return null;
             const id = `action-${f.name}`;
             const set = (value: string) => setValues((v) => ({ ...v, [f.name]: value }));
             return (

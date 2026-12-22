@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Phone } from "lucide-react";
 import type { DayStatus, DayVisit } from "@/domain/care-foundation";
 import {
+  DANGER_SIGNS,
+  DOCTOR_MINUTES,
   SHE_CANCELLED,
   callsText,
   mayArrive,
@@ -12,13 +14,15 @@ import {
   heldUntil,
   offerMessage,
   isGood,
+  laterDays,
   needsUntil,
   problems,
   stateText,
   suggestSlots,
+  urgentFirst,
   type Slot,
 } from "@/domain/ops";
-import { formatTime } from "@/domain/care-view";
+import { formatDay, formatTime } from "@/domain/care-view";
 import { AT, useStory } from "@/lib/story";
 import { cn } from "@/lib/utils";
 import { useCare } from "./space";
@@ -130,7 +134,8 @@ export function VisitsToSort() {
   const day = s.day;
   const doctor = (id: string) => day.status.find((x) => x.id === id)?.name ?? "";
   const label = (o: Slot) => `${clock(o.time)} with ${doctor(o.doctor_id)}`;
-  const list = problems(day);
+  const list = urgentFirst(problems(day));
+  const asked = day.visits.filter((v) => ["asked", "come_now", "can_wait"].includes(v.state));
   const waiting = day.visits.filter((v) => v.state === "offered");
 
   const choices = (v: DayVisit) =>
@@ -173,7 +178,7 @@ export function VisitsToSort() {
     };
   };
   /** The messages go out together, so the team's time is left for the calls. */
-  const withApp = list.filter((x) => !x.visit.phone_only);
+  const withApp = list.filter((x) => !x.visit.phone_only && suggestSlots(day, x.visit).length > 0);
   const offerAll: ActionSpec = {
     title: `Offer new times to ${withApp.length} mothers`,
     description: `${withApp.map((x) => x.visit.name).join(", ")}. Each gets two free times, one with her own doctor if there is one.`,
@@ -212,9 +217,13 @@ export function VisitsToSort() {
       ? `Both times are held until ${clock(formatTime(until.toISOString()))}.`
       : "The times are no longer held. Call her.";
   };
+  const days = (v: DayVisit) =>
+    laterDays(day.date, v.move_by).map((value) => ({ value, label: formatDay(value) }));
+  /** The care team is not medical: anything unusual goes to a doctor, and nobody guesses. */
   const settle = (v: DayVisit, why: string): ActionSpec => ({
     title: v.state === "offered" ? `${v.name}’s answer` : `Call ${v.name}`,
-    description: "If nobody answers, save that too. The front desk will then expect her.",
+    description:
+      "First ask how she feels. If anything is wrong, choose She feels unwell, and a doctor decides.",
     submit: "Save",
     fields: [
       {
@@ -222,9 +231,13 @@ export function VisitsToSort() {
         label: "What happened?",
         type: "select",
         required: true,
-        initial: "chose",
+        initial: choices(v).length > 0 ? "chose" : days(v).length > 0 ? "later" : "ask",
         options: [
-          { value: "chose", label: "She chose a time" },
+          ...(choices(v).length > 0 ? [{ value: "chose", label: "She chose a time today" }] : []),
+          ...(days(v).length > 0
+            ? [{ value: "later", label: "She needs another day" }]
+            : [{ value: "ask", label: "She can’t come today. Ask a doctor" }]),
+          { value: "unwell", label: "She feels unwell. Ask a doctor" },
           { value: "none", label: "No answer" },
         ],
       },
@@ -232,23 +245,67 @@ export function VisitsToSort() {
         name: "a",
         label: "Time she chose",
         type: "select",
-        required: choices(v).length > 0,
+        required: true,
         initial: pick(suggestSlots(day, v)[0]),
         options: choices(v),
+        when: (x) => x["result"] === "chose",
+      },
+      {
+        name: "date",
+        label: "Which day?",
+        type: "select",
+        required: true,
+        initial: days(v)[0]?.value ?? "",
+        options: days(v),
+        when: (x) => x["result"] === "later",
       },
     ],
-    check: (x) => (x["result"] === "chose" && !x["a"] ? "Choose her time." : undefined),
     run: (x) =>
       change(
         x["result"] === "none"
           ? { action: "day_no_answer", id: v.id }
-          : {
-              action: "day_settle",
-              id: v.id,
-              ...parse(x["a"] ?? ""),
-              ...(v.state === "cancelled" ? {} : { text: why }),
-            },
+          : x["result"] === "unwell"
+            ? { action: "day_ask", id: v.id, text: "She said she feels unwell", unwell: true }
+            : x["result"] === "ask"
+              ? { action: "day_ask", id: v.id, text: "She can’t come at any time left today" }
+              : x["result"] === "later"
+                ? { action: "day_later", id: v.id, date: x["date"] ?? "", text: why }
+                : {
+                    action: "day_settle",
+                    id: v.id,
+                    ...parse(x["a"] ?? ""),
+                    ...(v.state === "cancelled" ? {} : { text: why }),
+                  },
       ),
+  });
+  const byPhone = (v: DayVisit) => v.phone_only || choices(v).length < 2;
+  const askedText = (v: DayVisit) => {
+    const until = new Date(new Date(v.asked_at ?? Date.now()).getTime() + DOCTOR_MINUTES * 60_000);
+    return until > new Date()
+      ? `Waiting for a doctor. No answer by ${clock(formatTime(until.toISOString()))}? Ask her to come in.`
+      : "No doctor has answered. Ask her to come in now.";
+  };
+  const tell = (v: DayVisit): ActionSpec => ({
+    title: `Call ${v.name}`,
+    description:
+      v.state === "can_wait"
+        ? `Tell her the new day is ${formatDay(v.later_on ?? "")}. Then read this to her: ${DANGER_SIGNS}`
+        : "Ask her to come in now. The front desk will expect her. If she can’t travel or is very unwell, tell her to call 112.",
+    submit: "Save",
+    fields: [
+      {
+        name: "result",
+        label: "What happened?",
+        type: "select",
+        required: true,
+        initial: "told",
+        options: [
+          { value: "told", label: "I told her" },
+          { value: "none", label: "No answer" },
+        ],
+      },
+    ],
+    run: (x) => change({ action: x["result"] === "none" ? "day_no_answer" : "day_told", id: v.id }),
   });
   // In the story, the mother the visitor will follow comes first.
   const ordered = guided
@@ -279,19 +336,25 @@ export function VisitsToSort() {
                       {clock(v.time)}, {v.name}
                     </h3>
                     {v.phone_only && <Pill tone="quiet">No smartphone</Pill>}
+                    {v.see_today && <Pill tone="coral">See today</Pill>}
                   </div>
                   <p className="text-muted-foreground">
                     {v.kind} · {doctor(v.doctor_id)}
                   </p>
                   <p className="mt-1">{why}.</p>
+                  {v.see_today && (
+                    <p className="mt-1">
+                      {v.see_today}. Only a doctor can move her to another day.
+                    </p>
+                  )}
                   {v.calls > 0 && <p className="mt-1 font-semibold">{callsText(v.calls)}.</p>}
                   {(!guided || v.id === "day-ritu") && (
                     <button
                       className="care-button care-button-primary mt-3"
-                      onClick={() => setSpec(v.phone_only ? settle(v, why) : offer(v, why))}
+                      onClick={() => setSpec(byPhone(v) ? settle(v, why) : offer(v, why))}
                     >
-                      {v.phone_only && <Phone size={16} aria-hidden="true" />}
-                      {v.phone_only ? "Call her" : "Offer new times"}
+                      {byPhone(v) && <Phone size={16} aria-hidden="true" />}
+                      {byPhone(v) ? "Call her" : "Offer new times"}
                     </button>
                   )}
                 </li>
@@ -300,6 +363,35 @@ export function VisitsToSort() {
           </>
         )}
       </Section>
+      {asked.length > 0 && (
+        <Section title={`With a doctor (${asked.length})`}>
+          <ul className="divide-y divide-border">
+            {asked.map((v) => (
+              <li key={v.id} className="py-3">
+                <p className="font-semibold">
+                  {clock(v.time)}, {v.name}
+                </p>
+                <p className="text-muted-foreground">{v.reason}</p>
+                {v.calls > 0 && <p className="font-semibold">{callsText(v.calls)}.</p>}
+                <p>
+                  {v.state === "asked"
+                    ? askedText(v)
+                    : v.state === "come_now"
+                      ? `${v.decided_by ?? "The doctor"} says: come in now.`
+                      : `${v.decided_by ?? "The doctor"} says to see her on ${formatDay(v.later_on ?? "")}.`}
+                </p>
+                <button
+                  className="care-button care-button-primary mt-3"
+                  onClick={() => setSpec(tell(v))}
+                >
+                  <Phone size={16} aria-hidden="true" />
+                  {v.state === "can_wait" ? "Call her" : "Ask her to come in"}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
       {waiting.length > 0 && (
         <Section title={`Waiting for her to choose (${waiting.length})`}>
           <ul className="divide-y divide-border">
@@ -343,6 +435,11 @@ const VISIT_STATE: Record<DayVisit["state"], string> = {
   cancelled: "Cancelled",
   offered: "Choosing a time",
   moved: "Moved",
+  asked: "With a doctor",
+  come_now: "Come in now",
+  can_wait: "With a doctor",
+  coming: "Coming in now",
+  later: "Another day",
 };
 /** For the front desk: who may walk in for a visit that can't go ahead. */
 export function MayArrive() {
@@ -362,7 +459,13 @@ export function MayArrive() {
             </p>
             <p className="text-muted-foreground">
               {callsText(v.calls) ||
-                (v.state === "offered" ? "Has two times to choose from" : "Not told yet")}
+                (v.state === "offered"
+                  ? "Has two times to choose from"
+                  : v.state === "coming" || v.state === "come_now"
+                    ? "Coming in now. A nurse or doctor must see her first"
+                    : v.state === "asked"
+                      ? "A doctor is deciding when to see her"
+                      : "Not told yet")}
             </p>
           </li>
         ))}

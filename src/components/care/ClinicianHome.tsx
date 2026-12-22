@@ -24,7 +24,8 @@ import { EmptyNote, Pill, Section } from "./bits";
 import { ClinicalPicture, PatientQuestions, PlanChange, ReportEvidence } from "./ClinicalPicture";
 import { ActionDialog, type ActionSpec } from "./ActionDialog";
 import { useStatusChange } from "./DayBoard";
-import { clock, problems, stateText } from "@/domain/ops";
+import { clock, laterDays, problems, stateText } from "@/domain/ops";
+import type { DayVisit } from "@/domain/care-foundation";
 import { Input } from "@/components/ui/input";
 
 const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -64,6 +65,48 @@ export function ClinicianHome() {
     .filter((p) => p.role === "patient" && s.assigned_ids.includes(p.id))
     .filter((p) => p.name.toLowerCase().includes(query.trim().toLowerCase()));
 
+  const myVisits = s.day.visits.filter(
+    (v) => v.doctor_id === mine?.id && ["booked", "arrived", "offered", "moved"].includes(v.state),
+  );
+  const toDecide = s.day.visits.filter((v) => v.state === "asked");
+  const week = () => {
+    const end = new Date(`${s.day.date}T00:00:00Z`);
+    end.setUTCDate(end.getUTCDate() + 7);
+    return laterDays(s.day.date, end.toISOString().slice(0, 10));
+  };
+  const decide = (v: DayVisit): ActionSpec => ({
+    title: `When should ${v.name} be seen?`,
+    description: "The care team calls her with your answer. Your name is kept with it.",
+    submit: "Save",
+    fields: [
+      {
+        name: "decision",
+        label: "Your decision",
+        type: "select",
+        required: true,
+        initial: "now",
+        options: [
+          { value: "now", label: "Come in now" },
+          { value: "wait", label: "Safe to wait for another day" },
+        ],
+      },
+      {
+        name: "date",
+        label: "See her on",
+        type: "select",
+        required: true,
+        initial: week()[0] ?? "",
+        options: week().map((value) => ({ value, label: formatDay(value) })),
+        when: (x) => x["decision"] === "wait",
+      },
+    ],
+    run: (x) =>
+      change(
+        x["decision"] === "wait"
+          ? { action: "day_decide", id: v.id, decision: "wait", date: x["date"] ?? "" }
+          : { action: "day_decide", id: v.id, decision: "now" },
+      ),
+  });
   const outcome = (a: CareRow): ActionSpec => ({
     title: `Reply to ${name(field(a, "patient_id"))}`,
     description: "She sees this in the app straight away.",
@@ -209,13 +252,9 @@ export function ClinicianHome() {
                 need to call anyone.
               </p>
             ) : (
-              s.day.visits.length > 0 && (
+              myVisits.length > 0 && (
                 <p className="mt-1 text-muted-foreground">
-                  Your visits today:{" "}
-                  {s.day.visits
-                    .filter((v) => v.state !== "cancelled")
-                    .map((v) => clock(v.time))
-                    .join(", ")}
+                  Your visits today: {myVisits.map((v) => clock(v.time)).join(", ")}
                 </p>
               )
             )}
@@ -269,6 +308,28 @@ export function ClinicianHome() {
 
       {tab === "queue" && !guided && (
         <>
+          {toDecide.length > 0 && (
+            <Section title={`Can this visit wait? (${toDecide.length})`}>
+              <ul className="grid gap-3">
+                {toDecide.map((v) => (
+                  <li key={v.id} className="rounded-2xl border border-destructive/60 bg-card p-4">
+                    <h3 className="font-sans text-lg font-semibold">
+                      {clock(v.time)}, {v.name}
+                    </h3>
+                    <p className="text-muted-foreground">{v.kind}</p>
+                    <p className="mt-1">{v.reason}.</p>
+                    {v.see_today && v.see_today !== v.reason && <p>{v.see_today}.</p>}
+                    <button
+                      className="care-button care-button-primary mt-3"
+                      onClick={() => setSpec(decide(v))}
+                    >
+                      Decide
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
           <Section title={`Waiting for a reply (${open.length})`}>
             {open.length === 0 ? (
               <EmptyNote>No reports are waiting.</EmptyNote>
