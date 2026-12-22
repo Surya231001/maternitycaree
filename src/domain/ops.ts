@@ -109,6 +109,8 @@ export const LEAVE_REASONS = [
   "A visit was cancelled or moved",
   "She couldn’t reach us",
   "Going to her parents’ home",
+  "Her doctor advised a bigger hospital",
+  "Her family prefers another hospital",
   "Cost",
   "Too far",
   "Something else",
@@ -140,7 +142,9 @@ export const REASONS: { id: string; label: string; ours: boolean }[] = [
   { id: "no_follow_up", label: "She missed a visit and nobody called", ours: true },
   { id: "no_answer", label: "She called and couldn’t reach us", ours: true },
   { id: "parents_home", label: "Went to her parents’ home for the birth", ours: false },
+  { id: "referred", label: "Sent to a bigger hospital for safety", ours: false },
   { id: "cost", label: "Cost", ours: false },
+  { id: "family", label: "Her family chose another hospital", ours: false },
   { id: "distance", label: "Too far", ours: false },
   { id: "unknown", label: "We don’t know", ours: false },
 ];
