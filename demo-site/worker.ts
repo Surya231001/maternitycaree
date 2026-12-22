@@ -31,7 +31,7 @@ const newToken = () =>
 
 async function handle(name: string, data: Record<string, unknown>, cookie: string | null) {
   const token = cookie ?? newToken();
-  const read = () => rpc("cc_health", { p_token: token, p_action: "read" });
+  const read = () => rpc("cc_ops", { p_token: token, p_action: "read" });
   const open = async () => {
     try {
       return careSpaceSchema.parse(await read());
@@ -47,7 +47,7 @@ async function handle(name: string, data: Record<string, unknown>, cookie: strin
       const problem = visitDateProblem(String(payload.date), istDate(new Date()));
       if (problem) throw new Shown(problem);
     }
-    const saved = await rpc("cc_health", { p_token: token, p_action: action, p_payload: payload });
+    const saved = await rpc("cc_ops", { p_token: token, p_action: action, p_payload: payload });
     return { token, result: careSpaceSchema.parse(saved) };
   }
   const space = await open();
@@ -69,7 +69,7 @@ async function handle(name: string, data: Record<string, unknown>, cookie: strin
     return { token, result: careSpaceSchema.parse(await read()) };
   }
   if (name === "impact")
-    return { token, result: impactSchema.parse(await rpc("cc_impact", { p_token: token })) };
+    return { token, result: impactSchema.parse(await rpc("cc_results", { p_token: token })) };
   throw new Shown("Not available.");
 }
 

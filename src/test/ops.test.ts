@@ -1,0 +1,138 @@
+import { describe, expect, it } from "vitest";
+import type { Day, DayVisit } from "@/domain/care-foundation";
+import {
+  clock,
+  estimate,
+  freeSlots,
+  lostToUs,
+  problems,
+  rupees,
+  sortStays,
+  suggestSlots,
+} from "@/domain/ops";
+
+const status = (id: string, kind: "clinic" | "doctor", state: string, more = {}) => ({
+  id,
+  kind,
+  name: id,
+  staff_id: null,
+  place_id: kind === "doctor" ? "main" : null,
+  state,
+  until: null,
+  note: "",
+  updated_by: null,
+  updated_at: null,
+  ...more,
+});
+const visit = (
+  id: string,
+  doctor_id: string,
+  time: string,
+  more: Partial<DayVisit> = {},
+): DayVisit => ({
+  id,
+  patient_id: null,
+  name: id,
+  phone_only: false,
+  kind: "Visit",
+  doctor_id,
+  time,
+  first_time: time,
+  state: "booked",
+  offers: [],
+  reason: "",
+  ...more,
+});
+const day = (over: Partial<Day> = {}): Day => ({
+  date: "2026-12-22",
+  status: [
+    status("main", "clinic", "open"),
+    status("m", "doctor", "in_theatre", { until: "14:00" }),
+    status("k", "doctor", "available"),
+  ],
+  visits: [visit("a", "m", "11:30"), visit("b", "m", "15:00"), visit("c", "k", "12:00")],
+  ...over,
+});
+describe("the hospital's day", () => {
+  it("lists only the visits a change affects", () => {
+    expect(problems(day()).map((p) => p.visit.id)).toEqual(["a"]);
+  });
+  it("counts a closed clinic, leave and a cancellation, but not an arrival", () => {
+    const closed = day({
+      status: day().status.map((s) => (s.id === "main" ? { ...s, state: "closed" } : s)),
+    });
+    expect(problems(closed)).toHaveLength(3);
+    expect(
+      problems(
+        day({ visits: [visit("x", "k", "10:00", { state: "cancelled", reason: "No ride" })] }),
+      )[0]?.why,
+    ).toContain("No ride");
+    expect(
+      problems(day({ visits: [visit("x", "m", "10:00", { state: "arrived" })] })),
+    ).toHaveLength(0);
+  });
+  it("never offers a taken, offered or blocked time, and prefers later times", () => {
+    const a = day().visits[0]!;
+    const held = day({
+      visits: [
+        ...day().visits,
+        visit("d", "m", "10:00", { state: "offered", offers: [{ doctor_id: "k", time: "12:30" }] }),
+      ],
+    });
+    const keys = freeSlots(held, a).map((s) => s.doctor_id + s.time);
+    for (const bad of ["k12:00", "k12:30", "m13:30", "m15:00"]) expect(keys).not.toContain(bad);
+    expect(keys[0]).toBe("k13:00");
+    expect(suggestSlots(day(), a)).toEqual([
+      { doctor_id: "k", time: "12:30" },
+      { doctor_id: "m", time: "14:00" },
+    ]);
+  });
+  it("offers nothing when every doctor is away", () => {
+    const none = day({
+      status: day().status.map((s) =>
+        s.kind === "doctor" ? { ...s, state: "on_leave", until: null } : s,
+      ),
+    });
+    expect(suggestSlots(none, none.visits[0]!)).toEqual([]);
+  });
+});
+describe("results", () => {
+  const r = {
+    registered: 240,
+    delivered_here: 132,
+    left_reasons: {
+      visit_changed: 19,
+      no_follow_up: 18,
+      no_answer: 15,
+      cost: 14,
+      parents_home: 27,
+    },
+  };
+  it("counts only what the hospital can fix, and rounds down", () => {
+    expect(lostToUs(r.left_reasons)).toBe(52);
+    expect(estimate(r, 25, 40_000)).toEqual({ more: 13, now: 55, then: 60, money: 520_000 });
+    expect(estimate(r, 5, 40_000).more).toBe(2);
+  });
+  it("writes money and time the Indian way", () => {
+    expect([rupees(520_000), rupees(12_500_000), rupees(4_000)]).toEqual([
+      "₹5.2 lakh",
+      "₹1.3 crore",
+      "₹4,000",
+    ]);
+    expect([clock("09:00"), clock("12:30"), clock("14:00")]).toEqual([
+      "9:00 am",
+      "12:30 pm",
+      "2:00 pm",
+    ]);
+  });
+  it("puts unsure mothers first, then the ones nobody has asked", () => {
+    expect(
+      sortStays([
+        { plan: "here", due_date: "2027-01-01" },
+        { plan: "not_asked", due_date: "2027-03-01" },
+        { plan: "not_asked", due_date: "2027-02-01" },
+        { plan: "unsure", due_date: null },
+      ]).map((x) => x.plan + (x.due_date ?? "")),
+    ).toEqual(["unsure", "not_asked2027-02-01", "not_asked2027-03-01", "here2027-01-01"]);
+  });
+});

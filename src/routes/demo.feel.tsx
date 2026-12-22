@@ -70,15 +70,15 @@ function Feel() {
     symptomId: string;
     selfHarm: boolean;
   } | null>(null);
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState(guided);
   const [details, setDetails] = useState<Details>(NO_DETAILS);
   const [answered, setAnswered] = useState(false);
   const [sent, setSent] = useState<Sent>("sending");
   // The story’s second step describes the result, so a reload without one goes back to the form.
   useEffect(() => {
     if (!guided) return;
-    if (!result) setStory(asking ? AT.questions : AT.report);
-  }, [guided, result, asking]);
+    if (!result) setStory(AT.questions);
+  }, [guided, result]);
   const list = s.symptoms.filter((x) =>
     who === "me" ? x.population !== "newborn" : x.population !== "mother",
   );
@@ -237,15 +237,17 @@ function Feel() {
           {...(guided ? { filled: FARAH } : {})}
           onDone={finish}
         />
-        <button
-          className="care-button care-button-quiet mt-3"
-          onClick={() => {
-            setProblem("");
-            setAsking(false);
-          }}
-        >
-          Go back
-        </button>
+        {!guided && (
+          <button
+            className="care-button care-button-quiet mt-3"
+            onClick={() => {
+              setProblem("");
+              setAsking(false);
+            }}
+          >
+            Go back
+          </button>
+        )}
       </section>
     );
 

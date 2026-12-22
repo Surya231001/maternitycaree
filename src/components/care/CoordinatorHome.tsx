@@ -15,8 +15,12 @@ import {
 } from "@/domain/care-view";
 import { cn } from "@/lib/utils";
 import { useCare } from "./space";
-import { EmptyNote, Pill } from "./bits";
+import { EmptyNote, Pill, Section } from "./bits";
 import { ActionDialog, type ActionSpec } from "./ActionDialog";
+import { StatusList, TodaysVisits, VisitsToSort } from "./DayBoard";
+import { BirthPlans } from "./BirthPlans";
+import { problems } from "@/domain/ops";
+import { useStory } from "@/lib/story";
 
 const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const FILTERS = [
@@ -38,7 +42,66 @@ type Item = {
   when: string;
 };
 
+const TABS = [
+  { id: "today", label: "Today" },
+  { id: "plans", label: "Birth plans" },
+  { id: "follow", label: "Follow-ups" },
+] as const;
+
+/*
+ * Requirement: the care team opens one page in the morning and never needs a second sheet.
+ * Today: what changed and who it affects. Birth plans: who may leave. Follow-ups: calls and bookings.
+ */
 export function CoordinatorHome() {
+  const { space: s } = useCare();
+  const guided = useStory() !== null;
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("today");
+  const count = {
+    today: problems(s.day).length,
+    plans: s.stays.filter((x) => x.plan === "unsure").length,
+    follow: 0,
+  };
+  return (
+    <>
+      <section className="py-7">
+        <h1 className="text-3xl leading-tight sm:text-4xl">Today at the hospital</h1>
+        <p className="mt-2 text-lg text-muted-foreground">{formatDay(s.day.date)}</p>
+        {!guided && (
+          <div role="tablist" aria-label="Care team views" className="mt-5 flex flex-wrap gap-2">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                role="tab"
+                aria-selected={tab === t.id}
+                className={cn(
+                  "care-button",
+                  tab === t.id ? "care-button-primary" : "care-button-quiet",
+                )}
+                onClick={() => setTab(t.id)}
+              >
+                {t.label}
+                {count[t.id] > 0 && ` (${count[t.id]})`}
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+      {tab === "today" && (
+        <>
+          <VisitsToSort />
+          <Section title="Who and what is available">
+            <StatusList />
+          </Section>
+          {!guided && <TodaysVisits />}
+        </>
+      )}
+      {tab === "plans" && <BirthPlans />}
+      {tab === "follow" && <FollowUps />}
+    </>
+  );
+}
+
+function FollowUps() {
   const { space: s, change, saving } = useCare();
   const today = s.today || istDate(new Date());
   const now = new Date();
@@ -307,9 +370,9 @@ export function CoordinatorHome() {
 
   return (
     <>
-      <section className="py-7">
-        <h1 className="text-3xl leading-tight sm:text-4xl">What needs follow-up</h1>
-        <div role="group" aria-label="Filters" className="mt-5 flex flex-wrap gap-2">
+      <section className="border-t border-border py-7">
+        <h2 className="text-2xl">Calls and bookings</h2>
+        <div role="group" aria-label="Filters" className="mt-4 flex flex-wrap gap-2">
           {FILTERS.map((f) => (
             <button
               key={f.id}

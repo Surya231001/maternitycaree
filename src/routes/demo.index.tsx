@@ -6,7 +6,7 @@ import { PatientToday } from "@/components/care/PatientToday";
 import { CaregiverHome } from "@/components/care/CaregiverHome";
 import { ClinicianHome } from "@/components/care/ClinicianHome";
 import { CoordinatorHome } from "@/components/care/CoordinatorHome";
-import { AdminHome } from "@/components/care/AdminHome";
+import { FloorHome } from "@/components/care/FloorHome";
 
 export const Route = createFileRoute("/demo/")({
   head: demoHead("Your care space", "What is happening, what to do next and who is helping."),
@@ -16,8 +16,8 @@ const TITLE = {
   patient: "Today",
   caregiver: "Shared with you",
   clinician: "Who needs you first",
-  coordinator: "What needs follow-up",
-  admin: "Access, consent and audit",
+  coordinator: "Today at the hospital",
+  admin: "What’s running today",
 } as const;
 function CareHome() {
   const { space } = useCare();
@@ -29,5 +29,5 @@ function CareHome() {
   if (space.role === "caregiver") return <CaregiverHome />;
   if (space.role === "clinician") return <ClinicianHome />;
   if (space.role === "coordinator") return <CoordinatorHome />;
-  return <AdminHome />;
+  return <FloorHome />;
 }

@@ -9,7 +9,7 @@ import { setStory } from "@/lib/story";
 /** Prepares a clean start for the guided story, then opens its first step. */
 export const Route = createFileRoute("/story")({
   ssr: false,
-  head: demoHead("See how it works", "Follow one worry from a patient at home to her doctor."),
+  head: demoHead("See how it works", "Follow one morning at a small maternity hospital."),
   component: Start,
 });
 
@@ -44,7 +44,7 @@ function Start() {
         </>
       ) : (
         <p role="status" className="text-lg">
-          Getting Farah’s story ready…
+          Getting the story ready…
         </p>
       )}
     </main>

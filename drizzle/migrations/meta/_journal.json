@@ -92,6 +92,13 @@
       "when": 1797947000000,
       "tag": "0012_care_story_replies",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797952000000,
+      "tag": "0013_care_hospital_day",
+      "breakpoints": true
     }
   ]
 }

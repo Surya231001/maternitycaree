@@ -2,29 +2,60 @@ import type { ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { demoHead } from "@/lib/demo-head";
-import { cn } from "@/lib/utils";
 
 /*
  * Requirement: in one screen a stranger can say what this is, who it is for and what to tap.
- * One button. No names, roles or feature lists here; people are introduced inside the story.
+ * One button. No names of people or feature lists above the pictures.
  */
 export const Route = createFileRoute("/")({
   head: demoHead(
-    "Help between pregnancy check-ups",
-    "An app maternity hospitals give their patients. She says what feels wrong, sees how soon she needs care, and her own doctor replies.",
+    "Keep more mothers, from first visit to birth",
+    "One shared view of the day for a maternity hospital’s care team, and one clear answer for each mother.",
   ),
   component: Index,
 });
 
+function Line({ name, state, good }: { name: string; state: string; good: boolean }) {
+  return (
+    <li className="flex items-center justify-between gap-3 py-2">
+      <span className="font-semibold">{name}</span>
+      <span className="flex items-center gap-2">
+        <span className={`size-2.5 rounded-full ${good ? "bg-primary" : "bg-destructive"}`} />
+        {state}
+      </span>
+    </li>
+  );
+}
+const CARD = "rounded-2xl border border-border bg-card px-4 py-2 text-lg";
+
 const STEPS: { title: string; text: string; picture: ReactNode }[] = [
   {
-    title: "She says what feels wrong",
-    text: "A few taps from home, day or night.",
-    picture: <Bubble from="her">Headache since this morning. My vision is blurred.</Bubble>,
+    title: "Everyone sees the same day",
+    text: "Doctors, theatres and clinics on one page. One tap changes it for the whole team.",
+    picture: (
+      <ul className={`${CARD} divide-y divide-border`}>
+        <Line name="Dr. Meera" state="In theatre until 2 pm" good={false} />
+        <Line name="Theatre 2" state="Free" good />
+        <Line name="Town clinic" state="Closed" good={false} />
+      </ul>
+    ),
   },
   {
-    title: "She sees how soon she needs care",
-    text: "Now, today, or during clinic hours. No waiting for a reply.",
+    title: "No visit is lost in the change",
+    text: "The care team sees which mothers are affected before they leave home, and offers new times.",
+    picture: (
+      <div className={`${CARD} py-4`}>
+        <p className="font-semibold">11:30, Ritu needs a new time</p>
+        <p className="mt-2 flex flex-wrap gap-2">
+          <span className="rounded-xl bg-primary px-4 py-2 text-primary-foreground">12:00</span>
+          <span className="rounded-xl bg-primary px-4 py-2 text-primary-foreground">2:00</span>
+        </p>
+      </div>
+    ),
+  },
+  {
+    title: "Each mother knows what to do",
+    text: "She says what feels wrong, sees how soon she needs care, and her own doctor replies.",
     picture: (
       <p className="rounded-2xl bg-destructive p-4 text-lg font-semibold text-destructive-foreground">
         This needs care now. Go to the nearest emergency department.
@@ -32,28 +63,18 @@ const STEPS: { title: string; text: string; picture: ReactNode }[] = [
     ),
   },
   {
-    title: "Her own doctor sees it and replies",
-    text: "The report stays open until someone at the hospital answers.",
+    title: "You see who stays, and why others leave",
+    text: "Then you fix the reasons that are yours to fix.",
     picture: (
-      <Bubble from="doctor">I’ve seen your report. Come in now, we’re expecting you.</Bubble>
+      <div className={`${CARD} py-4`}>
+        <p>
+          <span className="font-display text-3xl text-primary">55%</span> gave birth here
+        </p>
+        <p className="text-muted-foreground">Invented number, for the demo</p>
+      </div>
     ),
   },
 ];
-
-function Bubble({ from, children }: { from: "her" | "doctor"; children: ReactNode }) {
-  return (
-    <p
-      className={cn(
-        "max-w-[92%] rounded-2xl p-4 text-lg",
-        from === "her"
-          ? "rounded-bl-sm border border-border bg-card"
-          : "ml-auto rounded-br-sm bg-primary text-primary-foreground",
-      )}
-    >
-      {children}
-    </p>
-  );
-}
 
 function StartButton() {
   return (
@@ -68,15 +89,16 @@ function Index() {
     <main id="main-content" className="flex-1">
       <section className="mx-auto max-w-3xl px-5 py-12 sm:px-6 sm:py-20">
         <h1 className="text-4xl leading-[1.12] sm:text-5xl">
-          Between check-ups, no pregnant woman should have to guess.
+          Mothers shouldn’t leave your hospital because of a missed call.
         </h1>
         <p className="mt-6 text-xl leading-relaxed">
-          CARE Companion is an app a maternity hospital gives its patients. When something feels
-          wrong, she finds out how soon she needs care, and her own doctor finds out too.
+          CARE Companion is for maternity hospitals where two or three people run everything by
+          phone and Excel. It gives them one shared view of the day, and gives each mother a clear
+          answer from her first visit to six weeks after birth.
         </p>
         <div className="mt-8">
           <StartButton />
-          <p className="mt-3 text-muted-foreground">5 short steps. No sign-up.</p>
+          <p className="mt-3 text-muted-foreground">One morning, in 7 short steps. No sign-up.</p>
         </div>
       </section>
       <section aria-label="How it works" className="border-t border-border bg-secondary/50">

@@ -1,12 +1,13 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * The guided story: one worry, from the person who has it to the doctor who answers it.
- * Requirement: a first-time visitor understands the product in about two minutes, one step at a time.
+ * The guided story: one morning at a small hospital. A mother's emergency takes a doctor into theatre,
+ * and the care team keeps the three visits behind it from being lost.
+ * Requirement: a first-time visitor sees both sides, the mother's and the hospital's, one tap at a time.
  */
 export type StoryStep = {
-  as: "farah" | "meera";
-  to: "/demo" | "/demo/feel";
+  as: "farah" | "meera" | "neha" | "ritu";
+  to: "/demo" | "/demo/feel" | "/impact";
   title: string;
   text: string;
   /** What the visitor does on the screen. Next stays hidden until it is done. */
@@ -18,45 +19,72 @@ export const STORY: StoryStep[] = [
   {
     as: "farah",
     to: "/demo/feel",
-    title: "This is Farah. She has a headache.",
-    text: "She is at home, 34 weeks pregnant with her first baby. Is it just tiredness? She opens the app.",
-    todo: "We’ve filled this in. Tap Continue.",
-    next: "",
-  },
-  {
-    as: "farah",
-    to: "/demo/feel",
-    title: "The app asks what else she notices.",
-    text: "Headaches are common in pregnancy. These answers show when one can’t wait.",
+    title: "Farah is at home with a headache.",
+    text: "She is 34 weeks pregnant. She opens the hospital’s app and it asks a few questions.",
     todo: "Her answers are filled in. Tap See what to do.",
     next: "",
   },
   {
     as: "farah",
     to: "/demo/feel",
-    title: "Now she knows. She doesn’t have to guess.",
-    text: "Blurred vision with high blood pressure is a danger sign in pregnancy. The app says so at once, even if no doctor is online.",
+    title: "She knows what to do at once.",
+    text: "Blurred vision with high blood pressure is a danger sign. She doesn’t guess, and she comes to your hospital.",
     next: "See what her doctor sees",
   },
   {
     as: "meera",
     to: "/demo",
-    title: "Now you are Farah’s doctor, Dr. Meera.",
-    text: "Farah is first in the list, with her blood pressure and answers in one place.",
+    title: "Dr. Meera sees Farah first.",
+    text: "Her blood pressure, answers and history are in one place.",
     todo: "Tap Reply on Farah’s report.",
-    done: "Your reply is sent.",
-    next: "Go back to Farah",
+    done: "Farah has your reply.",
+    next: "Farah arrives. Continue",
   },
   {
-    as: "farah",
+    as: "meera",
     to: "/demo",
-    title: "Farah has her answer.",
-    text: "She sees who replied and what to do next. Her report stayed open until someone did.",
+    title: "Farah needs an operation now.",
+    text: "Dr. Meera has three clinic visits before 2 pm. Usually the care team finds out too late.",
+    todo: "Tap I’m going into theatre, then Save.",
+    done: "The whole team can see it.",
+    next: "See what the care team sees",
+  },
+  {
+    as: "neha",
+    to: "/demo",
+    title: "Neha runs the care team by phone.",
+    text: "She works in another city. She used to find out when an angry family called. Now each affected visit is already listed.",
+    todo: "Tap Offer new times for Ritu, then Send.",
+    done: "Ritu has two times to choose from.",
+    next: "See it as Ritu",
+  },
+  {
+    as: "ritu",
+    to: "/demo",
+    title: "Ritu hasn’t left home yet.",
+    text: "Without this, she’d have travelled to find no doctor. She was already unsure about giving birth here.",
+    todo: "Choose a time.",
+    done: "Done. No phone call was needed.",
+    next: "See what the hospital gains",
+  },
+  {
+    as: "ritu",
+    to: "/impact",
+    title: "This is why the hospital pays for it.",
+    text: "Each mother kept is a delivery kept. The numbers below are invented for this demo.",
     next: "Finish",
   },
 ];
 /** Named steps, so screens don’t depend on their order. */
-export const AT = { report: 0, questions: 1, result: 2, doctor: 3, answer: 4 } as const;
+export const AT = {
+  questions: 0,
+  result: 1,
+  doctor: 2,
+  theatre: 3,
+  team: 4,
+  choose: 5,
+  results: 6,
+} as const;
 /** What Farah noticed, ready in the form so the visitor only taps. */
 export const FARAH = {
   symptom: "mother-headache",

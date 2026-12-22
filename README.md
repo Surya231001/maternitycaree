@@ -1,7 +1,7 @@
 # CARE Companion
 
-Between check-ups, no pregnant woman should have to guess. An app a maternity hospital gives its
-patients: she reports what feels wrong, sees how soon she needs care, and her own doctor replies.
+For maternity hospitals where two or three people run everything by phone and Excel: one shared view
+of the day for the care team, and one clear answer for each mother, so fewer leave before the birth.
 Requirements: https://claude.ai/artifact/9QZT5YrP4e6GYHNgpnFQwH. Built with TanStack Start, React 19,
 TypeScript, Tailwind CSS v4 and Supabase.
 

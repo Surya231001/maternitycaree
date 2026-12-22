@@ -23,6 +23,8 @@ import { useCare } from "./space";
 import { EmptyNote, Pill, Section } from "./bits";
 import { ClinicalPicture, PatientQuestions, PlanChange, ReportEvidence } from "./ClinicalPicture";
 import { ActionDialog, type ActionSpec } from "./ActionDialog";
+import { useStatusChange } from "./DayBoard";
+import { clock, problems, stateText } from "@/domain/ops";
 import { Input } from "@/components/ui/input";
 
 const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -35,7 +37,10 @@ const URGENCY: Record<string, string> = {
 export function ClinicianHome() {
   const { space: s, change, saving } = useCare();
   const story = useStory();
-  const guided = story === AT.doctor;
+  const guided = story === AT.doctor || story === AT.theatre;
+  const edit = useStatusChange();
+  const mine = s.day.status.find((x) => x.staff_id === s.activeId);
+  const affected = problems(s.day).filter((x) => x.visit.state !== "cancelled").length;
   const today = s.today || istDate(new Date());
   const now = new Date();
   const [tab, setTab] = useState<"queue" | "patients">("queue");
@@ -197,6 +202,47 @@ export function ClinicianHome() {
     <>
       <section className="py-7">
         <h1 className="text-3xl leading-tight sm:text-4xl">Who needs you first</h1>
+        {mine && story !== AT.doctor && (
+          <div className="mt-5 rounded-2xl border border-border bg-card p-4">
+            <p className="text-lg">
+              The team sees you as <strong className="font-semibold">{stateText(mine)}</strong>.
+            </p>
+            {affected > 0 ? (
+              <p className="mt-1 text-muted-foreground">
+                {affected} of your visits need new times. The care team can see them, so you don’t
+                need to call anyone.
+              </p>
+            ) : (
+              s.day.visits.length > 0 && (
+                <p className="mt-1 text-muted-foreground">
+                  Your visits today:{" "}
+                  {s.day.visits
+                    .filter((v) => v.state !== "cancelled")
+                    .map((v) => clock(v.time))
+                    .join(", ")}
+                </p>
+              )
+            )}
+            <div className="mt-3 flex flex-wrap gap-2">
+              {mine.state === "available" && (
+                <button
+                  className="care-button care-button-primary"
+                  onClick={() => setSpec(edit(mine, { state: "in_theatre", until: "14:00" }))}
+                >
+                  I’m going into theatre
+                </button>
+              )}
+              {!guided && (
+                <button
+                  className="care-button care-button-quiet"
+                  onClick={() => setSpec(edit(mine))}
+                >
+                  Change
+                </button>
+              )}
+            </div>
+          </div>
+        )}
         {!guided && (
           <div role="tablist" aria-label="Clinician views" className="mt-5 flex gap-2">
             {(["queue", "patients"] as const).map((t) => (
@@ -225,7 +271,7 @@ export function ClinicianHome() {
         )}
       </section>
 
-      {tab === "queue" && (
+      {tab === "queue" && story !== AT.theatre && (
         <>
           <Section title={`Waiting for a reply (${open.length})`}>
             {open.length === 0 ? (

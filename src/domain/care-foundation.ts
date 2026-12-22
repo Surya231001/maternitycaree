@@ -2,13 +2,6 @@ import { z } from "zod";
 
 export const CARE_NAME = "CARE Companion";
 export const CARE_ROLES = ["patient", "caregiver", "clinician", "coordinator", "admin"] as const;
-export const roleLabel = {
-  patient: "Patient",
-  caregiver: "Caregiver",
-  clinician: "Clinician",
-  coordinator: "Coordinator",
-  admin: "Admin",
-} as const;
 export const entryPersona = (value: unknown): string | undefined => {
   if (typeof value !== "string") return undefined;
   const id = value.replace(/^p-/, "");
@@ -32,6 +25,51 @@ export const entryPersona = (value: unknown): string | undefined => {
     ? id
     : undefined;
 };
+const text = z.string().nullable();
+const dayStatusSchema = z.object({
+  id: z.string(),
+  kind: z.enum(["clinic", "doctor", "theatre"]),
+  name: z.string(),
+  staff_id: text,
+  place_id: text,
+  state: z.string(),
+  until: text,
+  note: z.string(),
+  updated_by: text,
+  updated_at: text,
+});
+const slotSchema = z.object({ doctor_id: z.string(), time: z.string() });
+const dayVisitSchema = z.object({
+  id: z.string(),
+  patient_id: text,
+  name: z.string(),
+  phone_only: z.boolean(),
+  kind: z.string(),
+  doctor_id: z.string(),
+  time: z.string(),
+  first_time: z.string(),
+  state: z.enum(["booked", "arrived", "cancelled", "offered", "moved"]),
+  offers: z.array(slotSchema),
+  reason: z.string(),
+});
+const daySchema = z.object({
+  date: z.string(),
+  status: z.array(dayStatusSchema),
+  visits: z.array(dayVisitSchema),
+});
+const staySchema = z.object({
+  patient_id: z.string(),
+  name: z.string(),
+  phone_only: z.boolean(),
+  due_date: text,
+  plan: z.enum(["not_asked", "here", "unsure", "elsewhere"]),
+  reason: z.string(),
+  asked_at: text,
+});
+export type Day = z.infer<typeof daySchema>;
+export type DayStatus = z.infer<typeof dayStatusSchema>;
+export type DayVisit = z.infer<typeof dayVisitSchema>;
+export type Stay = z.infer<typeof staySchema>;
 const row = z.record(z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(z.string())]));
 export const careSpaceSchema = z.object({
   activeId: z.string(),
@@ -103,6 +141,10 @@ export const careSpaceSchema = z.object({
     .default([]),
   risks: z.array(row).default([]),
   patient_questions: z.array(row).default([]),
+  // The hospital's day. Staff see all of it; a mother sees only her own visit.
+  day: daySchema.default({ date: "", status: [], visits: [] }),
+  // Coordinator only: where each mother plans to give birth.
+  stays: z.array(staySchema).default([]),
 });
 export type CareSpace = z.infer<typeof careSpaceSchema>;
 export const field = (row: Record<string, unknown>, name: string) =>
@@ -230,6 +272,41 @@ export const careWriteSchema = z.discriminatedUnion("action", [
     kind: z.enum(["feed", "wet_nappy"]),
   }),
   z.object({ action: z.literal("mark_milestone"), child_id: id60, milestone: id60 }),
+  // The hospital's day. The database checks who may do each one.
+  z.object({
+    action: z.literal("day_status"),
+    id: id60,
+    state: z.string().max(20),
+    until: z
+      .string()
+      .regex(/^\d{2}:\d{2}$/)
+      .optional(),
+    text: z.string().trim().max(200).optional(),
+  }),
+  z.object({
+    action: z.literal("day_offer"),
+    id: id60,
+    offers: z.array(slotSchema).min(1).max(2),
+    text: z.string().trim().max(200),
+  }),
+  z.object({
+    action: z.literal("day_settle"),
+    id: id60,
+    doctor_id: id60,
+    time: z.string().regex(/^\d{2}:\d{2}$/),
+    text: z.string().trim().max(200).optional(),
+  }),
+  z.object({
+    action: z.literal("day_cancel"),
+    id: id60,
+    text: z.string().trim().min(1).max(200),
+  }),
+  z.object({
+    action: z.literal("stay_save"),
+    patient_id: id60,
+    plan: z.enum(["here", "unsure", "elsewhere"]),
+    text: z.string().trim().max(200).optional(),
+  }),
   // Clinician: record a birth for an assigned patient.
   z.object({
     action: z.literal("record_birth"),
@@ -252,5 +329,15 @@ export const impactSchema = z.object({
   tasks_overdue: z.number(),
   visits_total: z.number(),
   visits_waiting: z.number(),
+  registered: z.number(),
+  four_visits: z.number(),
+  delivery_booked: z.number(),
+  delivered_here: z.number(),
+  checked_after: z.number(),
+  baby_vaccines_here: z.number(),
+  left_reasons: z.record(z.number()),
+  day_visits: z.number(),
+  day_moved: z.number(),
+  urgent_minutes: z.number(),
 });
 export type Impact = z.infer<typeof impactSchema>;

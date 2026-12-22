@@ -40,12 +40,12 @@ export async function openSpace(action: Open, profile?: string) {
     token = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>
       b.toString(16).padStart(2, "0"),
     ).join("");
-  let response = await db.rpc("cc_health", { p_token: token, p_action: "read" });
+  let response = await db.rpc("cc_ops", { p_token: token, p_action: "read" });
   if (response.error) {
     // A space can only be created by the server; it never accepts a caller's ownership ID.
     const created = await db.rpc("cc_demo", { p_token: token, p_action: "create" });
     if (created.error) throw new Error("We couldn’t open your care space. Please try again.");
-    response = await db.rpc("cc_health", { p_token: token, p_action: "read" });
+    response = await db.rpc("cc_ops", { p_token: token, p_action: "read" });
   }
   if (!response.error && (action !== "read" || profile)) {
     const changed =
@@ -57,7 +57,7 @@ export async function openSpace(action: Open, profile?: string) {
             p_profile: profile ?? null,
           });
     if (changed.error) throw new Error("We couldn’t save this. Please try again.");
-    response = await db.rpc("cc_health", { p_token: token, p_action: "read" });
+    response = await db.rpc("cc_ops", { p_token: token, p_action: "read" });
   }
   if (response.error) throw new Error("We couldn’t save this. Please try again.");
   keep(token);
@@ -69,7 +69,7 @@ export const accessSpace = async (action: Open, profile?: string) =>
 /** Totals for the Impact page, computed in the database. No names or records leave it. */
 export async function impactTotals() {
   const { token } = await openSpace("read");
-  const response = await client().rpc("cc_impact", { p_token: token });
+  const response = await client().rpc("cc_results", { p_token: token });
   if (response.error) throw new Error("We couldn’t load the totals. Please try again.");
   return impactSchema.parse(response.data);
 }
@@ -85,7 +85,7 @@ export async function writeSpace(input: CareWrite) {
     if (problem) throw new Error(problem);
   }
   const { action, ...payload } = input;
-  const response = await client().rpc("cc_health", {
+  const response = await client().rpc("cc_ops", {
     p_token: token,
     p_action: action,
     p_payload: payload,

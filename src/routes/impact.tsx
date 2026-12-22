@@ -1,34 +1,47 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
+import type { Impact } from "@/domain/care-foundation";
+import { REASONS, estimate, lostToUs, rupees } from "@/domain/ops";
 import { getImpact } from "@/lib/care-space.functions";
 import { demoHead } from "@/lib/demo-head";
+import { AT, setStory, useStory } from "@/lib/story";
+import { StoryNext, StoryNote } from "@/components/care/StoryGuide";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
-/** For the head of maternity. One question: are urgent reports answered in time? */
+/** For the head of maternity: how many mothers stay, why others leave, and what the fixable part is worth. */
 export const Route = createFileRoute("/impact")({
   ssr: false,
-  head: demoHead("Are we answering in time?", "How long urgent reports waited for a reply."),
+  head: demoHead(
+    "Are our mothers staying?",
+    "How many mothers stay, why others leave, and what that costs.",
+  ),
   component: ImpactPage,
 });
-/** Minutes, from cc_clinic_settings.urgent_minutes. A draft target for the hospital to set. */
-const TARGET = 15;
-const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 function ImpactPage() {
   const load = useServerFn(getImpact);
+  const navigate = useNavigate();
+  const guided = useStory() === AT.results;
   const query = useQuery({
     queryKey: ["care-impact"],
     queryFn: () => load(),
     retry: false,
     staleTime: 0,
   });
-  const d = query.data;
   return (
-    <main id="main-content" className="mx-auto w-full max-w-3xl flex-1 px-5 py-10 sm:px-6">
-      <h1 className="text-3xl leading-tight sm:text-4xl">Are we answering in time?</h1>
-      <p className="mt-3 text-lg text-muted-foreground">
-        For the head of maternity. Totals only, no patient names.
-      </p>
+    <main
+      id="main-content"
+      className={`mx-auto w-full max-w-3xl flex-1 px-5 sm:px-6 ${guided ? "pt-4 sm:pt-6" : "py-10"}`}
+    >
+      {guided && (
+        <div className="mb-7">
+          <StoryNote step={AT.results} ready={false} />
+        </div>
+      )}
+      <h1 className="text-3xl leading-tight sm:text-4xl">Are our mothers staying?</h1>
       {query.isPending && (
         <p role="status" className="mt-8">
           Loading…
@@ -42,46 +55,153 @@ function ImpactPage() {
           </button>
         </div>
       )}
-      {d && (
-        <>
-          <section className="mt-8 rounded-2xl bg-secondary p-6">
-            <h2 className="text-xl">Typical wait on an urgent report</h2>
-            <p className="mt-2 font-display text-5xl text-primary">
-              {d.urgent_median_minutes === null
-                ? "No reports yet"
-                : `${d.urgent_median_minutes} min`}
-            </p>
-            <p className="mt-3 text-lg">
-              {d.urgent_median_minutes === null
-                ? `The target is ${TARGET} minutes.`
-                : d.urgent_median_minutes <= TARGET
-                  ? `Within the ${TARGET}-minute target.`
-                  : `Longer than the ${TARGET}-minute target.`}
-            </p>
-            <p className="mt-1 text-muted-foreground">
-              From report to a doctor seeing it. The middle value of{" "}
-              {count(d.urgent_count, "report", "reports")}.
-            </p>
-          </section>
-          <dl className="mt-6 divide-y divide-border border-y border-border text-lg">
-            <div className="flex items-baseline justify-between gap-4 py-4">
-              <dt>Visits waiting to be confirmed</dt>
-              <dd className="font-semibold">{d.visits_waiting}</dd>
-            </div>
-            <div className="flex items-baseline justify-between gap-4 py-4">
-              <dt>Follow-ups past their date</dt>
-              <dd className="font-semibold">
-                {d.tasks_overdue} of {d.tasks_open}
-              </dd>
-            </div>
-          </dl>
-        </>
+      {query.data && <Results d={query.data} />}
+      {guided ? (
+        <StoryNext
+          step={AT.results}
+          busy={false}
+          onNext={() => {
+            setStory(null);
+            void navigate({ to: "/explore", search: { done: true } });
+          }}
+        />
+      ) : (
+        <p className="mt-8">
+          <Link to="/explore" className="font-semibold text-primary underline">
+            Look around as someone else
+          </Link>
+        </p>
       )}
-      <p className="mt-8">
-        <Link to="/explore" className="font-semibold text-primary underline">
-          Look around as someone else
-        </Link>
-      </p>
     </main>
+  );
+}
+
+function Bar({ label, n, of, quiet }: { label: string; n: number; of: number; quiet?: boolean }) {
+  return (
+    <li>
+      <div className="flex items-baseline justify-between gap-4">
+        <span>{label}</span>
+        <span className="font-semibold">{n}</span>
+      </div>
+      <div className="mt-1 h-3 rounded-r bg-muted" aria-hidden="true">
+        <div
+          className={`h-3 rounded-r ${quiet ? "bg-muted-foreground/50" : "bg-primary"}`}
+          style={{ width: `${(n / of) * 100}%` }}
+        />
+      </div>
+    </li>
+  );
+}
+
+function Results({ d }: { d: Impact }) {
+  const [keep, setKeep] = useState(25);
+  const [value, setValue] = useState("40000");
+  const perDelivery = Math.max(0, Number(value.replace(/\D/g, "")) || 0);
+  const e = estimate(d, keep, perDelivery);
+  const left = d.registered - d.delivered_here;
+  const ours = lostToUs(d.left_reasons);
+  const most = Math.max(...REASONS.map((r) => d.left_reasons[r.id] ?? 0));
+  const reasons = (mine: boolean) =>
+    REASONS.filter((r) => r.ours === mine).map((r) => (
+      <Bar key={r.id} label={r.label} n={d.left_reasons[r.id] ?? 0} of={most} quiet={!mine} />
+    ));
+  return (
+    <>
+      <p className="mt-4 text-lg">
+        <span className="font-display text-5xl text-primary">{e.now}%</span>
+        <span className="mt-1 block">
+          of mothers who registered gave birth here: {d.delivered_here} of {d.registered}.
+        </span>
+      </p>
+      <p className="mt-1 text-muted-foreground">Invented numbers, six months, no patient names.</p>
+
+      <section className="mt-9 border-t border-border pt-7">
+        <h2 className="text-2xl">Why {left} left before the birth</h2>
+        <h3 className="mt-5 font-sans text-lg font-semibold">We can fix these: {ours}</h3>
+        <ul className="mt-3 grid gap-4 text-lg">{reasons(true)}</ul>
+        <h3 className="mt-7 font-sans text-lg font-semibold">
+          Her choice, or outside our control: {left - ours}
+        </h3>
+        <ul className="mt-3 grid gap-4 text-lg">{reasons(false)}</ul>
+      </section>
+
+      <section className="mt-9 rounded-2xl bg-secondary p-6">
+        <h2 className="text-2xl">What the fixable part is worth</h2>
+        <div className="mt-5 grid gap-5 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="keep" className="text-base">
+              If we keep {keep}% of those {ours}
+            </Label>
+            <input
+              id="keep"
+              type="range"
+              min={5}
+              max={75}
+              step={5}
+              value={keep}
+              onChange={(x) => setKeep(Number(x.target.value))}
+              className="mt-2 h-11 w-full accent-primary"
+            />
+          </div>
+          <div>
+            <Label htmlFor="value" className="text-base">
+              Earned per delivery after costs, in ₹
+            </Label>
+            <Input
+              id="value"
+              inputMode="numeric"
+              className="mt-2 min-h-11 bg-card text-base"
+              value={value}
+              onChange={(x) => setValue(x.target.value)}
+            />
+          </div>
+        </div>
+        <p className="mt-5 text-lg" role="status">
+          <span className="font-display text-4xl text-primary">
+            {e.more} more {e.more === 1 ? "birth" : "births"}
+          </span>
+          <span className="mt-1 block">
+            From {e.now}% to {e.then}%, worth {rupees(e.money)} in six months, before running costs.
+          </span>
+        </p>
+        <p className="mt-2 text-muted-foreground">
+          An estimate, not a result. Use your own hospital’s numbers.
+        </p>
+      </section>
+
+      <section className="mt-9 border-t border-border pt-7">
+        <h2 className="text-2xl">Where mothers drop off</h2>
+        <ul className="mt-4 grid gap-4 text-lg">
+          <Bar label="Registered" n={d.registered} of={d.registered} />
+          <Bar label="Came for four visits" n={d.four_visits} of={d.registered} />
+          <Bar label="Booked the birth here" n={d.delivery_booked} of={d.registered} />
+          <Bar label="Gave birth here" n={d.delivered_here} of={d.registered} />
+          <Bar label="Came for a check after birth" n={d.checked_after} of={d.registered} />
+          <Bar label="Baby’s vaccines here" n={d.baby_vaccines_here} of={d.registered} />
+        </ul>
+      </section>
+
+      <section className="mt-9 border-t border-border pt-7">
+        <h2 className="text-2xl">Are we answering in time?</h2>
+        <dl className="mt-3 divide-y divide-border text-lg">
+          {(
+            [
+              [
+                `Typical wait on an urgent report (target ${d.urgent_minutes} min)`,
+                d.urgent_median_minutes === null ? "None yet" : `${d.urgent_median_minutes} min`,
+              ],
+              ["Visits today given a new time", `${d.day_moved} of ${d.day_visits}`],
+              ["Visit requests waiting", String(d.visits_waiting)],
+              ["Calls and tasks past their date", `${d.tasks_overdue} of ${d.tasks_open}`],
+            ] as const
+          ).map(([label, n]) => (
+            <div key={label} className="flex items-baseline justify-between gap-4 py-3">
+              <dt>{label}</dt>
+              <dd className="shrink-0 font-semibold">{n}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    </>
   );
 }

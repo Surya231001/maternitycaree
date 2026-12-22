@@ -16,24 +16,25 @@ export const Route = createFileRoute("/explore")({
 
 const GROUPS = [
   {
-    title: "At home",
+    title: "At the hospital",
     people: [
-      ["asha", "Asha, pregnant", "28 weeks, all going well. Her plan and next visit."],
-      ["farah", "Farah, pregnant", "34 weeks, with high blood pressure. Her health record."],
-      ["lakshmi", "Lakshmi, new mother", "5 weeks after birth, with her baby’s vaccine dates."],
-      ["ravi", "Ravi, Asha’s husband", "Sees only what Asha shares, and how he can help."],
+      [
+        "neha",
+        "Neha, care coordinator",
+        "Works by phone from another city. Today’s problems, birth plans and calls.",
+      ],
+      ["sam", "Sam, floor manager", "Which doctors, theatres and clinics are running today."],
+      ["meera", "Dr. Meera, doctor", "Who needs a reply first, and each patient’s record."],
     ],
   },
   {
-    title: "At the hospital",
+    title: "At home",
     people: [
-      ["meera", "Dr. Meera, doctor", "Who needs a reply first, and each patient’s record."],
-      [
-        "kiran",
-        "Dr. Kiran, second doctor",
-        "Approves plan changes that Dr. Meera suggests. Empty until she does.",
-      ],
-      ["neha", "Neha, coordinator", "Books visits and follows up what doctors ask for."],
+      ["ritu", "Ritu, pregnant", "31 weeks. She has a visit today."],
+      ["farah", "Farah, pregnant", "34 weeks, with high blood pressure."],
+      ["asha", "Asha, pregnant", "28 weeks, all going well. Her plan and next visit."],
+      ["lakshmi", "Lakshmi, new mother", "5 weeks after birth, with her baby’s vaccine dates."],
+      ["ravi", "Ravi, Asha’s husband", "Sees only what Asha shares, and how he can help."],
     ],
   },
 ] as const;
@@ -67,7 +68,7 @@ function Explore() {
         <>
           <h1 className="text-3xl leading-tight sm:text-4xl">That’s the whole idea.</h1>
           <p className="mt-4 text-lg">
-            Farah didn’t have to guess, and her doctor didn’t find out too late. Next, open the app
+            Farah got help in time, and Ritu’s visit wasn’t lost because of it. Next, open the app
             as anyone below.
           </p>
         </>
@@ -97,7 +98,10 @@ function Explore() {
             {g.title === "At the hospital" && (
               <li>
                 <Link to="/impact" className={ROW}>
-                  {row("Head of maternity", "How long urgent reports waited for a reply.")}
+                  {row(
+                    "Head of maternity",
+                    "How many mothers stay, why others leave, and what that costs.",
+                  )}
                 </Link>
               </li>
             )}

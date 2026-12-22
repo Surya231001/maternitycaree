@@ -1,0 +1,155 @@
+import type { Day, DayStatus, DayVisit } from "./care-foundation";
+
+/** Pure rules for the hospital's day. The database checks the same rules again before saving. */
+export const STATE_LABEL: Record<string, string> = {
+  open: "Open",
+  closed: "Closed",
+  available: "Available",
+  in_theatre: "In theatre",
+  running_late: "Running late",
+  on_leave: "On leave",
+  free: "Free",
+  in_use: "In use",
+  cleaning: "Being cleaned",
+};
+export const STATES: Record<DayStatus["kind"], string[]> = {
+  clinic: ["open", "closed"],
+  doctor: ["available", "in_theatre", "running_late", "on_leave"],
+  theatre: ["free", "in_use", "cleaning"],
+};
+export const needsUntil = (state: string) => ["in_theatre", "running_late"].includes(state);
+export const isGood = (state: string) => ["open", "available", "free"].includes(state);
+
+export const clock = (time: string): string => {
+  const [h = 0, m = 0] = time.split(":").map(Number);
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
+};
+export const stateText = (s: DayStatus): string =>
+  `${STATE_LABEL[s.state] ?? s.state}${s.until ? ` until ${clock(s.until)}` : ""}`;
+
+/** Why this doctor can't see someone at this time, or undefined when they can. */
+export const blockedBy = (day: Day, doctorId: string, time: string): string | undefined => {
+  const doctor = day.status.find((s) => s.id === doctorId);
+  if (!doctor) return "No doctor";
+  const place = day.status.find((s) => s.id === doctor.place_id);
+  if (doctor.state === "on_leave") return `${doctor.name} is on leave`;
+  if (place?.state === "closed") return `${place.name} is closed`;
+  if (needsUntil(doctor.state) && (!doctor.until || time < doctor.until))
+    return `${doctor.name} is ${doctor.state === "in_theatre" ? "in theatre" : "running late"}${
+      doctor.until ? ` until ${clock(doctor.until)}` : ""
+    }`;
+  return undefined;
+};
+/** What the care team must sort out for this visit, or undefined when nothing. */
+export const visitProblem = (day: Day, v: DayVisit): string | undefined =>
+  v.state === "cancelled"
+    ? `She cancelled: ${v.reason}`
+    : v.state === "booked" || v.state === "moved"
+      ? blockedBy(day, v.doctor_id, v.time)
+      : undefined;
+export const problems = (day: Day) =>
+  day.visits.flatMap((visit) => {
+    const why = visitProblem(day, visit);
+    return why ? [{ visit, why }] : [];
+  });
+
+export type Slot = { doctor_id: string; time: string };
+const HALF_HOURS = Array.from(
+  { length: 16 },
+  (_, i) => `${String(9 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`,
+);
+/** Free times today, later than the visit's own time first, so nobody is asked to come earlier than planned. */
+export const freeSlots = (day: Day, visit: DayVisit): Slot[] => {
+  const held = new Set(
+    day.visits
+      .filter((v) => v.id !== visit.id)
+      .flatMap((v) =>
+        v.state === "offered"
+          ? v.offers.map((o) => o.doctor_id + o.time)
+          : v.state === "cancelled"
+            ? []
+            : [v.doctor_id + v.time],
+      ),
+  );
+  const all = day.status
+    .filter((s) => s.kind === "doctor")
+    .flatMap((d) =>
+      HALF_HOURS.filter((t) => !blockedBy(day, d.id, t) && !held.has(d.id + t)).map((time) => ({
+        doctor_id: d.id,
+        time,
+      })),
+    );
+  const later = (s: Slot) => Number(s.time <= visit.time);
+  return all.sort(
+    (a, b) =>
+      later(a) - later(b) ||
+      a.time.localeCompare(b.time) ||
+      Number(a.doctor_id !== visit.doctor_id) - Number(b.doctor_id !== visit.doctor_id),
+  );
+};
+/** Two choices: the soonest, and the soonest with her own doctor (or the next one after). */
+export const suggestSlots = (day: Day, visit: DayVisit): Slot[] => {
+  const free = freeSlots(day, visit);
+  const first = free[0];
+  if (!first) return [];
+  const second =
+    free.find((s) => s !== first && s.doctor_id === visit.doctor_id && s.time > first.time) ??
+    free[1];
+  return second ? [first, second] : [first];
+};
+
+/** Where a mother plans to give birth. Unsure first, then the latest pregnancies nobody has asked. */
+export const PLAN_LABEL: Record<string, string> = {
+  not_asked: "Not asked yet",
+  here: "With us",
+  unsure: "Not sure",
+  elsewhere: "Somewhere else",
+};
+export const LEAVE_REASONS = [
+  "A visit was cancelled or moved",
+  "She couldn’t reach us",
+  "Going to her parents’ home",
+  "Cost",
+  "Too far",
+  "Something else",
+];
+const PLAN_ORDER: Record<string, number> = { unsure: 0, not_asked: 1, here: 2, elsewhere: 3 };
+export const sortStays = <T extends { plan: string; due_date: string | null }>(stays: T[]): T[] =>
+  [...stays].sort(
+    (a, b) =>
+      (PLAN_ORDER[a.plan] ?? 9) - (PLAN_ORDER[b.plan] ?? 9) ||
+      (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999"),
+  );
+
+/** Reasons a hospital can act on come first; the rest are her choice or her circumstances. */
+export const REASONS: { id: string; label: string; ours: boolean }[] = [
+  { id: "visit_changed", label: "We cancelled or moved her visit", ours: true },
+  { id: "no_follow_up", label: "She missed a visit and nobody called", ours: true },
+  { id: "no_answer", label: "She called and couldn’t reach us", ours: true },
+  { id: "parents_home", label: "Went to her parents’ home for the birth", ours: false },
+  { id: "cost", label: "Cost", ours: false },
+  { id: "distance", label: "Too far", ours: false },
+  { id: "unknown", label: "We don’t know", ours: false },
+];
+export const lostToUs = (reasons: Record<string, number>) =>
+  REASONS.filter((r) => r.ours).reduce((sum, r) => sum + (reasons[r.id] ?? 0), 0);
+/** What keeping a share of the mothers we lost ourselves would mean. Rounded down, never up. */
+export const estimate = (
+  r: { registered: number; delivered_here: number; left_reasons: Record<string, number> },
+  keepPercent: number,
+  perDelivery: number,
+) => {
+  const more = Math.floor((lostToUs(r.left_reasons) * keepPercent) / 100);
+  return {
+    more,
+    now: Math.round((r.delivered_here / r.registered) * 100),
+    then: Math.round(((r.delivered_here + more) / r.registered) * 100),
+    money: more * perDelivery,
+  };
+};
+export const rupees = (n: number): string =>
+  n >= 10_000_000
+    ? `₹${Number((n / 10_000_000).toFixed(1))} crore`
+    : n >= 100_000
+      ? `₹${Number((n / 100_000).toFixed(1))} lakh`
+      : `₹${n.toLocaleString("en-IN")}`;

@@ -60,6 +60,9 @@ function CareLayout() {
     queryFn: () => read({ data: { action: "read" } }),
     retry: false,
     staleTime: 0,
+    // Staff screens stay in step with each other without a reload.
+    refetchInterval: (q) =>
+      q.state.data && !["patient", "caregiver"].includes(q.state.data.role) ? 20_000 : false,
   });
   const persona = useMutation({
     mutationFn: ({
@@ -118,17 +121,28 @@ function CareLayout() {
   const me = s.personas.find((p) => p.id === s.activeId);
   const isPatient = s.role === "patient";
   // A step belongs to one person. If the visitor has moved to someone else, the story is over.
-  const step = story !== null && STORY[story]?.as === s.activeId ? story : null;
+  const step =
+    story !== null && story !== AT.results && STORY[story]?.as === s.activeId ? story : null;
   const replied = s.queue.some(
     (r) => field(r, "patient_id") === "farah" && field(r, "status") === "answered",
   );
-  const ready = step === AT.result || step === AT.answer || (step === AT.doctor && replied);
+  const ready =
+    step === AT.result ||
+    (step === AT.doctor && replied) ||
+    (step === AT.theatre &&
+      s.day.status.find((x) => x.staff_id === "meera")?.state === "in_theatre") ||
+    (step === AT.team && s.day.visits.find((v) => v.id === "day-ritu")?.state === "offered") ||
+    (step === AT.choose && s.day.visits[0]?.state === "moved");
   const next = () => {
     if (step === null) return;
     const to = STORY[step + 1];
-    if (to) return persona.mutate({ profile: to.as, to: to.to, step: step + 1 });
-    setStory(null);
-    void navigate({ to: "/explore", search: { done: true } });
+    if (!to) return;
+    window.scrollTo({ top: 0 });
+    if (to.to === "/impact") {
+      setStory(step + 1);
+      void navigate({ to: "/impact" });
+    } else if (to.as === s.activeId) setStory(step + 1);
+    else persona.mutate({ profile: to.as, to: to.to, step: step + 1 });
   };
   return (
     <CareContext.Provider
@@ -140,7 +154,7 @@ function CareLayout() {
         ) : (
           <p className="flex flex-wrap items-center gap-x-3 rounded-2xl bg-muted px-4 py-1">
             <span>
-              You’re seeing what <strong className="font-semibold">{me?.name}</strong> sees
+              Viewing as <strong className="font-semibold">{me?.name}</strong>
             </span>
             <Link
               to="/explore"

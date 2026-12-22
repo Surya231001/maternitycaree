@@ -18,6 +18,7 @@ import {
 } from "@/domain/care-view";
 import { useStory } from "@/lib/story";
 import { useCare } from "./space";
+import { DayVisitCard } from "./DayVisitCard";
 import { Section, VisitItem } from "./bits";
 
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -127,7 +128,10 @@ export function PatientToday() {
             <p className="mt-2 text-lg">{GUIDANCE.urgent.body}</p>
           </div>
         )}
-        {current.length > 0 && <ul className="mt-5 grid gap-3">{current.map(report)}</ul>}
+        <DayVisitCard guided={guided} />
+        {!guided && current.length > 0 && (
+          <ul className="mt-5 grid gap-3">{current.map(report)}</ul>
+        )}
         {!guided && (
           <div className="mt-6">
             <Link
@@ -150,7 +154,7 @@ export function PatientToday() {
         )}
       </section>
 
-      {(next || visit || missed.length > 0) && (
+      {!guided && (next || visit || missed.length > 0) && (
         <Section title="What’s next">
           {missed.map((m) => (
             <p
@@ -177,11 +181,9 @@ export function PatientToday() {
               />
             </ul>
           )}
-          {!guided && (
-            <Link to="/demo/plan" search={{}} className="care-button care-button-quiet mt-3">
-              See your plan <ArrowRight size={16} aria-hidden="true" />
-            </Link>
-          )}
+          <Link to="/demo/plan" search={{}} className="care-button care-button-quiet mt-3">
+            See your plan <ArrowRight size={16} aria-hidden="true" />
+          </Link>
         </Section>
       )}
 
