@@ -10,6 +10,8 @@
 - [x] The story follows one saved visit to a birth plan. Symptom reports moved to the second release. Evidence: `db/check_story.py`.
 - [x] Birth plans show what is still owed: next visit, written cost estimate, the baby’s checks. Results compare the gain with the price. Evidence: `db/check_day.py`.
 - [x] Safe to move: the hospital’s rule marks who must be seen today, only a doctor can agree to wait, and an unwell mother goes to a doctor. Results count mothers, not only visits. Evidence: `db/check_safe_move.py`.
+- [x] Risk at any week, a named backup for the day, the same warning signs on every call and message (English and Hindi), and numbered rule versions. Evidence: `db/check_safe_move.py`.
+- [ ] Next: a screen where the hospital’s doctors approve a rule version; voice notes of the warning signs; more languages.
 - [ ] Next: import today’s visits from a sheet; doctors move a planned date with a stated reason; a weekly list of plan changes for the owner; tell a doctor when a mother of 36 weeks or more can’t be reached the same day.
 - [ ] Next: send the two new times by WhatsApp; show when a day line was last changed; measure waiting time.
 - [ ] Next: first six weeks (recovery, feeding, mood check-ins); Hindi and Kannada; follow-up questions for newborn symptoms.

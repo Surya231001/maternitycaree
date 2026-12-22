@@ -77,6 +77,22 @@ const daySchema = z.object({
   date: z.string(),
   status: z.array(dayStatusSchema),
   visits: z.array(dayVisitSchema),
+  /** Who checks a mother when no doctor is free today. */
+  cover: z
+    .object({ kind: z.enum(["doctor", "nurse", "partner"]), name: z.string() })
+    .nullable()
+    .default(null),
+  /** Which version of the limits for moving a visit is in force, and who approved it. */
+  rules: z
+    .object({
+      version: z.number(),
+      status: z.enum(["draft", "approved"]),
+      approved_by: text,
+      approved_on: text,
+      doctor_minutes: z.number(),
+    })
+    .nullable()
+    .default(null),
 });
 const staySchema = z.object({
   patient_id: z.string(),
@@ -165,7 +181,7 @@ export const careSpaceSchema = z.object({
   risks: z.array(row).default([]),
   patient_questions: z.array(row).default([]),
   // The hospital's day. Staff see all of it; a mother sees only her own visit.
-  day: daySchema.default({ date: "", status: [], visits: [] }),
+  day: daySchema.default({ date: "", status: [], visits: [], cover: null, rules: null }),
   // Coordinator only: where each mother plans to give birth.
   stays: z.array(staySchema).default([]),
 });
@@ -318,6 +334,13 @@ export const careWriteSchema = z.discriminatedUnion("action", [
     doctor_id: id60,
     time: z.string().regex(/^\d{2}:\d{2}$/),
     text: z.string().trim().max(200).optional(),
+    /** On a call, the care team confirms she was asked the warning signs and has none. */
+    signs: z.literal("none").optional(),
+  }),
+  z.object({
+    action: z.literal("day_cover"),
+    kind: z.enum(["doctor", "nurse", "partner"]),
+    text: z.string().trim().min(2).max(80),
   }),
   z.object({ action: z.literal("day_no_answer"), id: id60 }),
   z.object({
@@ -325,6 +348,7 @@ export const careWriteSchema = z.discriminatedUnion("action", [
     id: id60,
     date: day,
     text: z.string().trim().max(200).optional(),
+    signs: z.literal("none"),
   }),
   z.object({
     action: z.literal("day_ask"),

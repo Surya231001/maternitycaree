@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { DANGER_SIGNS, clock } from "@/domain/ops";
+import { SIGNS, clock } from "@/domain/ops";
 import { formatDay } from "@/domain/care-view";
 import { useCare } from "./space";
 import { ActionDialog, type ActionSpec } from "./ActionDialog";
@@ -19,6 +19,16 @@ export function DayVisitCard({ guided }: { guided: boolean }) {
       window.scrollTo({ top: 0 });
     } catch {
       setFailed("That time may be gone. Try the other one, or your care team will call you.");
+    }
+  };
+  /** A warning sign goes to a doctor, whatever time she was offered. */
+  const tellTeam = async () => {
+    setFailed("");
+    try {
+      await change({ action: "day_cancel", id: v.id, text: "I’m not well" });
+      window.scrollTo({ top: 0 });
+    } catch {
+      setFailed("We couldn’t send this. Don’t wait: come to the hospital or call 112.");
     }
   };
   const cancel: ActionSpec = {
@@ -74,8 +84,8 @@ export function DayVisitCard({ guided }: { guided: boolean }) {
         </>
       ) : v.state === "coming" ? (
         <>
-          <h2 className="text-2xl">Please come in now</h2>
-          <p className="mt-2 text-lg">The front desk is expecting you.</p>
+          <h2 className="text-2xl">Please go now</h2>
+          <p className="mt-2 text-lg">Go where your care team told you on the phone.</p>
         </>
       ) : v.state === "later" ? (
         <>
@@ -99,7 +109,19 @@ export function DayVisitCard({ guided }: { guided: boolean }) {
         </>
       )}
       {!guided && !["booked", "arrived"].includes(v.state) && (
-        <p className="mt-4">{DANGER_SIGNS}</p>
+        <div className="mt-4">
+          <p>{SIGNS.en.ask}</p>
+          <p className="mt-1 font-semibold">{SIGNS.en.then}</p>
+          {["offered", "moved"].includes(v.state) && (
+            <button
+              className="mt-1 min-h-11 font-semibold text-primary underline"
+              disabled={saving}
+              onClick={() => void tellTeam()}
+            >
+              Yes, I have one of these
+            </button>
+          )}
+        </div>
       )}
       {failed && (
         <p role="alert" className="mt-3 text-destructive">

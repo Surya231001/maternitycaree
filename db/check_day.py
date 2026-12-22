@@ -11,7 +11,9 @@ def rpc(name,*args):
 me,other=secrets.token_hex(32),secrets.token_hex(32)
 for t in (me,other): rpc('cc_demo',t,'create')
 def as_(who,t=me): rpc('cc_demo',t,'switch',who); return rpc('cc_ops',t,'read')
-def do(a,**p): return rpc('cc_ops',me,a,p)
+def do(a,**p):
+    if a in ('day_settle','day_later') and p.get('id')!='day-ritu': p.setdefault('signs','none')
+    return rpc('cc_ops',me,a,p)
 def no(a,**p):
     try: do(a,**p)
     except RuntimeError: return

@@ -13,7 +13,8 @@ import {
   offerMessage,
   laterDays,
   urgentFirst,
-  DANGER_SIGNS,
+  SIGNS,
+  doctorFree,
   sortStays,
   stillToDo,
   suggestSlots,
@@ -61,6 +62,8 @@ const day = (over: Partial<Day> = {}): Day => ({
     status("k", "doctor", "available"),
   ],
   visits: [visit("a", "m", "11:30"), visit("b", "m", "15:00"), visit("c", "k", "12:00")],
+  cover: null,
+  rules: null,
   ...over,
 });
 describe("the hospital's day", () => {
@@ -191,6 +194,8 @@ describe("results", () => {
       see_today: "",
     });
     const day = {
+      cover: null,
+      rules: null,
       date: "2026-12-22",
       status: [
         status("main", "clinic", "open"),
@@ -218,6 +223,8 @@ describe("results", () => {
     });
     const other = visit("b", "meera", "12:30");
     const d = {
+      cover: null,
+      rules: null,
       date: "2026-12-22",
       status: [
         status("main", "clinic", "open"),
@@ -234,7 +241,12 @@ describe("results", () => {
     expect(text).toContain("Hello Pooja.");
     expect(text).toContain("please don’t travel for your 11:30 am visit yet");
     expect(text).toContain("1: 12:00 pm with kiran");
-    expect(text).toContain(DANGER_SIGNS);
+    expect(text).toContain(SIGNS.en.then);
+    expect(text).toContain("If yes, reply 9.");
+    const hindi = offerMessage(d, held, "hi");
+    expect(hindi).toContain("नमस्ते Pooja। आज सुबह 11:30 बजे");
+    expect(hindi).toContain("1: दोपहर 12:00 बजे, kiran");
+    expect(hindi).toContain(SIGNS.hi.then);
   });
   it("puts a mother who can't be moved first, and gives her time away only once a doctor has it", () => {
     const list = [
@@ -247,6 +259,13 @@ describe("results", () => {
     expect(problems(d)).toEqual([]);
     expect(mayArrive(d).map((v) => v.id)).toEqual(["x"]);
     expect(freeSlots(d, d.visits[1]!).map((s) => s.doctor_id + s.time)).toContain("k13:00");
+  });
+  it("knows when no doctor is free, so a mother is sent to the backup instead of waiting", () => {
+    expect(doctorFree(day())).toBe(true);
+    const busy = day().status.map((x) => (x.id === "k" ? { ...x, state: "on_leave" } : x));
+    expect(doctorFree(day({ status: busy }))).toBe(false);
+    const shut = day().status.map((x) => (x.id === "main" ? { ...x, state: "closed" } : x));
+    expect(doctorFree(day({ status: shut }))).toBe(false);
   });
   it("lists the days a visit can move to, without Sundays, and none when a doctor must decide", () => {
     expect(laterDays("2026-12-25", "2026-12-28")).toEqual(["2026-12-26", "2026-12-28"]);

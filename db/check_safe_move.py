@@ -11,7 +11,9 @@ def rpc(name,*args):
 me,other=secrets.token_hex(32),secrets.token_hex(32)
 for t in (me,other): rpc('cc_demo',t,'create')
 def as_(who,t=me): rpc('cc_demo',t,'switch',who); return rpc('cc_ops',t,'read')
-def do(a,**p): return rpc('cc_ops',me,a,p)
+def do(a,**p):
+    if a in ('day_settle','day_later') and p.get('id')!='day-ritu': p.setdefault('signs','none')
+    return rpc('cc_ops',me,a,p)
 def no(a,**p):
     try: do(a,**p)
     except RuntimeError: return
@@ -27,8 +29,11 @@ s=as_('neha'); assert V(s,'day-pooja')['see_today']=='36 weeks or more' and V(s,
 no('day_later',id='day-pooja',date=free(1,4)); no('day_later',id='day-grace',date=free(1,4))
 for x in (d(0),d(-1),d(9),sunday): no('day_later',id='day-divya',date=x)
 no('day_later',id='day-rehana',date=free(5,9))
-s=do('day_later',id='day-sunita',date=free(1,4)); assert V(s,'day-sunita')['state']=='later'
-assert sql("select count(*) from cc_tasks t join cc_demo_sessions x on x.sandbox_id=t.sandbox_id where t.id='later-day-sunita'")!='0'
+s=do('day_later',id='day-divya',date=free(1,4)); assert V(s,'day-divya')['state']=='later'
+# A risk counts at any week: Sunita is 22 weeks with a low blood count, Ritu 31 weeks with a high sugar test. The coordinator isn't told which risk.
+for i in ('day-sunita','day-ritu'): assert V(s,i)['see_today']=='A risk is on her record'; no('day_later',id=i,date=free(1,2),signs='none')
+# The warning signs must be asked before a call is saved.
+no('day_settle',id='day-shalini',doctor_id='doc-kiran',time='15:00',signs=None); no('day_later',id='day-shalini',date=free(1,4),signs=None)
 # She asks a doctor. Until a doctor answers, she can only bring her in; nobody can book around it.
 no('day_ask',id='day-pooja',text=''); no('day_decide',id='day-pooja',decision='now')
 do('day_ask',id='day-pooja',text='She can’t come today'); no('day_later',id='day-pooja',date=free(1,4)); no('day_settle',id='day-pooja',doctor_id='doc-kiran',time='15:00'); no('day_offer',id='day-pooja',offers=[{'doctor_id':'doc-kiran','time':'15:00'}])
@@ -42,8 +47,17 @@ s=do('day_told',id='day-pooja'); assert V(s,'day-pooja')['state']=='later'; no('
 as_('ritu'); s=do('day_cancel',id='day-ritu',text='I’m not well'); assert s['day']['visits'][0]['state']=='asked' and s['day']['visits'][0]['see_today']==''
 no('day_settle',id='day-ritu',doctor_id='doc-kiran',time='12:00'); no('day_decide',id='day-ritu',decision='wait',date=free(1,4))
 as_('neha'); s=do('day_told',id='day-ritu'); assert V(s,'day-ritu')['state']=='coming'
-s=do('day_ask',id='day-rehana',text='She said she feels unwell',unwell=True); assert V(s,'day-rehana')['see_today']=='She said she feels unwell'
+s=do('day_ask',id='day-rehana',text='She has a warning sign',unwell=True); assert V(s,'day-rehana')['see_today']=='She has a warning sign'
 as_('meera'); do('day_decide',id='day-rehana',decision='now'); s=as_('neha'); assert V(s,'day-rehana')['state']=='come_now'
+# A visit a doctor lets wait leaves a task for that day.
+do('day_ask',id='day-sunita',text='She can’t come today'); as_('meera'); do('day_decide',id='day-sunita',decision='wait',date=free(1,4)); as_('neha'); do('day_told',id='day-sunita')
+assert sql("select count(*) from cc_tasks where id='later-day-sunita'")!='0'
+# Today's backup: the team sees it and can change it; a mother can't.
+s=as_('neha'); assert s['day']['cover']['kind']=='nurse' and s['day']['rules']=={'version':1,'status':'draft','approved_by':None,'approved_on':None,'doctor_minutes':15}
+s=do('day_cover',kind='partner',text='District Hospital'); assert s['day']['cover']=={'kind':'partner','name':'District Hospital'}; no('day_cover',kind='driver',text='Raju')
+s=as_('ritu'); assert s['day']['cover'] is None; no('day_cover',kind='nurse',text='Someone'); as_('neha')
+# Every recorded action keeps the version of the rules in force.
+assert sql("select count(*) from cc_audit_log where action like 'visit_%' and occurred_at>now()-interval '1 minute' and rule_version is distinct from 1")=='0'
 # The score: per mother, no plan counts against it, a safety referral leaves the count and is shown.
 r=rpc('cc_results',me); assert (r['mothers_counted'],r['mothers_current'],r['mothers_overdue'],r['mothers_no_plan'],r['mothers_behind_late'],r['exits_loss'],r['exits_referred'])==(8,6,1,1,1,1,0),r
 do('stay_save',patient_id='kavya',plan='elsewhere',text='Too far'); assert rpc('cc_results',me)['mothers_counted']==8

@@ -26,6 +26,8 @@ export type ActionField = {
 export type ActionSpec = {
   title: string;
   description: string;
+  /** Words to read out, always the same, in each language. */
+  script?: { language: string; lines: string[] }[];
   submit: string;
   fields: ActionField[];
   /** Returns a message when the values can't be used. */
@@ -38,6 +40,7 @@ export function ActionDialog({ spec, onClose }: { spec: ActionSpec | null; onClo
   const [values, setValues] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
+  const [spoken, setSpoken] = useState(0);
   useEffect(() => {
     setValues(Object.fromEntries((spec?.fields ?? []).map((f) => [f.name, f.initial ?? ""])));
     setProblem("");
@@ -48,7 +51,11 @@ export function ActionDialog({ spec, onClose }: { spec: ActionSpec | null; onClo
     const missing = spec.fields.find(
       (f) => f.required && (f.when?.(values) ?? true) && !(values[f.name] ?? "").trim(),
     );
-    const issue = missing ? `${missing.label} is needed.` : spec.check?.(values);
+    const issue = missing
+      ? missing.label.endsWith("?")
+        ? `Please answer: ${missing.label}`
+        : `${missing.label} is needed.`
+      : spec.check?.(values);
     if (issue) return setProblem(issue);
     setBusy(true);
     setProblem("");
@@ -63,9 +70,36 @@ export function ActionDialog({ spec, onClose }: { spec: ActionSpec | null; onClo
   };
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-[calc(100%-2rem)] rounded-2xl sm:max-w-md">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-[calc(100%-2rem)] overflow-y-auto rounded-2xl sm:max-w-md">
         <DialogTitle>{spec.title}</DialogTitle>
         <DialogDescription>{spec.description}</DialogDescription>
+        {spec.script && (
+          <div className="rounded-xl bg-secondary p-4">
+            <div className="flex items-center justify-between gap-3">
+              <p className="font-semibold">Read this to her</p>
+              <div className="flex gap-3">
+                {spec.script.map((x, i) => (
+                  <button
+                    key={x.language}
+                    type="button"
+                    aria-pressed={spoken === i}
+                    className={
+                      spoken === i ? "min-h-11 font-semibold" : "min-h-11 text-primary underline"
+                    }
+                    onClick={() => setSpoken(i)}
+                  >
+                    {x.language}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {spec.script[spoken]?.lines.map((line) => (
+              <p key={line} className="mt-1">
+                {line}
+              </p>
+            ))}
+          </div>
+        )}
         <form onSubmit={submit} className="grid gap-4" noValidate>
           {spec.fields.map((f) => {
             if (f.when && !f.when(values)) return null;

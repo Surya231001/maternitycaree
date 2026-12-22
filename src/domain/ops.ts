@@ -68,11 +68,34 @@ export const laterDays = (today: string, last: string | null | undefined): strin
     if (at.getUTCDay() !== 0) days.push(day);
   }
 };
-/** How long the care team waits for a doctor before asking her to come in. */
-export const DOCTOR_MINUTES = 15;
-/** Said on every message and call that changes a visit. The hospital's doctors must approve these words. */
-export const DANGER_SIGNS =
-  "If you have bleeding, a bad headache, blurred vision, strong tummy pain, fever, trouble breathing or leaking water, or your baby moves less, don’t wait for your visit. Come to the hospital now or call 112.";
+/** Is any doctor able to see someone right now? Busy, late and away all count as no. */
+export const doctorFree = (day: Day): boolean =>
+  day.status.some(
+    (d) =>
+      d.kind === "doctor" &&
+      d.state === "available" &&
+      day.status.find((p) => p.id === d.place_id)?.state !== "closed",
+  );
+export const COVER_KIND: Record<string, string> = {
+  doctor: "Another doctor",
+  nurse: "Nurse or midwife",
+  partner: "Partner hospital",
+};
+/**
+ * The same warning signs, in the same words, on every call and message about a changed visit.
+ * The hospital's doctors must approve the words, and a native speaker must check the Hindi.
+ */
+export const SIGNS = {
+  en: {
+    ask: "Do you have any of these today: bleeding, a bad headache, blurred vision, sudden swelling of the face or hands, strong tummy pain, fever, trouble breathing, leaking water, or your baby moving less?",
+    then: "If any of these starts, don’t wait for your visit. Come to the hospital now or call 112.",
+  },
+  hi: {
+    ask: "क्या आज आपको इनमें से कुछ है: खून आना, तेज़ सिरदर्द, धुंधला दिखना, चेहरे या हाथों में अचानक सूजन, पेट में तेज़ दर्द, बुखार, साँस लेने में दिक्कत, पानी आना, या बच्चे का कम हिलना?",
+    then: "इनमें से कुछ भी हो तो जाँच का इंतज़ार न करें। तुरंत अस्पताल आएँ या 112 पर फ़ोन करें।",
+  },
+} as const;
+export type Language = keyof typeof SIGNS;
 
 /** Kept with the visit when she cancelled first, so nobody expects her at the old time. */
 export const SHE_CANCELLED = "You cancelled your earlier time";
@@ -144,23 +167,39 @@ export const suggestSlots = (day: Day, visit: DayVisit): Slot[] => {
   return second ? [first, second] : [first];
 };
 
+const clockHindi = (time: string): string => {
+  const hour = Number(time.slice(0, 2));
+  return `${hour < 12 ? "सुबह" : hour < 16 ? "दोपहर" : "शाम"} ${clock(time).slice(0, -3)} बजे`;
+};
 /** Ready to paste into WhatsApp. She answers with a number, so she needs no app and no typing. */
-export const offerMessage = (day: Day, visit: DayVisit): string => {
+export const offerMessage = (day: Day, visit: DayVisit, language: Language = "en"): string => {
   const doctor = (id: string) => day.status.find((s) => s.id === id)?.name ?? "your doctor";
   const first = visit.name.split(" ")[0];
-  const why =
-    visit.reason === SHE_CANCELLED
-      ? "Here are new times for your visit today."
-      : `${visit.reason}, so please don’t travel for your ${clock(visit.time)} visit yet.`;
-  const times = visit.offers.map(
-    (o, i) => `${i + 1}: ${clock(o.time)} with ${doctor(o.doctor_id)}`,
-  );
+  const cancelled = visit.reason === SHE_CANCELLED;
+  const { ask, then } = SIGNS[language];
+  if (language === "hi")
+    return [
+      `नमस्ते ${first}। ${
+        cancelled
+          ? "आज की आपकी जाँच के लिए नए समय ये हैं।"
+          : `आज ${clockHindi(visit.time)} आपकी जाँच नहीं हो पाएगी, इसलिए अभी घर से न निकलें।`
+      }`,
+      "कौन-सा समय ठीक रहेगा?",
+      ...visit.offers.map((o, i) => `${i + 1}: ${clockHindi(o.time)}, ${doctor(o.doctor_id)}`),
+      "जवाब में सिर्फ़ नंबर लिखें।",
+      `${ask} अगर हाँ, तो 9 लिखें।`,
+      then,
+    ].join("\n");
+  const why = cancelled
+    ? "Here are new times for your visit today."
+    : `${visit.reason}, so please don’t travel for your ${clock(visit.time)} visit yet.`;
   return [
     `Hello ${first}. ${why}`,
     "Which time suits you?",
-    ...times,
+    ...visit.offers.map((o, i) => `${i + 1}: ${clock(o.time)} with ${doctor(o.doctor_id)}`),
     "Reply with the number.",
-    DANGER_SIGNS,
+    `${ask} If yes, reply 9.`,
+    then,
   ].join("\n");
 };
 

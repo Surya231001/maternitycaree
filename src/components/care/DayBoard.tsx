@@ -2,8 +2,9 @@ import { useState } from "react";
 import { Phone } from "lucide-react";
 import type { DayStatus, DayVisit } from "@/domain/care-foundation";
 import {
-  DANGER_SIGNS,
-  DOCTOR_MINUTES,
+  COVER_KIND,
+  SIGNS,
+  doctorFree,
   SHE_CANCELLED,
   callsText,
   mayArrive,
@@ -20,6 +21,7 @@ import {
   stateText,
   suggestSlots,
   urgentFirst,
+  type Language,
   type Slot,
 } from "@/domain/ops";
 import { formatDay, formatTime } from "@/domain/care-view";
@@ -85,9 +87,57 @@ export function StatusList() {
   const guided = useStory() !== null;
   const [spec, setSpec] = useState<ActionSpec | null>(null);
   const edit = useStatusChange();
+  const { change } = useCare();
+  const cover = s.day.cover;
+  const backup: ActionSpec = {
+    title: "Today’s backup",
+    description: "Who checks a mother when no doctor is free.",
+    submit: "Save",
+    fields: [
+      {
+        name: "kind",
+        label: "Who is it?",
+        type: "select",
+        required: true,
+        initial: cover?.kind ?? "nurse",
+        options: Object.entries(COVER_KIND).map(([value, label]) => ({ value, label })),
+      },
+      { name: "name", label: "Name", type: "text", required: true, initial: cover?.name ?? "" },
+    ],
+    run: (x) =>
+      change({
+        action: "day_cover",
+        kind: (x["kind"] ?? "nurse") as "doctor" | "nurse" | "partner",
+        text: x["name"] ?? "",
+      }),
+  };
   return (
     <>
       <ul className="divide-y divide-border rounded-2xl border border-border bg-card">
+        {!guided && (
+          <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2">
+            <div className="min-w-0">
+              <p className="font-semibold">If no doctor is free</p>
+              <p>
+                {cover ? (
+                  <>
+                    {cover.name}
+                    <span className="text-muted-foreground"> · {COVER_KIND[cover.kind]}</span>
+                  </>
+                ) : (
+                  "No backup set"
+                )}
+              </p>
+            </div>
+            <button
+              className="min-h-11 px-2 font-semibold text-primary underline"
+              aria-label="Change today’s backup"
+              onClick={() => setSpec(backup)}
+            >
+              Change
+            </button>
+          </li>
+        )}
         {s.day.status.map((x) => (
           <li
             key={x.id}
@@ -202,10 +252,10 @@ export function VisitsToSort() {
     },
   };
   const [copied, setCopied] = useState("");
-  const copy = async (v: DayVisit) => {
+  const copy = async (v: DayVisit, language: Language) => {
     try {
-      await navigator.clipboard.writeText(offerMessage(day, v));
-      setCopied(v.id);
+      await navigator.clipboard.writeText(offerMessage(day, v, language));
+      setCopied(v.id + language);
     } catch {
       setCopied("");
     }
@@ -219,11 +269,24 @@ export function VisitsToSort() {
   };
   const days = (v: DayVisit) =>
     laterDays(day.date, v.move_by).map((value) => ({ value, label: formatDay(value) }));
+  const script = [
+    { language: "English", lines: [SIGNS.en.ask, SIGNS.en.then] },
+    { language: "हिन्दी", lines: [SIGNS.hi.ask, SIGNS.hi.then] },
+  ];
+  const free = doctorFree(day);
+  const partner = day.cover?.kind === "partner" ? day.cover.name : "";
+  /** What to tell her when no doctor has decided: come here to the backup, or go to the partner hospital. */
+  const send = partner ? `Send her to ${partner} now.` : "Ask her to come in now.";
+  const checks = partner
+    ? ""
+    : day.cover
+      ? ` ${day.cover.name} will check her.`
+      : " Set today’s backup first, so someone can see her.";
   /** The care team is not medical: anything unusual goes to a doctor, and nobody guesses. */
   const settle = (v: DayVisit, why: string): ActionSpec => ({
     title: v.state === "offered" ? `${v.name}’s answer` : `Call ${v.name}`,
-    description:
-      "First ask how she feels. If anything is wrong, choose She feels unwell, and a doctor decides.",
+    description: "Ask this first, on every call.",
+    script,
     submit: "Save",
     fields: [
       {
@@ -237,9 +300,19 @@ export function VisitsToSort() {
           ...(days(v).length > 0
             ? [{ value: "later", label: "She needs another day" }]
             : [{ value: "ask", label: "She can’t come today. Ask a doctor" }]),
-          { value: "unwell", label: "She feels unwell. Ask a doctor" },
           { value: "none", label: "No answer" },
         ],
+      },
+      {
+        name: "signs",
+        label: "Any warning sign?",
+        type: "select",
+        required: true,
+        options: [
+          { value: "none", label: "No, none of them" },
+          { value: "yes", label: "Yes. A doctor must decide now" },
+        ],
+        when: (x) => x["result"] !== "none",
       },
       {
         name: "a",
@@ -248,7 +321,7 @@ export function VisitsToSort() {
         required: true,
         initial: pick(suggestSlots(day, v)[0]),
         options: choices(v),
-        when: (x) => x["result"] === "chose",
+        when: (x) => x["result"] === "chose" && x["signs"] !== "yes",
       },
       {
         name: "date",
@@ -257,40 +330,45 @@ export function VisitsToSort() {
         required: true,
         initial: days(v)[0]?.value ?? "",
         options: days(v),
-        when: (x) => x["result"] === "later",
+        when: (x) => x["result"] === "later" && x["signs"] !== "yes",
       },
     ],
     run: (x) =>
       change(
         x["result"] === "none"
           ? { action: "day_no_answer", id: v.id }
-          : x["result"] === "unwell"
-            ? { action: "day_ask", id: v.id, text: "She said she feels unwell", unwell: true }
+          : x["signs"] === "yes"
+            ? { action: "day_ask", id: v.id, text: "She has a warning sign", unwell: true }
             : x["result"] === "ask"
               ? { action: "day_ask", id: v.id, text: "She can’t come at any time left today" }
               : x["result"] === "later"
-                ? { action: "day_later", id: v.id, date: x["date"] ?? "", text: why }
+                ? { action: "day_later", id: v.id, date: x["date"] ?? "", text: why, signs: "none" }
                 : {
                     action: "day_settle",
                     id: v.id,
                     ...parse(x["a"] ?? ""),
+                    signs: "none",
                     ...(v.state === "cancelled" ? {} : { text: why }),
                   },
       ),
   });
   const byPhone = (v: DayVisit) => v.phone_only || choices(v).length < 2;
   const askedText = (v: DayVisit) => {
-    const until = new Date(new Date(v.asked_at ?? Date.now()).getTime() + DOCTOR_MINUTES * 60_000);
+    // Nobody waits for a doctor who is mid-operation.
+    if (!free) return `No doctor is free. ${send}${checks}`;
+    const minutes = day.rules?.doctor_minutes ?? 15;
+    const until = new Date(new Date(v.asked_at ?? Date.now()).getTime() + minutes * 60_000);
     return until > new Date()
-      ? `Waiting for a doctor. No answer by ${clock(formatTime(until.toISOString()))}? Ask her to come in.`
-      : "No doctor has answered. Ask her to come in now.";
+      ? `Waiting for a doctor. No answer by ${clock(formatTime(until.toISOString()))}? ${send}${checks}`
+      : `No doctor has answered. ${send}${checks}`;
   };
   const tell = (v: DayVisit): ActionSpec => ({
     title: `Call ${v.name}`,
     description:
       v.state === "can_wait"
-        ? `Tell her the new day is ${formatDay(v.later_on ?? "")}. Then read this to her: ${DANGER_SIGNS}`
-        : "Ask her to come in now. The front desk will expect her. If she can’t travel or is very unwell, tell her to call 112.",
+        ? `Tell her the new day is ${formatDay(v.later_on ?? "")}. If she has a warning sign now, ask her to come in instead.`
+        : `${v.state === "come_now" ? "Ask her to come in now." : `${send}${checks}`} If she can’t travel or is very unwell, tell her to call 112.`,
+    ...(v.state === "can_wait" ? { script } : {}),
     submit: "Save",
     fields: [
       {
@@ -315,6 +393,55 @@ export function VisitsToSort() {
     : list;
   return (
     <>
+      {!guided && !free && (
+        <div className="mb-7 rounded-2xl border border-destructive/60 bg-card p-4" role="status">
+          <p className="text-lg font-semibold">
+            {day.cover
+              ? `No doctor is free right now. ${day.cover.name} is today’s backup.`
+              : "No doctor is free, and no backup is set."}
+          </p>
+          <p className="mt-1">
+            {day.cover
+              ? partner
+                ? "Send mothers marked See today there."
+                : "Mothers marked See today can still come in."
+              : "Set one before you call anyone."}
+          </p>
+        </div>
+      )}
+      {asked.length > 0 && (
+        <Section title={`With a doctor (${asked.length})`}>
+          <ul className="divide-y divide-border">
+            {asked.map((v) => (
+              <li key={v.id} className="py-3">
+                <p className="font-semibold">
+                  {clock(v.time)}, {v.name}
+                </p>
+                <p className="text-muted-foreground">{v.reason}</p>
+                {v.calls > 0 && <p className="font-semibold">{callsText(v.calls)}.</p>}
+                <p>
+                  {v.state === "asked"
+                    ? askedText(v)
+                    : v.state === "come_now"
+                      ? `${v.decided_by ?? "The doctor"} says: come in now.`
+                      : `${v.decided_by ?? "The doctor"} says to see her on ${formatDay(v.later_on ?? "")}.`}
+                </p>
+                <button
+                  className="care-button care-button-primary mt-3"
+                  onClick={() => setSpec(tell(v))}
+                >
+                  <Phone size={16} aria-hidden="true" />
+                  {v.state === "can_wait"
+                    ? "Call her"
+                    : partner && v.state === "asked"
+                      ? `Send her to ${partner}`
+                      : "Ask her to come in"}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
       <Section title={`Visits to sort out (${list.length})`}>
         {list.length === 0 ? (
           <EmptyNote>Every visit today has a doctor and an open clinic.</EmptyNote>
@@ -363,34 +490,13 @@ export function VisitsToSort() {
           </>
         )}
       </Section>
-      {asked.length > 0 && (
-        <Section title={`With a doctor (${asked.length})`}>
-          <ul className="divide-y divide-border">
-            {asked.map((v) => (
-              <li key={v.id} className="py-3">
-                <p className="font-semibold">
-                  {clock(v.time)}, {v.name}
-                </p>
-                <p className="text-muted-foreground">{v.reason}</p>
-                {v.calls > 0 && <p className="font-semibold">{callsText(v.calls)}.</p>}
-                <p>
-                  {v.state === "asked"
-                    ? askedText(v)
-                    : v.state === "come_now"
-                      ? `${v.decided_by ?? "The doctor"} says: come in now.`
-                      : `${v.decided_by ?? "The doctor"} says to see her on ${formatDay(v.later_on ?? "")}.`}
-                </p>
-                <button
-                  className="care-button care-button-primary mt-3"
-                  onClick={() => setSpec(tell(v))}
-                >
-                  <Phone size={16} aria-hidden="true" />
-                  {v.state === "can_wait" ? "Call her" : "Ask her to come in"}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </Section>
+      {!guided && day.rules && (
+        <p className="pb-6 text-sm text-muted-foreground">
+          Rules for moving a visit: version {day.rules.version},{" "}
+          {day.rules.status === "approved"
+            ? `approved by ${day.rules.approved_by ?? ""} on ${formatDay(day.rules.approved_on ?? "")}.`
+            : "draft. No doctor has approved them yet."}
+        </p>
       )}
       {waiting.length > 0 && (
         <Section title={`Waiting for her to choose (${waiting.length})`}>
@@ -406,9 +512,15 @@ export function VisitsToSort() {
                     <p className="flex flex-wrap gap-x-6">
                       <button
                         className="min-h-11 font-semibold text-primary underline"
-                        onClick={() => void copy(v)}
+                        onClick={() => void copy(v, "en")}
                       >
-                        {copied === v.id ? "Copied. Paste it in WhatsApp" : "Copy WhatsApp message"}
+                        {copied === `${v.id}en` ? "Copied. Paste it" : "Copy WhatsApp message"}
+                      </button>
+                      <button
+                        className="min-h-11 font-semibold text-primary underline"
+                        onClick={() => void copy(v, "hi")}
+                      >
+                        {copied === `${v.id}hi` ? "Copied. Paste it" : "Copy in Hindi"}
                       </button>
                       <button
                         className="min-h-11 font-semibold text-primary underline"
@@ -462,7 +574,9 @@ export function MayArrive() {
                 (v.state === "offered"
                   ? "Has two times to choose from"
                   : v.state === "coming" || v.state === "come_now"
-                    ? "Coming in now. A nurse or doctor must see her first"
+                    ? !v.decided_by && s.day.cover?.kind === "partner"
+                      ? `Sent to ${s.day.cover.name}`
+                      : "Coming in now. A nurse or doctor must see her first"
                     : v.state === "asked"
                       ? "A doctor is deciding when to see her"
                       : "Not told yet")}
