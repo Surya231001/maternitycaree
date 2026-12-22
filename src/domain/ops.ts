@@ -114,9 +114,22 @@ export const LEAVE_REASONS = [
   "Something else",
 ];
 const PLAN_ORDER: Record<string, number> = { unsure: 0, not_asked: 1, here: 2, elsewhere: 3 };
-export const sortStays = <T extends { plan: string; due_date: string | null }>(stays: T[]): T[] =>
+/** Mothers whose visit today was cancelled, moved, offered again or can no longer go ahead. */
+export const visitsChanged = (day: Day): Set<string> =>
+  new Set(
+    day.visits
+      .filter((v) => ["cancelled", "offered", "moved"].includes(v.state) || visitProblem(day, v))
+      .flatMap((v) => (v.patient_id ? [v.patient_id] : [])),
+  );
+const undecided = (plan: string) => plan === "unsure" || plan === "not_asked";
+export const sortStays = <T extends { patient_id: string; plan: string; due_date: string | null }>(
+  stays: T[],
+  changed: Set<string> = new Set(),
+): T[] =>
   [...stays].sort(
     (a, b) =>
+      Number(undecided(b.plan) && changed.has(b.patient_id)) -
+        Number(undecided(a.plan) && changed.has(a.patient_id)) ||
       (PLAN_ORDER[a.plan] ?? 9) - (PLAN_ORDER[b.plan] ?? 9) ||
       (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999"),
   );

@@ -18,16 +18,14 @@ for bad in ('x','0'*64,secrets.token_hex(32)):
 template="select md5(string_agg(x::text,'' order by x.id)) from (select id,urgency,status,due_at from cc_alerts where sandbox_id='00000000-0000-0000-0000-000000000001') x"
 before=sql(template)
 assert rpc('cc_story',me)=={'ok':True}  # an empty answer breaks the demo's server
-s=rpc('cc_health',me,'read')
-assert s['activeId']=='farah' and s['my_reports']==[] and len(s['readings'])==12
-rpc('cc_demo',other,'switch','farah'); assert len(rpc('cc_health',other,'read')['my_reports'])==1
-assert sql(template)==before
-key=str(uuid.uuid4())
-s=rpc('cc_health',me,'report_check',{'request_key':key,'symptom':'mother-headache','severity':'moderate','started_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'answers':{'headache-vision':'yes','headache-lasting':'yes','headache-swelling':'no','headache-belly':'no'},'systolic':156,'diastolic':102})
-assert [r['urgency'] for r in s['my_reports']]==['urgent']
-rpc('cc_demo',me,'switch','meera'); q=[a for a in rpc('cc_health',me,'read')['queue'] if a['patient_id']=='farah']; assert len(q)==1 and q[0]['owner_id']=='meera'
-rpc('cc_health',me,'answer_alert',{'id':q[0]['id'],'text':'Come in now.'})
-rpc('cc_demo',me,'switch','farah'); assert rpc('cc_health',me,'read')['my_reports'][0]['reply']=='Come in now.'
-rpc('cc_story',me); assert rpc('cc_health',me,'read')['my_reports']==[]
-rpc('cc_demo',me,'reset'); rpc('cc_demo',me,'switch','farah'); assert len(rpc('cc_health',me,'read')['my_reports'])==1
-print('PASS: needs a visitor session; clean start; other visitors and the template untouched; report, reply and answer; repeat; reset.')
+s=rpc('cc_ops',me,'read')
+assert s['activeId']=='neha' and {d['id']:d['state'] for d in s['day']['status']}['doc-meera']=='available'
+rpc('cc_demo',other,'switch','farah'); assert len(rpc('cc_ops',other,'read')['my_reports'])==1
+rpc('cc_demo',me,'switch','meera'); rpc('cc_ops',me,'day_status',{'id':'doc-meera','state':'in_theatre','until':'14:00'})
+rpc('cc_demo',me,'switch','neha'); rpc('cc_ops',me,'day_offer',{'id':'day-ritu','offers':[{'doctor_id':'doc-kiran','time':'12:00'},{'doctor_id':'doc-meera','time':'14:00'}]})
+rpc('cc_demo',me,'switch','ritu'); s=rpc('cc_ops',me,'day_settle',{'id':'day-ritu','doctor_id':'doc-kiran','time':'12:00'}); assert s['day']['visits'][0]['state']=='moved'
+rpc('cc_demo',me,'switch','neha'); s=rpc('cc_ops',me,'stay_save',{'patient_id':'ritu','plan':'here'}); assert [x['plan'] for x in s['stays'] if x['patient_id']=='ritu']==['here']
+assert rpc('cc_ops',other,'read')['activeId']=='farah' and sql(template)==before
+rpc('cc_story',me); s=rpc('cc_ops',me,'read')
+assert [x['plan'] for x in s['stays'] if x['patient_id']=='ritu']==['unsure'] and [v['state'] for v in s['day']['visits'] if v['id']=='day-ritu']==['booked']
+print('PASS: needs a visitor session; clean start on the day; one saved visit to a recorded birth plan; other visitors and the template untouched; repeat.')

@@ -20,7 +20,7 @@ import { ActionDialog, type ActionSpec } from "./ActionDialog";
 import { StatusList, TodaysVisits, VisitsToSort } from "./DayBoard";
 import { BirthPlans } from "./BirthPlans";
 import { problems } from "@/domain/ops";
-import { useStory } from "@/lib/story";
+import { AT, useStory } from "@/lib/story";
 
 const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const FILTERS = [
@@ -54,8 +54,11 @@ const TABS = [
  */
 export function CoordinatorHome() {
   const { space: s } = useCare();
-  const guided = useStory() !== null;
-  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("today");
+  const story = useStory();
+  const guided = story !== null;
+  const [picked, setTab] = useState<(typeof TABS)[number]["id"]>("today");
+  // The story shows one part at a time and has no tabs.
+  const tab = guided ? (story === AT.plan ? "plans" : "today") : picked;
   const count = {
     today: problems(s.day).length,
     plans: s.stays.filter((x) => x.plan === "unsure").length,
@@ -88,11 +91,11 @@ export function CoordinatorHome() {
       </section>
       {tab === "today" && (
         <>
-          <VisitsToSort />
+          {story !== AT.day && <VisitsToSort />}
           <Section title="Who and what is available">
             <StatusList />
           </Section>
-          {!guided && <TodaysVisits />}
+          {(!guided || story === AT.day) && <TodaysVisits />}
         </>
       )}
       {tab === "plans" && <BirthPlans />}

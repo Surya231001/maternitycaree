@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { FARAH, STORY, setStory } from "@/lib/story";
+import { AT, STORY, setStory } from "@/lib/story";
 
 afterEach(() => setStory(null));
 describe("guided story", () => {
   it("stays short and gives each step one thing to do", () => {
-    expect(STORY).toHaveLength(7);
+    expect(STORY).toHaveLength(6);
     for (const s of STORY) expect(Boolean(s.todo || s.next)).toBe(true);
   });
   it("remembers the step for a reload and forgets it on leaving", () => {
@@ -13,8 +13,9 @@ describe("guided story", () => {
     setStory(null);
     expect(sessionStorage.getItem("care-story")).toBeNull();
   });
-  it("does not use a severe headache, so the follow-up questions decide", () => {
-    expect(FARAH.severity).toBe("moderate");
-    expect(FARAH.answers["headache-vision"]).toBe("yes");
+  it("opens on the hospital's day and ends on the results", () => {
+    expect(STORY[AT.day]?.as).toBe("neha");
+    expect(STORY.at(-1)?.to).toBe("/impact");
+    expect(AT.results).toBe(STORY.length - 1);
   });
 });

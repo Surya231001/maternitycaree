@@ -17,7 +17,7 @@ import {
   waitingLabel,
   type CareRow,
 } from "@/domain/care-view";
-import { AT, FARAH, useStory } from "@/lib/story";
+import { AT, useStory } from "@/lib/story";
 import { cn } from "@/lib/utils";
 import { useCare } from "./space";
 import { EmptyNote, Pill, Section } from "./bits";
@@ -36,8 +36,7 @@ const URGENCY: Record<string, string> = {
 
 export function ClinicianHome() {
   const { space: s, change, saving } = useCare();
-  const story = useStory();
-  const guided = story === AT.doctor || story === AT.theatre;
+  const guided = useStory() === AT.theatre;
   const edit = useStatusChange();
   const mine = s.day.status.find((x) => x.staff_id === s.activeId);
   const affected = problems(s.day).filter((x) => x.visit.state !== "cancelled").length;
@@ -69,13 +68,11 @@ export function ClinicianHome() {
     title: `Reply to ${name(field(a, "patient_id"))}`,
     description: "She sees this in the app straight away.",
     submit: "Send reply",
-    fields: guided
-      ? [{ name: "text", label: "Reply", type: "textarea", required: true, initial: FARAH.reply }]
-      : [
-          { name: "text", label: "Reply", type: "textarea", required: true },
-          { name: "follow_up", label: "Ask the coordinator to", type: "text" },
-          { name: "date", label: "By", type: "date", initial: today, min: today },
-        ],
+    fields: [
+      { name: "text", label: "Reply", type: "textarea", required: true },
+      { name: "follow_up", label: "Ask the coordinator to", type: "text" },
+      { name: "date", label: "By", type: "date", initial: today, min: today },
+    ],
     check: (v) => (v["follow_up"]?.trim() && !v["date"] ? "Choose a follow-up date." : undefined),
     run: async (v) => {
       await change({
@@ -90,7 +87,6 @@ export function ClinicianHome() {
             }
           : {}),
       });
-      if (guided) window.scrollTo({ top: 0 });
     },
   });
   const close = (a: CareRow): ActionSpec => ({
@@ -202,7 +198,7 @@ export function ClinicianHome() {
     <>
       <section className="py-7">
         <h1 className="text-3xl leading-tight sm:text-4xl">Who needs you first</h1>
-        {mine && story !== AT.doctor && (
+        {mine && (
           <div className="mt-5 rounded-2xl border border-border bg-card p-4">
             <p className="text-lg">
               The team sees you as <strong className="font-semibold">{stateText(mine)}</strong>.
@@ -271,7 +267,7 @@ export function ClinicianHome() {
         )}
       </section>
 
-      {tab === "queue" && story !== AT.theatre && (
+      {tab === "queue" && !guided && (
         <>
           <Section title={`Waiting for a reply (${open.length})`}>
             {open.length === 0 ? (

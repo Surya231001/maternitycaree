@@ -6,7 +6,7 @@
     <title>CARE Companion</title>
     <meta
       name="description"
-      content="One care plan, from pregnancy to age two. A demo with fictional patients."
+      content="For small maternity hospitals: doctors, theatres, clinics and visits on one page, so no visit is lost when a doctor is called away. A demo with fictional patients."
     />
     <meta name="robots" content="noindex" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -17,6 +17,38 @@
   </head>
   <body class="min-h-screen bg-background text-foreground antialiased">
     <div id="app"></div>
+    <!-- For anyone, or any tool, that reads the page without running it. Keep in step with the pages. -->
+    <noscript>
+      <h1>CARE Companion</h1>
+      <p>
+        For maternity hospitals where two or three people run everything by phone and Excel. The aim
+        is that more registered mothers stay until the birth. This demo needs JavaScript; open it in
+        a browser. All patients and numbers are invented.
+      </p>
+      <h2>What ships first: the hospital’s day</h2>
+      <ul>
+        <li>
+          One page shows every doctor, operation theatre and clinic, and today’s visits. Open
+          /demo?as=neha (care coordinator) or /demo?as=sam (floor manager).
+        </li>
+        <li>
+          When a doctor is called away, the affected visits are listed with the reason, and the care
+          team offers each mother two new times.
+        </li>
+        <li>The mother picks her own new time. Open /demo?as=ritu.</li>
+        <li>
+          Birth plans record where each mother plans to give birth, and why she might go elsewhere.
+          Open /demo?as=neha, then Birth plans.
+        </li>
+        <li>Results show how many mothers stay and why others left. Open /impact.</li>
+      </ul>
+      <h2>Planned next: symptom reports</h2>
+      <p>
+        A mother reports what feels wrong, fixed rules say how soon she needs care, and her doctor
+        replies. Open /demo?as=farah.
+      </p>
+      <p>The guided walk-through, in six steps, is at /story.</p>
+    </noscript>
     <script type="module" src="./main.tsx"></script>
   </body>
 </html>

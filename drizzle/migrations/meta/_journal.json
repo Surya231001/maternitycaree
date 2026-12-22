@@ -99,6 +99,13 @@
       "when": 1797952000000,
       "tag": "0013_care_hospital_day",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797952001000,
+      "tag": "0014_care_story_starts_with_the_day",
+      "breakpoints": true
     }
   ]
 }

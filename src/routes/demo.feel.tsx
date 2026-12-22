@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { field } from "@/domain/care-foundation";
 import {
@@ -20,7 +20,6 @@ import {
 import { isPregnant } from "@/components/care/HealthRecord";
 import { PressureFields } from "@/components/care/PressureFields";
 import { demoHead } from "@/lib/demo-head";
-import { AT, FARAH, setStory, useStory } from "@/lib/story";
 import { cn } from "@/lib/utils";
 import { PatientOnly } from "@/components/care/PatientOnly";
 import { useCare } from "@/components/care/space";
@@ -56,11 +55,9 @@ const NO_DETAILS: Details = { answers: {} };
 
 function Feel() {
   const { space: s, change } = useCare();
-  const story = useStory();
-  const guided = story !== null && s.activeId === "farah";
   const [who, setWho] = useState("me");
-  const [symptom, setSymptom] = useState<string>(guided ? FARAH.symptom : "");
-  const [severity, setSeverity] = useState<string>(guided ? FARAH.severity : "");
+  const [symptom, setSymptom] = useState("");
+  const [severity, setSeverity] = useState("");
   const [started, setStarted] = useState(localNow);
   const [note, setNote] = useState("");
   const [problem, setProblem] = useState("");
@@ -70,15 +67,10 @@ function Feel() {
     symptomId: string;
     selfHarm: boolean;
   } | null>(null);
-  const [asking, setAsking] = useState(guided);
+  const [asking, setAsking] = useState(false);
   const [details, setDetails] = useState<Details>(NO_DETAILS);
   const [answered, setAnswered] = useState(false);
   const [sent, setSent] = useState<Sent>("sending");
-  // The story’s second step describes the result, so a reload without one goes back to the form.
-  useEffect(() => {
-    if (!guided) return;
-    if (!result) setStory(AT.questions);
-  }, [guided, result]);
   const list = s.symptoms.filter((x) =>
     who === "me" ? x.population !== "newborn" : x.population !== "mother",
   );
@@ -147,7 +139,6 @@ function Feel() {
     setAnswered(Object.keys(extra.answers).length > 0 || !!extra.pressure);
     setAsking(false);
     setResult({ ...decided, symptomId: chosen.id });
-    if (guided) setStory(AT.result);
     window.scrollTo({ top: 0 });
     void save(extra);
   };
@@ -213,11 +204,9 @@ function Feel() {
             />
           </div>
         )}
-        {!guided && (
-          <Link to="/demo" search={{}} className="care-button care-button-quiet mt-6">
-            Back to Today
-          </Link>
-        )}
+        <Link to="/demo" search={{}} className="care-button care-button-quiet mt-6">
+          Back to Today
+        </Link>
       </section>
     );
   }
@@ -234,20 +223,17 @@ function Feel() {
           wantsPressure={wantsPressure}
           submitLabel="See what to do"
           needAll
-          {...(guided ? { filled: FARAH } : {})}
           onDone={finish}
         />
-        {!guided && (
-          <button
-            className="care-button care-button-quiet mt-3"
-            onClick={() => {
-              setProblem("");
-              setAsking(false);
-            }}
-          >
-            Go back
-          </button>
-        )}
+        <button
+          className="care-button care-button-quiet mt-3"
+          onClick={() => {
+            setProblem("");
+            setAsking(false);
+          }}
+        >
+          Go back
+        </button>
       </section>
     );
 
@@ -406,20 +392,17 @@ function MoreQuestions({
   wantsPressure,
   submitLabel,
   needAll = false,
-  filled,
   onDone,
 }: {
   questions: CareRow[];
   wantsPressure: boolean;
   submitLabel: string;
   needAll?: boolean;
-  /** Answers already known, used by the guided story. */
-  filled?: { answers: Record<string, Answer>; systolic: string; diastolic: string };
   onDone: (details: Details) => void;
 }) {
-  const [answers, setAnswers] = useState<Record<string, Answer>>(filled?.answers ?? {});
-  const [systolic, setSystolic] = useState(filled?.systolic ?? "");
-  const [diastolic, setDiastolic] = useState(filled?.diastolic ?? "");
+  const [answers, setAnswers] = useState<Record<string, Answer>>({});
+  const [systolic, setSystolic] = useState("");
+  const [diastolic, setDiastolic] = useState("");
   const [problem, setProblem] = useState("");
   const submit = (event: FormEvent) => {
     event.preventDefault();

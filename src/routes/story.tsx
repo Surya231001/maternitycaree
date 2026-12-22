@@ -22,7 +22,7 @@ function Start() {
     onSuccess: async (data) => {
       qc.setQueryData(["care-space"], data);
       setStory(0);
-      await navigate({ to: "/demo/feel", search: {}, replace: true });
+      await navigate({ to: "/demo", search: {}, replace: true });
     },
   });
   const started = useRef(false);

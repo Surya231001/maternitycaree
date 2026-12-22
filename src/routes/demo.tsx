@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Activity, Baby, ListChecks, Sun, Users } from "lucide-react";
 import { accessCareSpace, changeCareSpace } from "@/lib/care-space.functions";
-import { entryPersona, field, type CareWrite } from "@/domain/care-foundation";
+import { entryPersona, type CareWrite } from "@/domain/care-foundation";
 import { demoHead } from "@/lib/demo-head";
 import { CareContext } from "@/components/care/space";
 import { StoryNext, StoryNote } from "@/components/care/StoryGuide";
@@ -65,17 +65,12 @@ function CareLayout() {
       q.state.data && !["patient", "caregiver"].includes(q.state.data.role) ? 20_000 : false,
   });
   const persona = useMutation({
-    mutationFn: ({
-      profile,
-    }: {
-      profile: string;
-      to: "/demo" | "/demo/feel";
-      step: number | null;
-    }) => read({ data: { action: "switch", profile } }),
-    onSuccess: async (data, { to, step }) => {
+    mutationFn: ({ profile }: { profile: string; step: number | null }) =>
+      read({ data: { action: "switch", profile } }),
+    onSuccess: async (data, { step }) => {
       qc.setQueryData(KEY, data);
       setStory(step);
-      await navigate({ to, search: {}, replace: step === null });
+      await navigate({ to: "/demo", search: {}, replace: step === null });
       window.scrollTo({ top: 0 });
     },
   });
@@ -97,7 +92,7 @@ function CareLayout() {
       void navigate({ to: "/demo", search: {}, replace: true });
     } else if (hinted.current !== as) {
       hinted.current = as;
-      switchTo({ profile: as, to: "/demo", step: null });
+      switchTo({ profile: as, step: null });
     }
   }, [as, activeId, navigate, switchTo]);
 
@@ -123,16 +118,13 @@ function CareLayout() {
   // A step belongs to one person. If the visitor has moved to someone else, the story is over.
   const step =
     story !== null && story !== AT.results && STORY[story]?.as === s.activeId ? story : null;
-  const replied = s.queue.some(
-    (r) => field(r, "patient_id") === "farah" && field(r, "status") === "answered",
-  );
   const ready =
-    step === AT.result ||
-    (step === AT.doctor && replied) ||
+    step === AT.day ||
     (step === AT.theatre &&
       s.day.status.find((x) => x.staff_id === "meera")?.state === "in_theatre") ||
     (step === AT.team && s.day.visits.find((v) => v.id === "day-ritu")?.state === "offered") ||
-    (step === AT.choose && s.day.visits[0]?.state === "moved");
+    (step === AT.choose && s.day.visits[0]?.state === "moved") ||
+    (step === AT.plan && s.stays.find((x) => x.patient_id === "ritu")?.plan === "here");
   const next = () => {
     if (step === null) return;
     const to = STORY[step + 1];
@@ -142,7 +134,7 @@ function CareLayout() {
       setStory(step + 1);
       void navigate({ to: "/impact" });
     } else if (to.as === s.activeId) setStory(step + 1);
-    else persona.mutate({ profile: to.as, to: to.to, step: step + 1 });
+    else persona.mutate({ profile: to.as, step: step + 1 });
   };
   return (
     <CareContext.Provider

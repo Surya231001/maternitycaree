@@ -21,7 +21,7 @@ const GROUPS = [
       [
         "neha",
         "Neha, care coordinator",
-        "Works by phone from another city. Today’s problems, birth plans and calls.",
+        "The whole day on one page, visits to sort out, and where each mother plans to give birth.",
       ],
       ["sam", "Sam, floor manager", "Which doctors, theatres and clinics are running today."],
       ["meera", "Dr. Meera, doctor", "Who needs a reply first, and each patient’s record."],
@@ -30,8 +30,16 @@ const GROUPS = [
   {
     title: "At home",
     people: [
-      ["ritu", "Ritu, pregnant", "31 weeks. She has a visit today."],
-      ["farah", "Farah, pregnant", "34 weeks, with high blood pressure."],
+      [
+        "ritu",
+        "Ritu, pregnant",
+        "31 weeks. She sees her visit today and picks a new time if it changes.",
+      ],
+      [
+        "farah",
+        "Farah, pregnant",
+        "34 weeks. She reports what feels wrong and is told how soon she needs care.",
+      ],
       ["asha", "Asha, pregnant", "28 weeks, all going well. Her plan and next visit."],
       ["lakshmi", "Lakshmi, new mother", "5 weeks after birth, with her baby’s vaccine dates."],
       ["ravi", "Ravi, Asha’s husband", "Sees only what Asha shares, and how he can help."],

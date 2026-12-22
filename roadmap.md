@@ -7,6 +7,7 @@
 - [x] Health depth: health record with trends, sourced reading rules, follow-up questions in the symptom check, doctor's evidence view, risk-based plan changes with second-clinician approval, answers to saved questions. Evidence: `db/check_health.py`.
 - [x] Clear first visit: product requirements, new first page, guided story, one question per page; AI guide, feed counter, milestones and old screens removed. Evidence: `db/check_story.py`.
 - [x] The hospital’s day: doctors, theatres and clinics in one view, affected visits with new times she chooses, birth plans, and results by reason for leaving. Evidence: `db/check_day.py`.
+- [x] The story follows one saved visit to a birth plan. Symptom reports moved to the second release. Evidence: `db/check_story.py`.
 - [ ] Next: first six weeks (recovery, feeding, mood check-ins); Hindi and Kannada; follow-up questions for newborn symptoms.
 - [ ] Before real use: clinician review of every rule, question and article; real sign-in for staff and patients; approval of a first published plan version on screen.
 

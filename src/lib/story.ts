@@ -1,13 +1,13 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * The guided story: one morning at a small hospital. A mother's emergency takes a doctor into theatre,
- * and the care team keeps the three visits behind it from being lost.
- * Requirement: a first-time visitor sees both sides, the mother's and the hospital's, one tap at a time.
+ * The guided story: one morning at a small hospital, and one visit that is saved instead of lost.
+ * Requirement: a first-time visitor can say what the product is for after the first step, and sees
+ * how a saved visit leads to a birth at this hospital. Symptom reports are left for looking around.
  */
 export type StoryStep = {
-  as: "farah" | "meera" | "neha" | "ritu";
-  to: "/demo" | "/demo/feel" | "/impact";
+  as: "meera" | "neha" | "ritu";
+  to: "/demo" | "/impact";
   title: string;
   text: string;
   /** What the visitor does on the screen. Next stays hidden until it is done. */
@@ -17,44 +17,27 @@ export type StoryStep = {
 };
 export const STORY: StoryStep[] = [
   {
-    as: "farah",
-    to: "/demo/feel",
-    title: "Farah is at home with a headache.",
-    text: "She is 34 weeks pregnant. She opens the hospital’s app and it asks a few questions.",
-    todo: "Her answers are filled in. Tap See what to do.",
-    next: "",
-  },
-  {
-    as: "farah",
-    to: "/demo/feel",
-    title: "She knows what to do at once.",
-    text: "Blurred vision with high blood pressure is a danger sign. She doesn’t guess, and she comes to your hospital.",
-    next: "See what her doctor sees",
+    as: "neha",
+    to: "/demo",
+    title: "Neha sees the whole day on one page.",
+    text: "She runs the care team by phone from another city. Doctors, theatres, clinics and visits used to be in separate sheets.",
+    next: "Then a doctor is called away",
   },
   {
     as: "meera",
     to: "/demo",
-    title: "Dr. Meera sees Farah first.",
-    text: "Her blood pressure, answers and history are in one place.",
-    todo: "Tap Reply on Farah’s report.",
-    done: "Farah has your reply.",
-    next: "Farah arrives. Continue",
-  },
-  {
-    as: "meera",
-    to: "/demo",
-    title: "Farah needs an operation now.",
-    text: "Dr. Meera has three clinic visits before 2 pm. Usually the care team finds out too late.",
+    title: "Dr. Meera has an emergency operation.",
+    text: "Three mothers are due to see her before 2 pm. Usually nobody tells them in time.",
     todo: "Tap I’m going into theatre, then Save.",
     done: "The whole team can see it.",
-    next: "See what the care team sees",
+    next: "See what Neha sees now",
   },
   {
     as: "neha",
     to: "/demo",
-    title: "Neha runs the care team by phone.",
-    text: "She works in another city. She used to find out when an angry family called. Now each affected visit is already listed.",
-    todo: "Tap Offer new times for Ritu, then Send.",
+    title: "The affected visits are already listed.",
+    text: "Neha doesn’t have to work out who needs a call. She starts with Ritu.",
+    todo: "Tap Offer new times, then Send both times.",
     done: "Ritu has two times to choose from.",
     next: "See it as Ritu",
   },
@@ -62,44 +45,30 @@ export const STORY: StoryStep[] = [
     as: "ritu",
     to: "/demo",
     title: "Ritu hasn’t left home yet.",
-    text: "Without this, she’d have travelled to find no doctor. She was already unsure about giving birth here.",
+    text: "Without this, she’d have travelled to find no doctor.",
     todo: "Choose a time.",
-    done: "Done. No phone call was needed.",
+    done: "Her visit is saved, and nobody had to call.",
+    next: "Later that day",
+  },
+  {
+    as: "neha",
+    to: "/demo",
+    title: "Now Neha asks the question that matters.",
+    text: "Ritu wasn’t sure about giving birth here, because an earlier visit was cancelled. This time she was looked after.",
+    todo: "Tap Update for Ritu, then Save her answer.",
+    done: "Ritu plans to give birth here.",
     next: "See what the hospital gains",
   },
   {
-    as: "ritu",
+    as: "neha",
     to: "/impact",
-    title: "This is why the hospital pays for it.",
-    text: "Each mother kept is a delivery kept. The numbers below are invented for this demo.",
+    title: "One saved visit can keep a birth.",
+    text: "In this invented example, 37 mothers left after a visit was changed or missed. Those are the ones this helps first.",
     next: "Finish",
   },
 ];
 /** Named steps, so screens don’t depend on their order. */
-export const AT = {
-  questions: 0,
-  result: 1,
-  doctor: 2,
-  theatre: 3,
-  team: 4,
-  choose: 5,
-  results: 6,
-} as const;
-/** What Farah noticed, ready in the form so the visitor only taps. */
-export const FARAH = {
-  symptom: "mother-headache",
-  severity: "moderate",
-  answers: {
-    "headache-vision": "yes",
-    "headache-lasting": "yes",
-    "headache-swelling": "no",
-    "headache-belly": "no",
-  },
-  systolic: "156",
-  diastolic: "102",
-  reply:
-    "I’ve seen your report. Please come to the emergency department now and bring someone with you. I’ve told the team to expect you.",
-} as const;
+export const AT = { day: 0, theatre: 1, team: 2, choose: 3, plan: 4, results: 5 } as const;
 
 const KEY = "care-story";
 const listeners = new Set<() => void>();

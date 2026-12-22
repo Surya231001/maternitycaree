@@ -10,7 +10,7 @@ import { demoHead } from "@/lib/demo-head";
 export const Route = createFileRoute("/")({
   head: demoHead(
     "Keep more mothers, from first visit to birth",
-    "One shared view of the day for a maternity hospital’s care team, and one clear answer for each mother.",
+    "The whole hospital day on one page, so no visit is lost when a doctor is called away.",
   ),
   component: Index,
 });
@@ -54,12 +54,13 @@ const STEPS: { title: string; text: string; picture: ReactNode }[] = [
     ),
   },
   {
-    title: "Each mother knows what to do",
-    text: "She says what feels wrong, sees how soon she needs care, and her own doctor replies.",
+    title: "Someone asks before she leaves",
+    text: "The care team knows where each mother plans to give birth, and why she might go elsewhere.",
     picture: (
-      <p className="rounded-2xl bg-destructive p-4 text-lg font-semibold text-destructive-foreground">
-        This needs care now. Go to the nearest emergency department.
-      </p>
+      <div className={`${CARD} py-4`}>
+        <p className="font-semibold">Ritu, 31 weeks: not sure</p>
+        <p className="mt-1 text-muted-foreground">A visit was cancelled. Ask her today.</p>
+      </div>
     ),
   },
   {
@@ -93,12 +94,12 @@ function Index() {
         </h1>
         <p className="mt-6 text-xl leading-relaxed">
           CARE Companion is for maternity hospitals where two or three people run everything by
-          phone and Excel. It gives them one shared view of the day, and gives each mother a clear
-          answer from her first visit to six weeks after birth.
+          phone and Excel. It shows the whole day on one page, so when a doctor is called away, no
+          visit is lost and no mother is forgotten.
         </p>
         <div className="mt-8">
           <StartButton />
-          <p className="mt-3 text-muted-foreground">One morning, in 7 short steps. No sign-up.</p>
+          <p className="mt-3 text-muted-foreground">One morning, in 6 short steps. No sign-up.</p>
         </div>
       </section>
       <section aria-label="How it works" className="border-t border-border bg-secondary/50">
@@ -115,6 +116,13 @@ function Index() {
             </li>
           ))}
         </ol>
+        <p className="mx-auto max-w-3xl px-5 pb-12 text-lg sm:px-6">
+          Planned next: a mother reports what feels wrong, is told how soon she needs care, and her
+          own doctor replies. {" "}
+          <Link to="/demo" search={{ as: "farah" }} className="font-semibold text-primary underline">
+            Try it as Farah
+          </Link>
+        </p>
       </section>
       <section className="mx-auto max-w-3xl px-5 py-12 sm:px-6">
         <StartButton />

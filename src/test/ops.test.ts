@@ -128,11 +128,19 @@ describe("results", () => {
   it("puts unsure mothers first, then the ones nobody has asked", () => {
     expect(
       sortStays([
-        { plan: "here", due_date: "2027-01-01" },
-        { plan: "not_asked", due_date: "2027-03-01" },
-        { plan: "not_asked", due_date: "2027-02-01" },
-        { plan: "unsure", due_date: null },
+        { patient_id: "a", plan: "here", due_date: "2027-01-01" },
+        { patient_id: "b", plan: "not_asked", due_date: "2027-03-01" },
+        { patient_id: "c", plan: "not_asked", due_date: "2027-02-01" },
+        { patient_id: "d", plan: "unsure", due_date: null },
       ]).map((x) => x.plan + (x.due_date ?? "")),
     ).toEqual(["unsure", "not_asked2027-02-01", "not_asked2027-03-01", "here2027-01-01"]);
+  });
+  it("asks first the mothers whose visit changed today, unless they have decided", () => {
+    const stays = [
+      { patient_id: "a", plan: "unsure", due_date: null },
+      { patient_id: "b", plan: "not_asked", due_date: null },
+      { patient_id: "c", plan: "here", due_date: null },
+    ];
+    expect(sortStays(stays, new Set(["b", "c"])).map((x) => x.patient_id)).toEqual(["b", "a", "c"]);
   });
 });
