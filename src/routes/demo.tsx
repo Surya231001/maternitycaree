@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
+  Baby,
   ListChecks,
   MessageCircleQuestion,
   RefreshCw,
@@ -27,7 +28,15 @@ import {
   SelectItem,
 } from "@/components/ui/select";
 
-const SCREENS = ["/demo", "/demo/feel", "/demo/plan", "/demo/ask", "/demo/family", "/demo/profile"];
+const SCREENS = [
+  "/demo",
+  "/demo/feel",
+  "/demo/plan",
+  "/demo/ask",
+  "/demo/baby",
+  "/demo/family",
+  "/demo/profile",
+];
 export const Route = createFileRoute("/demo")({
   ssr: false,
   validateSearch: (s: Record<string, unknown>): { as?: string } => {
@@ -44,12 +53,17 @@ export const Route = createFileRoute("/demo")({
 });
 
 const KEY = ["care-space"];
-const TABS = [
-  { to: "/demo", label: "Today", icon: Sun },
-  { to: "/demo/plan", label: "Plan", icon: ListChecks },
-  { to: "/demo/ask", label: "Ask", icon: MessageCircleQuestion },
-  { to: "/demo/family", label: "Family", icon: Users },
-];
+const FAMILY = { to: "/demo/family", label: "Family", icon: Users } as const;
+const BABY = { to: "/demo/baby", label: "Baby", icon: Baby } as const;
+/** A mother with a child sees Baby in place of Family; sharing stays in Profile. */
+const tabsFor = (hasChild: boolean) =>
+  [
+    { to: "/demo", label: "Today", icon: Sun },
+    { to: "/demo/plan", label: "Plan", icon: ListChecks },
+    ...(hasChild ? [BABY] : []),
+    { to: "/demo/ask", label: "Ask", icon: MessageCircleQuestion },
+    ...(hasChild ? [] : [FAMILY]),
+  ] as const;
 
 function CareLayout() {
   const { as } = Route.useSearch();
@@ -178,7 +192,7 @@ function CareLayout() {
             aria-label="Your care"
             className="sticky bottom-0 z-30 order-last -mx-5 mt-6 grid grid-cols-4 border-t border-border bg-card px-2 pb-[env(safe-area-inset-bottom)] sm:static sm:order-none sm:mx-0 sm:mt-2 sm:flex sm:gap-1 sm:border-t-0 sm:border-b sm:bg-transparent sm:px-0"
           >
-            {TABS.map(({ to, label, icon: Icon }) => (
+            {tabsFor(s.children.length > 0).map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
                 to={to}
@@ -197,7 +211,7 @@ function CareLayout() {
           <section className="border-t border-border py-7">
             <h2 className="text-xl">Explore another role</h2>
             <div className="mt-4 flex flex-wrap gap-3">
-              {["asha", "ravi", "meera", "neha", "sam"]
+              {["asha", "lakshmi", "ravi", "meera", "neha", "sam"]
                 .filter((id) => id !== s.activeId)
                 .map((id) => {
                   const p = s.personas.find((x) => x.id === id);
@@ -208,11 +222,17 @@ function CareLayout() {
                       disabled={persona.isPending}
                       onClick={() => persona.mutate({ action: "switch", profile: id })}
                     >
-                      {roleLabel[p.role]} <ArrowRight size={16} aria-hidden="true" />
+                      {p.role === "patient" ? p.name : roleLabel[p.role]}{" "}
+                      <ArrowRight size={16} aria-hidden="true" />
                     </button>
                   ) : null;
                 })}
             </div>
+            <p className="mt-4">
+              <Link to="/impact" className="font-semibold text-primary underline">
+                See the impact totals
+              </Link>
+            </p>
             <p className="mt-4 font-semibold">Demo with fictional patients. Not for medical use.</p>
             <p className="mt-1 text-sm text-muted-foreground">
               Your records stay until {formatDay(s.expiresAt)}. Reset restores the starting records.

@@ -181,8 +181,8 @@ describe("staff work", () => {
     expect(sortQueue(q).map((a) => a["id"])).toEqual([
       "urgent-old",
       "urgent-new",
-      "routine-old",
       "same-day",
+      "routine-old",
       "closed-urgent",
     ]);
   });

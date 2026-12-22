@@ -3,7 +3,7 @@ import { ArrowRight, HeartPulse } from "lucide-react";
 import { field, template } from "@/domain/care-foundation";
 import {
   REPORT_STATUS,
-  ageLabel,
+  daysBetween,
   dueLabel,
   firstName,
   formatDay,
@@ -132,12 +132,11 @@ export function PatientToday() {
                   {provisional ? `You’re about ${weeks} weeks.` : `You’re ${weeks} weeks.`}
                 </p>
               )}
-              {status === "postpartum" &&
-                s.children.map((c) => (
-                  <p key={field(c, "id")} className="mt-2 text-xl">
-                    {field(c, "name")} is {ageLabel(field(c, "birth_date"), today)}.
-                  </p>
-                ))}
+              {status === "postpartum" && s.children[0] && (
+                <p className="mt-2 text-xl">
+                  {daysBetween(field(s.children[0], "birth_date"), today)} days since birth.
+                </p>
+              )}
             </div>
           </div>
           {provisional && (

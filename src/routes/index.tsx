@@ -37,8 +37,14 @@ function Index() {
             <Link to="/demo" search={{ as: "asha" }} className="care-button care-button-primary">
               Explore as Asha <ArrowRight size={18} aria-hidden="true" />
             </Link>
+            <Link to="/demo" search={{ as: "lakshmi" }} className="care-button care-button-quiet">
+              Explore as Lakshmi and her baby
+            </Link>
             <Link to="/demo" search={{ as: "meera" }} className="care-button care-button-quiet">
               See the care team view
+            </Link>
+            <Link to="/impact" className="care-button care-button-quiet">
+              See the impact
             </Link>
           </div>
         </div>
@@ -131,13 +137,11 @@ function Index() {
             Demo with fictional patients. Not for medical use.
           </p>
           <p>
-            Safety rules run in this demo and need clinical approval before real use. Articles need clinical review. This project does
-            not replace a clinician or promise around-the-clock care.
+            Safety rules run in this demo and need clinical approval before real use. Articles need
+            clinical review. This project does not replace a clinician or promise around-the-clock
+            care.
           </p>
-          <p>
-            Built with TanStack Start, React 19, TypeScript and Tailwind CSS. Existing sign-in
-            accounts remain separate from these private visitor spaces.
-          </p>
+          <p>Built with TanStack Start, React 19, TypeScript and Tailwind CSS.</p>
         </div>
       </section>
     </main>

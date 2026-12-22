@@ -57,6 +57,20 @@
       "when": 1797922775531,
       "tag": "0007_care_phase_three_symptoms_queue_board",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797924090176,
+      "tag": "0008_care_final_baby_birth_impact",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797924607420,
+      "tag": "0009_care_loss_closes_missed_visit",
+      "breakpoints": true
     }
   ]
 }

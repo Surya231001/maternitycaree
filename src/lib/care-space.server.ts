@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { getCookie, setCookie, setResponseHeader } from "@tanstack/react-start/server";
-import { careSpaceSchema, type CareWrite } from "@/domain/care-foundation";
+import { careSpaceSchema, impactSchema, type CareWrite } from "@/domain/care-foundation";
 import { istDate, visitDateProblem } from "@/domain/care-view";
 
 function client() {
@@ -30,7 +30,8 @@ const keep = (token: string) =>
     maxAge: 60 * 60 * 24 * 7,
   });
 
-export async function accessSpace(action: "read" | "switch" | "reset", profile?: string) {
+/** Opens the visitor's space, creating it if needed, and returns the capability with the records. */
+export async function openSpace(action: "read" | "switch" | "reset", profile?: string) {
   setResponseHeader("Cache-Control", "private, no-store");
   let token = getCookie("care_visitor");
   const db = client();
@@ -38,12 +39,12 @@ export async function accessSpace(action: "read" | "switch" | "reset", profile?:
     token = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>
       b.toString(16).padStart(2, "0"),
     ).join("");
-  let response = await db.rpc("cc_care", { p_token: token, p_action: "read" });
+  let response = await db.rpc("cc_more", { p_token: token, p_action: "read" });
   if (response.error) {
     // A space can only be created by the server; it never accepts a caller's ownership ID.
     const created = await db.rpc("cc_demo", { p_token: token, p_action: "create" });
     if (created.error) throw new Error("We couldn’t open your care space. Please try again.");
-    response = await db.rpc("cc_care", { p_token: token, p_action: "read" });
+    response = await db.rpc("cc_more", { p_token: token, p_action: "read" });
   }
   if (!response.error && (action !== "read" || profile)) {
     const changed = await db.rpc("cc_demo", {
@@ -52,11 +53,21 @@ export async function accessSpace(action: "read" | "switch" | "reset", profile?:
       p_profile: profile ?? null,
     });
     if (changed.error) throw new Error("We couldn’t save this. Please try again.");
-    response = await db.rpc("cc_care", { p_token: token, p_action: "read" });
+    response = await db.rpc("cc_more", { p_token: token, p_action: "read" });
   }
   if (response.error) throw new Error("We couldn’t save this. Please try again.");
   keep(token);
-  return careSpaceSchema.parse(response.data);
+  return { token, space: careSpaceSchema.parse(response.data) };
+}
+export const accessSpace = async (action: "read" | "switch" | "reset", profile?: string) =>
+  (await openSpace(action, profile)).space;
+
+/** Totals for the Impact page, computed in the database. No names or records leave it. */
+export async function impactTotals() {
+  const { token } = await openSpace("read");
+  const response = await client().rpc("cc_impact", { p_token: token });
+  if (response.error) throw new Error("We couldn’t load the totals. Please try again.");
+  return impactSchema.parse(response.data);
 }
 
 /** Runs one patient change. The database resolves who is acting from the visitor session. */
@@ -70,7 +81,7 @@ export async function writeSpace(input: CareWrite) {
     if (problem) throw new Error(problem);
   }
   const { action, ...payload } = input;
-  const response = await client().rpc("cc_care", {
+  const response = await client().rpc("cc_more", {
     p_token: token,
     p_action: action,
     p_payload: payload,

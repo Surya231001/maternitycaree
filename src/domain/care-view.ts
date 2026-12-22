@@ -233,14 +233,17 @@ export const GUIDANCE = {
 export const isSelfHarm = (symptomId: string) => symptomId.includes("harming_myself");
 
 /* ---- Clinician queue ---- */
-/** Open reports first: urgent before the rest, then the longest waiting. Closed reports last. */
+/** Urgent, then same day, then routine; within each, the longest waiting first. Closed reports last. */
 export const sortQueue = (queue: CareRow[]): CareRow[] =>
   [...queue].sort((a, b) => {
     const closed = Number(str(a, "status") === "closed") - Number(str(b, "status") === "closed");
     if (closed) return closed;
-    const urgent = Number(str(b, "urgency") === "urgent") - Number(str(a, "urgency") === "urgent");
-    return urgent || str(a, "created_at").localeCompare(str(b, "created_at"));
+    const rank = (RANK[str(a, "urgency")] ?? 3) - (RANK[str(b, "urgency")] ?? 3);
+    return rank || str(a, "created_at").localeCompare(str(b, "created_at"));
   });
+/** Waiting means nobody has answered yet. */
+export const isUnanswered = (report: CareRow): boolean =>
+  ["saved", "seen"].includes(str(report, "status"));
 export const waitingLabel = (from: string, now: Date): string => {
   const mins = Math.max(0, Math.round((now.getTime() - new Date(from).getTime()) / 60_000));
   if (mins < 60) return `${mins} min`;
@@ -283,4 +286,19 @@ export const CAREGIVER_ACTION: Record<string, string> = {
   "28-week visit": "Plan the travel and bring her reports.",
   "Birth plan talk": "Ask Asha what support she wants from you.",
   "Pack your hospital bag": "Pack it together and keep the ID ready.",
+};
+
+/* ---- Baby record ---- */
+export type VaccineStatus = "given" | "due" | "overdue" | "upcoming";
+/** Given only with a recorded date and source; otherwise placed by its due window against today. */
+export const vaccineStatus = (v: CareRow, today: string): VaccineStatus => {
+  if (str(v, "status") === "given" && str(v, "given_on") && str(v, "source")) return "given";
+  if (today < str(v, "due_start")) return "upcoming";
+  return today > str(v, "due_end") ? "overdue" : "due";
+};
+export const VACCINE_LABEL: Record<VaccineStatus, string> = {
+  given: "Given",
+  due: "Due",
+  overdue: "Overdue",
+  upcoming: "Upcoming",
 };

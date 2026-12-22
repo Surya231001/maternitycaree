@@ -13,11 +13,13 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as DemoRouteImport } from './routes/demo'
+import { Route as ImpactRouteImport } from './routes/impact'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as DemoIndexRouteImport } from './routes/demo.index'
 import { Route as DemoAdminRouteImport } from './routes/demo.admin'
 import { Route as DemoAskRouteImport } from './routes/demo.ask'
+import { Route as DemoBabyRouteImport } from './routes/demo.baby'
 import { Route as DemoCareRouteImport } from './routes/demo.care'
 import { Route as DemoCaregiverRouteImport } from './routes/demo.caregiver'
 import { Route as DemoFamilyRouteImport } from './routes/demo.family'
@@ -59,6 +61,11 @@ const DemoRoute = DemoRouteImport.update({
   path: '/demo',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ImpactRoute = ImpactRouteImport.update({
+  id: '/impact',
+  path: '/impact',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -82,6 +89,11 @@ const DemoAdminRoute = DemoAdminRouteImport.update({
 const DemoAskRoute = DemoAskRouteImport.update({
   id: '/ask',
   path: '/ask',
+  getParentRoute: () => DemoRoute,
+} as any)
+const DemoBabyRoute = DemoBabyRouteImport.update({
+  id: '/baby',
+  path: '/baby',
   getParentRoute: () => DemoRoute,
 } as any)
 const DemoCareRoute = DemoCareRouteImport.update({
@@ -195,10 +207,12 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/demo': typeof DemoRouteWithChildren
+  '/impact': typeof ImpactRoute
   '/login': typeof LoginRoute
   '/account': typeof AuthenticatedAccountRoute
   '/demo/admin': typeof DemoAdminRoute
   '/demo/ask': typeof DemoAskRoute
+  '/demo/baby': typeof DemoBabyRoute
   '/demo/care': typeof DemoCareRouteWithChildren
   '/demo/caregiver': typeof DemoCaregiverRoute
   '/demo/family': typeof DemoFamilyRoute
@@ -225,10 +239,12 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/impact': typeof ImpactRoute
   '/login': typeof LoginRoute
   '/account': typeof AuthenticatedAccountRoute
   '/demo/admin': typeof DemoAdminRoute
   '/demo/ask': typeof DemoAskRoute
+  '/demo/baby': typeof DemoBabyRoute
   '/demo/caregiver': typeof DemoCaregiverRoute
   '/demo/family': typeof DemoFamilyRoute
   '/demo/feel': typeof DemoFeelRoute
@@ -256,10 +272,12 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/demo': typeof DemoRouteWithChildren
+  '/impact': typeof ImpactRoute
   '/login': typeof LoginRoute
   '/_authenticated/account': typeof AuthenticatedAccountRoute
   '/demo/admin': typeof DemoAdminRoute
   '/demo/ask': typeof DemoAskRoute
+  '/demo/baby': typeof DemoBabyRoute
   '/demo/care': typeof DemoCareRouteWithChildren
   '/demo/caregiver': typeof DemoCaregiverRoute
   '/demo/family': typeof DemoFamilyRoute
@@ -289,10 +307,12 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/demo'
+    | '/impact'
     | '/login'
     | '/account'
     | '/demo/admin'
     | '/demo/ask'
+    | '/demo/baby'
     | '/demo/care'
     | '/demo/caregiver'
     | '/demo/family'
@@ -319,10 +339,12 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/auth'
+    | '/impact'
     | '/login'
     | '/account'
     | '/demo/admin'
     | '/demo/ask'
+    | '/demo/baby'
     | '/demo/caregiver'
     | '/demo/family'
     | '/demo/feel'
@@ -349,10 +371,12 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/auth'
     | '/demo'
+    | '/impact'
     | '/login'
     | '/_authenticated/account'
     | '/demo/admin'
     | '/demo/ask'
+    | '/demo/baby'
     | '/demo/care'
     | '/demo/caregiver'
     | '/demo/family'
@@ -382,6 +406,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   DemoRoute: typeof DemoRouteWithChildren
+  ImpactRoute: typeof ImpactRoute
   LoginRoute: typeof LoginRoute
   ApiPublicLearnChatRoute: typeof ApiPublicLearnChatRoute
 }
@@ -414,6 +439,13 @@ declare module '@tanstack/react-router' {
       path: '/demo'
       fullPath: '/demo'
       preLoaderRoute: typeof DemoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/impact': {
+      id: '/impact'
+      path: '/impact'
+      fullPath: '/impact'
+      preLoaderRoute: typeof ImpactRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -449,6 +481,13 @@ declare module '@tanstack/react-router' {
       path: '/ask'
       fullPath: '/demo/ask'
       preLoaderRoute: typeof DemoAskRouteImport
+      parentRoute: typeof DemoRoute
+    }
+    '/demo/baby': {
+      id: '/demo/baby'
+      path: '/baby'
+      fullPath: '/demo/baby'
+      preLoaderRoute: typeof DemoBabyRouteImport
       parentRoute: typeof DemoRoute
     }
     '/demo/care': {
@@ -659,6 +698,7 @@ const DemoPatientRouteWithChildren = DemoPatientRoute._addFileChildren(
 interface DemoRouteChildren {
   DemoAdminRoute: typeof DemoAdminRoute
   DemoAskRoute: typeof DemoAskRoute
+  DemoBabyRoute: typeof DemoBabyRoute
   DemoCareRoute: typeof DemoCareRouteWithChildren
   DemoCaregiverRoute: typeof DemoCaregiverRoute
   DemoFamilyRoute: typeof DemoFamilyRoute
@@ -673,6 +713,7 @@ interface DemoRouteChildren {
 const DemoRouteChildren: DemoRouteChildren = {
   DemoAdminRoute: DemoAdminRoute,
   DemoAskRoute: DemoAskRoute,
+  DemoBabyRoute: DemoBabyRoute,
   DemoCareRoute: DemoCareRouteWithChildren,
   DemoCaregiverRoute: DemoCaregiverRoute,
   DemoFamilyRoute: DemoFamilyRoute,
@@ -691,6 +732,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   DemoRoute: DemoRouteWithChildren,
+  ImpactRoute: ImpactRoute,
   LoginRoute: LoginRoute,
   ApiPublicLearnChatRoute: ApiPublicLearnChatRoute,
 }

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { field, readable, roleLabel } from "@/domain/care-foundation";
 import { formatDateTime } from "@/domain/care-view";
 import { useCare } from "./space";
@@ -21,6 +22,9 @@ export function AdminHome() {
         <Eyebrow>Admin · {name(s.activeId)}</Eyebrow>
         <h1 className="mt-3 text-3xl leading-tight sm:text-4xl">Access, consent and audit</h1>
         <p className="mt-3 text-lg text-muted-foreground">Clinical notes are never shown here.</p>
+        <Link to="/impact" className="care-button care-button-quiet mt-4">
+          Impact totals
+        </Link>
       </section>
       <Section title="Access">
         <ul className="grid gap-x-8 divide-y divide-border sm:grid-cols-2">

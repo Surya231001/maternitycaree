@@ -190,6 +190,14 @@ export function CoordinatorHome() {
     fields: [{ name: "text", label: "Outcome", type: "textarea", required: true }],
     run: (x) => change({ action: "task_done", id: field(t, "id"), text: x["text"] ?? "" }),
   });
+  const accept = async (id: string) => {
+    setFailed("");
+    try {
+      await change({ action: "accept_handover", id });
+    } catch {
+      setFailed("We couldn’t save this. Please try again.");
+    }
+  };
   const send = async (id: string) => {
     setFailed("");
     try {
@@ -273,6 +281,17 @@ export function CoordinatorHome() {
               Rebook
             </button>
           )}
+          {i.kind === "task" &&
+            status !== "done" &&
+            field(r, "title").toLowerCase().includes("handover") && (
+              <button
+                className="care-button care-button-primary"
+                disabled={saving}
+                onClick={() => accept(field(r, "id"))}
+              >
+                Mark accepted
+              </button>
+            )}
           {i.kind === "task" && status !== "done" && (
             <>
               <button className="care-button care-button-quiet" onClick={() => setSpec(call(r))}>

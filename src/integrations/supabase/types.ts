@@ -2120,6 +2120,7 @@ export type Database = {
         Args: { p_action?: string; p_profile?: string; p_token: string }
         Returns: Json
       }
+      cc_impact: { Args: { p_token: string }; Returns: Json }
       cc_log: {
         Args: {
           p_action: string
@@ -2129,6 +2130,10 @@ export type Database = {
           p_sid: string
         }
         Returns: undefined
+      }
+      cc_more: {
+        Args: { p_action?: string; p_payload?: Json; p_token: string }
+        Returns: Json
       }
       cc_shared: {
         Args: { caregiver: string; cat: string; patient: string; s: string }

@@ -7,6 +7,7 @@ import {
   formatDateTime,
   formatDay,
   isPastDue,
+  isUnanswered,
   istDate,
   sortQueue,
   sortSteps,
@@ -46,7 +47,8 @@ export function ClinicianHome() {
       today,
     );
   const queue = sortQueue(s.queue);
-  const open = queue.filter((a) => field(a, "status") !== "closed");
+  const open = queue.filter(isUnanswered);
+  const answered = queue.filter((a) => field(a, "status") === "answered");
   const closed = queue.filter((a) => field(a, "status") === "closed");
   const patients = s.personas
     .filter((p) => p.role === "patient" && s.assigned_ids.includes(p.id))
@@ -149,9 +151,11 @@ export function ClinicianHome() {
                 Acknowledge
               </button>
             )}
-            <button className="care-button care-button-quiet" onClick={() => setSpec(outcome(a))}>
-              Record outcome
-            </button>
+            {status !== "answered" && (
+              <button className="care-button care-button-quiet" onClick={() => setSpec(outcome(a))}>
+                Record outcome
+              </button>
+            )}
             <button className="care-button care-button-quiet" onClick={() => setSpec(close(a))}>
               Close with reason
             </button>
@@ -199,6 +203,11 @@ export function ClinicianHome() {
               <ul className="grid gap-3">{open.map((a) => row(a, true))}</ul>
             )}
           </Section>
+          {answered.length > 0 && (
+            <Section title="Answered">
+              <ul className="grid gap-3">{answered.map((a) => row(a, true))}</ul>
+            </Section>
+          )}
           {closed.length > 0 && (
             <Section title="Closed">
               <ul className="grid gap-3">{closed.map((a) => row(a, false))}</ul>
@@ -270,8 +279,67 @@ function PatientSummary({
   stage: string;
   onBack: () => void;
 }) {
-  const { space: s } = useCare();
+  const { space: s, change } = useCare();
+  const [spec, setSpec] = useState<ActionSpec | null>(null);
+  const today = s.today || istDate(new Date());
   const pregnancy = s.pregnancies.find((p) => field(p, "patient_id") === id);
+  const canRecordBirth =
+    field(pregnancy ?? {}, "status") === "active" && !!field(pregnancy ?? {}, "due_date");
+  const birth: ActionSpec = {
+    title: "Record birth",
+    description: `For ${name}. A live birth starts recovery steps, each baby’s vaccine timeline and a handover task for the coordinator. A loss stops routine steps and messages and plans a personal call.`,
+    submit: "Record birth",
+    fields: [
+      { name: "date", label: "Date", type: "date", required: true, initial: today },
+      {
+        name: "type",
+        label: "Type",
+        type: "select",
+        required: true,
+        initial: "vaginal",
+        options: [
+          { value: "vaginal", label: "Vaginal" },
+          { value: "caesarean", label: "Caesarean" },
+          { value: "unspecified", label: "Not specified" },
+        ],
+      },
+      {
+        name: "outcome",
+        label: "Outcome",
+        type: "select",
+        required: true,
+        initial: "live_birth",
+        options: [
+          { value: "live_birth", label: "Live birth" },
+          { value: "loss", label: "Loss" },
+        ],
+      },
+      {
+        name: "babies",
+        label: "Number of babies",
+        type: "select",
+        required: true,
+        initial: "1",
+        options: ["1", "2", "3"].map((value) => ({ value, label: value })),
+      },
+    ],
+    check: (v) => ((v["date"] ?? "") > today ? "Choose today or an earlier date." : undefined),
+    run: (v) =>
+      change({
+        action: "record_birth",
+        request_key: crypto.randomUUID(),
+        patient_id: id,
+        date: v["date"] ?? today,
+        type:
+          v["type"] === "caesarean"
+            ? "caesarean"
+            : v["type"] === "unspecified"
+              ? "unspecified"
+              : "vaginal",
+        outcome: v["outcome"] === "loss" ? "loss" : "live_birth",
+        babies: v["babies"] === "2" ? "2" : v["babies"] === "3" ? "3" : "1",
+      }),
+  };
   const profile = s.profiles.find((p) => field(p, "id") === id);
   const kids = s.children.filter((c) => field(c, "mother_id") === id);
   const plans = s.care_plans.filter((p) => field(p, "patient_id") === id);
@@ -300,6 +368,12 @@ function PatientSummary({
             ? `Children: ${kids.map((c) => field(c, "name")).join(", ")}`
             : "No children recorded"}
         </p>
+        {canRecordBirth && (
+          <button className="care-button care-button-primary mt-4" onClick={() => setSpec(birth)}>
+            Record birth
+          </button>
+        )}
+        <ActionDialog spec={spec} onClose={() => setSpec(null)} />
       </section>
       <Section title="Plan">
         {plans.length === 0 ? (

@@ -76,6 +76,13 @@ export const careSpaceSchema = z.object({
   rules: z.array(row).default([]),
   content: z.array(row).default([]),
   assigned_ids: z.array(z.string()).default([]),
+  // Patient only: stage articles and the baby record.
+  articles: z.array(z.object({ id: z.string(), title: z.string(), body: z.string() })).default([]),
+  baby_vaccines: z.array(row).default([]),
+  baby_growth: z.array(row).default([]),
+  baby_feeds: z.array(row).default([]),
+  milestones: z.array(row).default([]),
+  milestones_seen: z.array(row).default([]),
   child_names: z.record(z.string()).default({}),
 });
 export type CareSpace = z.infer<typeof careSpaceSchema>;
@@ -160,5 +167,36 @@ export const careWriteSchema = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("task_next"), id: id60, date: day }),
   z.object({ action: z.literal("task_done"), id: id60, text: z.string().trim().min(1).max(300) }),
+  z.object({ action: z.literal("accept_handover"), id: id60 }),
+  // A mother's entries on her own child's record.
+  z.object({
+    action: z.literal("log_feed"),
+    request_key: uuid,
+    child_id: id60,
+    kind: z.enum(["feed", "wet_nappy"]),
+  }),
+  z.object({ action: z.literal("mark_milestone"), child_id: id60, milestone: id60 }),
+  // Clinician: record a birth for an assigned patient.
+  z.object({
+    action: z.literal("record_birth"),
+    request_key: uuid,
+    patient_id: id60,
+    date: day,
+    type: z.enum(["vaginal", "caesarean", "unspecified"]),
+    outcome: z.enum(["live_birth", "loss"]),
+    babies: z.enum(["1", "2", "3"]),
+  }),
 ]);
 export type CareWrite = z.infer<typeof careWriteSchema>;
+
+export const impactSchema = z.object({
+  steps_due: z.number(),
+  steps_on_time: z.number(),
+  urgent_count: z.number(),
+  urgent_median_minutes: z.number().nullable(),
+  tasks_open: z.number(),
+  tasks_overdue: z.number(),
+  visits_total: z.number(),
+  visits_waiting: z.number(),
+});
+export type Impact = z.infer<typeof impactSchema>;
