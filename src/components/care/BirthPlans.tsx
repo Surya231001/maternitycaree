@@ -1,11 +1,13 @@
 import { useState } from "react";
 import type { Stay } from "@/domain/care-foundation";
 import { istDate, pregnancyWeeks } from "@/domain/care-view";
-import { LEAVE_REASONS, PLAN_LABEL, sortStays, visitsChanged } from "@/domain/ops";
+import { LEAVE_REASONS, OFFER, PLAN_LABEL, sortStays, visitsChanged } from "@/domain/ops";
 import { AT, useStory } from "@/lib/story";
 import { useCare } from "./space";
 import { Pill, Section } from "./bits";
 import { ActionDialog, type ActionSpec } from "./ActionDialog";
+
+const offerFor = (reason: string) => (OFFER as Record<string, string | undefined>)[reason];
 
 /** One question on every call: where does she plan to give birth? The answer shows who may leave, and why. */
 export function BirthPlans() {
@@ -67,6 +69,9 @@ export function BirthPlans() {
               </Pill>
             </div>
             {x.reason && <p className="mt-1">{x.reason}.</p>}
+            {x.plan === "unsure" && offerFor(x.reason) && (
+              <p className="mt-1 text-primary">{offerFor(x.reason)}</p>
+            )}
             {changed.has(x.patient_id) && ["unsure", "not_asked"].includes(x.plan) && (
               <p className="mt-1 font-semibold">Her visit changed today. Ask her today.</p>
             )}

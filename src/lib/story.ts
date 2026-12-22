@@ -54,7 +54,7 @@ export const STORY: StoryStep[] = [
     as: "neha",
     to: "/demo",
     title: "Now Neha asks the question that matters.",
-    text: "Ritu wasn’t sure about giving birth here, because an earlier visit was cancelled. This time she was looked after.",
+    text: "Ritu wasn’t sure about giving birth here, because an earlier visit was cancelled. Neha can offer to book her next one now, with her own doctor.",
     todo: "Tap Update for Ritu, then Save her answer.",
     done: "Ritu plans to give birth here.",
     next: "See what the hospital gains",

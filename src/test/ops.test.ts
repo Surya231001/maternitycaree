@@ -7,6 +7,8 @@ import {
   lostToUs,
   problems,
   rupees,
+  LEAVE_REASONS,
+  OFFER,
   sortStays,
   suggestSlots,
 } from "@/domain/ops";
@@ -142,5 +144,9 @@ describe("results", () => {
       { patient_id: "c", plan: "here", due_date: null },
     ];
     expect(sortStays(stays, new Set(["b", "c"])).map((x) => x.patient_id)).toEqual(["b", "a", "c"]);
+  });
+  it("gives the care team something to do for every reason, and never pressure for a safety referral", () => {
+    for (const reason of LEAVE_REASONS) expect(OFFER[reason].length).toBeGreaterThan(10);
+    expect(OFFER["Her doctor advised a bigger hospital"]).toContain("Don’t persuade");
   });
 });

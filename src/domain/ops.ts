@@ -114,7 +114,20 @@ export const LEAVE_REASONS = [
   "Cost",
   "Too far",
   "Something else",
-];
+] as const;
+/** Asking is not enough. Each reason comes with one thing a small team can do about it, never pressure. */
+export const OFFER: Record<(typeof LEAVE_REASONS)[number], string> = {
+  "A visit was cancelled or moved":
+    "You can offer: her next visit booked now, with her own doctor.",
+  "She couldn’t reach us": "You can offer: one name and number, and a time you’ll call.",
+  "Going to her parents’ home":
+    "You can offer: her records to take along, and a check here after the birth.",
+  "Her doctor advised a bigger hospital": "Don’t persuade her. Send her records to that hospital.",
+  "Her family prefers another hospital": "You can offer: a time for her family to meet the doctor.",
+  Cost: "You can offer: a written estimate before she decides.",
+  "Too far": "You can offer: a plan for when to leave home and who to call.",
+  "Something else": "Ask her what would help.",
+};
 const PLAN_ORDER: Record<string, number> = { unsure: 0, not_asked: 1, here: 2, elsewhere: 3 };
 /** Mothers whose visit today was cancelled, moved, offered again or can no longer go ahead. */
 export const visitsChanged = (day: Day): Set<string> =>
