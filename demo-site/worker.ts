@@ -93,9 +93,13 @@ export default {
     const name = /^\/api\/(access|change|impact|ask)$/.exec(url.pathname)?.[1];
     if (!name) {
       const page = await env.ASSETS.fetch(request);
+      const isAsset = url.pathname.startsWith("/assets/");
+      // Pages answers an unknown path with index.html. For a file that must be a real, uncached 404.
+      if (isAsset && (page.headers.get("content-type") ?? "").includes("text/html"))
+        return new Response("Not found", { status: 404, headers: { "cache-control": "no-store" } });
       const headers = new Headers(page.headers);
       for (const [key, value] of Object.entries(SECURITY)) headers.set(key, value);
-      if (url.pathname.startsWith("/assets/") && page.ok)
+      if (isAsset && page.ok)
         headers.set("cache-control", "public, max-age=31536000, immutable");
       return new Response(page.body, { status: page.status, headers });
     }
