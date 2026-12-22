@@ -17,7 +17,8 @@ for bad in ('x','0'*64,secrets.token_hex(32)):
     else: raise AssertionError('story ran without a visitor session')
 template="select md5(string_agg(x::text,'' order by x.id)) from (select id,urgency,status,due_at from cc_alerts where sandbox_id='00000000-0000-0000-0000-000000000001') x"
 before=sql(template)
-rpc('cc_story',me); s=rpc('cc_health',me,'read')
+assert rpc('cc_story',me)=={'ok':True}  # an empty answer breaks the demo's server
+s=rpc('cc_health',me,'read')
 assert s['activeId']=='farah' and s['my_reports']==[] and len(s['readings'])==12
 rpc('cc_demo',other,'switch','farah'); assert len(rpc('cc_health',other,'read')['my_reports'])==1
 assert sql(template)==before

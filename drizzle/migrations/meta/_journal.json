@@ -85,6 +85,13 @@
       "when": 1797946000000,
       "tag": "0011_care_guided_story",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797947000000,
+      "tag": "0012_care_story_replies",
+      "breakpoints": true
     }
   ]
 }
