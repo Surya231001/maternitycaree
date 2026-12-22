@@ -65,6 +65,8 @@ const staySchema = z.object({
   plan: z.enum(["not_asked", "here", "unsure", "elsewhere"]),
   reason: z.string(),
   asked_at: text,
+  estimate_given: z.boolean().default(false),
+  after_birth: z.enum(["not_asked", "here", "elsewhere"]).default("not_asked"),
 });
 export type Day = z.infer<typeof daySchema>;
 export type DayStatus = z.infer<typeof dayStatusSchema>;
@@ -306,6 +308,8 @@ export const careWriteSchema = z.discriminatedUnion("action", [
     patient_id: id60,
     plan: z.enum(["here", "unsure", "elsewhere"]),
     text: z.string().trim().max(200).optional(),
+    estimate_given: z.boolean().optional(),
+    after_birth: z.enum(["not_asked", "here", "elsewhere"]).optional(),
   }),
   // Clinician: record a birth for an assigned patient.
   z.object({

@@ -10,6 +10,7 @@ import {
   LEAVE_REASONS,
   OFFER,
   sortStays,
+  stillToDo,
   suggestSlots,
 } from "@/domain/ops";
 
@@ -112,7 +113,15 @@ describe("results", () => {
   };
   it("counts only what the hospital can fix, and rounds down", () => {
     expect(lostToUs(r.left_reasons)).toBe(52);
-    expect(estimate(r, 25, 40_000)).toEqual({ more: 13, now: 55, then: 60, money: 520_000 });
+    expect(estimate(r, 25, 17_400)).toEqual({
+      more: 13,
+      now: 55,
+      then: 60,
+      money: 226_200,
+      fee: 18_000,
+      payback: 2,
+    });
+    expect(estimate(r, 25, 0).payback).toBeUndefined();
     expect(estimate(r, 5, 40_000).more).toBe(2);
   });
   it("writes money and time the Indian way", () => {
@@ -148,5 +157,14 @@ describe("results", () => {
   it("gives the care team something to do for every reason, and never pressure for a safety referral", () => {
     for (const reason of LEAVE_REASONS) expect(OFFER[reason].length).toBeGreaterThan(10);
     expect(OFFER["Her doctor advised a bigger hospital"]).toContain("Don’t persuade");
+  });
+  it("lists what is still owed from 20 weeks, and asks nothing about cost once she has chosen elsewhere", () => {
+    const stay = { plan: "unsure", estimate_given: false, after_birth: "not_asked" };
+    expect(stillToDo(stay, 12, false)).toEqual([]);
+    expect(stillToDo(stay, 31, false)).toHaveLength(3);
+    expect(stillToDo({ ...stay, estimate_given: true, after_birth: "here" }, 31, true)).toEqual([]);
+    expect(stillToDo({ ...stay, plan: "elsewhere" }, 31, false)).toEqual([
+      "ask about the baby’s checks",
+    ]);
   });
 });

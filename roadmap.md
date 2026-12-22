@@ -8,6 +8,8 @@
 - [x] Clear first visit: product requirements, new first page, guided story, one question per page; AI guide, feed counter, milestones and old screens removed. Evidence: `db/check_story.py`.
 - [x] The hospital’s day: doctors, theatres and clinics in one view, affected visits with new times she chooses, birth plans, and results by reason for leaving. Evidence: `db/check_day.py`.
 - [x] The story follows one saved visit to a birth plan. Symptom reports moved to the second release. Evidence: `db/check_story.py`.
+- [x] Birth plans show what is still owed: next visit, written cost estimate, the baby’s checks. Results compare the gain with the price. Evidence: `db/check_day.py`.
+- [ ] Next: send the two new times by WhatsApp; show when a day line was last changed; measure waiting time.
 - [ ] Next: first six weeks (recovery, feeding, mood check-ins); Hindi and Kannada; follow-up questions for newborn symptoms.
 - [ ] Before real use: clinician review of every rule, question and article; real sign-in for staff and patients; approval of a first published plan version on screen.
 

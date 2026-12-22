@@ -95,8 +95,10 @@ function Bar({ label, n, of, quiet }: { label: string; n: number; of: number; qu
 
 function Results({ d }: { d: Impact }) {
   const [keep, setKeep] = useState(25);
-  const [value, setValue] = useState("40000");
-  const perDelivery = Math.max(0, Number(value.replace(/\D/g, "")) || 0);
+  const [bill, setBill] = useState("58000");
+  const [margin, setMargin] = useState("30");
+  const number = (text: string) => Number(text.replace(/\D/g, "")) || 0;
+  const perDelivery = (number(bill) * Math.min(100, number(margin))) / 100;
   const e = estimate(d, keep, perDelivery);
   const left = d.registered - d.delivered_here;
   const ours = lostToUs(d.left_reasons);
@@ -143,17 +145,31 @@ function Results({ d }: { d: Impact }) {
               className="mt-2 h-11 w-full accent-primary"
             />
           </div>
-          <div>
-            <Label htmlFor="value" className="text-base">
-              Earned per delivery after costs, in ₹
-            </Label>
-            <Input
-              id="value"
-              inputMode="numeric"
-              className="mt-2 min-h-11 bg-card text-base"
-              value={value}
-              onChange={(x) => setValue(x.target.value)}
-            />
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <Label htmlFor="bill" className="text-base">
+                Delivery bill, ₹
+              </Label>
+              <Input
+                id="bill"
+                inputMode="numeric"
+                className="mt-2 min-h-11 bg-card text-base"
+                value={bill}
+                onChange={(x) => setBill(x.target.value)}
+              />
+            </div>
+            <div>
+              <Label htmlFor="margin" className="text-base">
+                Left after costs, %
+              </Label>
+              <Input
+                id="margin"
+                inputMode="numeric"
+                className="mt-2 min-h-11 bg-card text-base"
+                value={margin}
+                onChange={(x) => setMargin(x.target.value)}
+              />
+            </div>
           </div>
         </div>
         <p className="mt-5 text-lg" role="status">
@@ -161,11 +177,18 @@ function Results({ d }: { d: Impact }) {
             {e.more} more {e.more === 1 ? "birth" : "births"}
           </span>
           <span className="mt-1 block">
-            From {e.now}% to {e.then}%, worth {rupees(e.money)} in six months, before running costs.
+            From {e.now}% to {e.then}%, worth {rupees(e.money)} in six months after costs.
           </span>
+          {e.payback !== undefined && (
+            <span className="mt-1 block">
+              This tool would cost {rupees(e.fee)} in that time. {e.payback}{" "}
+              {e.payback === 1 ? "birth pays" : "births pay"} for it.
+            </span>
+          )}
         </p>
         <p className="mt-2 text-muted-foreground">
-          An estimate, not a result. Use your own hospital’s numbers.
+          An estimate, not a result. ₹58,000 is a typical private bill in a smaller city, and 30% is
+          an assumption. Use your own hospital’s numbers.
         </p>
       </section>
 

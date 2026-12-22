@@ -47,6 +47,12 @@ no('day_settle',id='day-rehana',doctor_id='doc-kiran',time='12:00')
 # A mother cancels; the care team sees it.
 as_('ritu'); no('day_cancel',id='day-ritu',text=''); do('day_cancel',id='day-ritu',text='I can’t get there'); s=as_('neha'); assert V(s,'day-ritu')['state']=='cancelled'
 no('stay_save',patient_id='ritu',plan='not_asked'); s=do('stay_save',patient_id='kavya',plan='elsewhere',text='Too far'); assert next(x for x in s['stays'] if x['patient_id']=='kavya')['plan']=='elsewhere'
+k=lambda s:next(x for x in s['stays'] if x['patient_id']=='kavya')
+assert k(s)['estimate_given'] is False and k(s)['after_birth']=='not_asked'
+s=do('stay_save',patient_id='kavya',plan='here',estimate_given=True,after_birth='here'); assert k(s)['estimate_given'] is True and k(s)['after_birth']=='here'
+s=do('stay_save',patient_id='kavya',plan='elsewhere',text='Too far'); assert k(s)['estimate_given'] is True
+no('stay_save',patient_id='kavya',plan='here',after_birth='maybe')
+assert next(x for x in s['stays'] if x['patient_id']=='asha')['estimate_given'] is True
 # Results: counts only.
 r=rpc('cc_results',me); assert r['registered']==240 and r['delivered_here']==132 and r['left_reasons']=={'visit_changed':19,'no_follow_up':18,'no_answer':15,'parents_home':20,'referred':12,'cost':10,'family':6,'distance':4,'unknown':4} and r['day_moved']==1
 # Older actions still pass through, other visitors are untouched, reset restores.

@@ -121,13 +121,28 @@ export const OFFER: Record<(typeof LEAVE_REASONS)[number], string> = {
     "You can offer: her next visit booked now, with her own doctor.",
   "She couldn’t reach us": "You can offer: one name and number, and a time you’ll call.",
   "Going to her parents’ home":
-    "You can offer: her records to take along, and a check here after the birth.",
+    "You can offer: her records to take along, and the baby’s checks here when she comes back.",
   "Her doctor advised a bigger hospital": "Don’t persuade her. Send her records to that hospital.",
   "Her family prefers another hospital": "You can offer: a time for her family to meet the doctor.",
   Cost: "You can offer: a written estimate before she decides.",
   "Too far": "You can offer: a plan for when to leave home and who to call.",
   "Something else": "Ask her what would help.",
 };
+/** What the hospital still owes a mother from 20 weeks on, so nothing surprises her near the birth. */
+export const stillToDo = (
+  stay: { plan: string; estimate_given: boolean; after_birth: string },
+  weeks: number | undefined,
+  hasNextVisit: boolean,
+): string[] =>
+  weeks === undefined || weeks < 20
+    ? []
+    : [
+        ...(stay.plan === "elsewhere" || hasNextVisit ? [] : ["book her next visit"]),
+        ...(stay.plan === "elsewhere" || stay.estimate_given
+          ? []
+          : ["give a written cost estimate"]),
+        ...(stay.after_birth === "not_asked" ? ["ask about the baby’s checks"] : []),
+      ];
 const PLAN_ORDER: Record<string, number> = { unsure: 0, not_asked: 1, here: 2, elsewhere: 3 };
 /** Mothers whose visit today was cancelled, moved, offered again or can no longer go ahead. */
 export const visitsChanged = (day: Day): Set<string> =>
@@ -163,18 +178,25 @@ export const REASONS: { id: string; label: string; ours: boolean }[] = [
 ];
 export const lostToUs = (reasons: Record<string, number>) =>
   REASONS.filter((r) => r.ours).reduce((sum, r) => sum + (reasons[r.id] ?? 0), 0);
+/** Proposed price, in rupees a month. */
+export const MONTHLY_FEE = 3000;
 /** What keeping a share of the mothers we lost ourselves would mean. Rounded down, never up. */
 export const estimate = (
   r: { registered: number; delivered_here: number; left_reasons: Record<string, number> },
   keepPercent: number,
   perDelivery: number,
+  /** What this tool costs over the same six months. */
+  fee = MONTHLY_FEE * 6,
 ) => {
   const more = Math.floor((lostToUs(r.left_reasons) * keepPercent) / 100);
   return {
     more,
     now: Math.round((r.delivered_here / r.registered) * 100),
     then: Math.round(((r.delivered_here + more) / r.registered) * 100),
-    money: more * perDelivery,
+    money: Math.round(more * perDelivery),
+    fee,
+    /** Births that cover the fee, or undefined when a delivery earns nothing. */
+    payback: perDelivery > 0 ? Math.ceil(fee / perDelivery) : undefined,
   };
 };
 export const rupees = (n: number): string =>

@@ -1,7 +1,14 @@
 import { useState } from "react";
-import type { Stay } from "@/domain/care-foundation";
-import { istDate, pregnancyWeeks } from "@/domain/care-view";
-import { LEAVE_REASONS, OFFER, PLAN_LABEL, sortStays, visitsChanged } from "@/domain/ops";
+import { field, type Stay } from "@/domain/care-foundation";
+import { istDate, pregnancyWeeks, upcomingVisits } from "@/domain/care-view";
+import {
+  LEAVE_REASONS,
+  OFFER,
+  PLAN_LABEL,
+  sortStays,
+  stillToDo,
+  visitsChanged,
+} from "@/domain/ops";
 import { AT, useStory } from "@/lib/story";
 import { useCare } from "./space";
 import { Pill, Section } from "./bits";
@@ -17,6 +24,12 @@ export function BirthPlans() {
   const today = s.today || istDate(new Date());
   // A changed visit is when a mother starts to think about leaving, so she is asked first.
   const changed = visitsChanged(s.day);
+  const todo = (x: Stay) =>
+    stillToDo(
+      x,
+      x.due_date ? pregnancyWeeks(x.due_date, today) : undefined,
+      upcomingVisits(s.appointments, today).some((v) => field(v, "patient_id") === x.patient_id),
+    ).join(", ");
   const ask = (x: Stay): ActionSpec => ({
     title: `Where does ${x.name} plan to give birth?`,
     description: "Ask, don’t persuade. If she has chosen another hospital, offer her records.",
@@ -40,6 +53,34 @@ export function BirthPlans() {
         initial: x.reason,
         options: LEAVE_REASONS.map((value) => ({ value, label: value })),
       },
+      // The story keeps to the one question it is about.
+      ...(guided
+        ? []
+        : [
+            {
+              name: "estimate",
+              label: "Written cost estimate",
+              type: "select" as const,
+              required: true,
+              initial: x.estimate_given ? "yes" : "no",
+              options: [
+                { value: "yes", label: "Given" },
+                { value: "no", label: "Not yet" },
+              ],
+            },
+            {
+              name: "after",
+              label: "Baby’s checks and vaccines after the birth",
+              type: "select" as const,
+              required: true,
+              initial: x.after_birth,
+              options: [
+                { value: "here", label: "Here, or here when she comes back" },
+                { value: "elsewhere", label: "Somewhere else" },
+                { value: "not_asked", label: "Not asked yet" },
+              ],
+            },
+          ]),
     ],
     check: (v) => (v["plan"] !== "here" && !v["text"] ? "Choose the main reason." : undefined),
     run: async (v) => {
@@ -48,6 +89,8 @@ export function BirthPlans() {
         patient_id: x.patient_id,
         plan: v["plan"] as "here" | "unsure" | "elsewhere",
         ...(v["plan"] !== "here" && v["text"] ? { text: v["text"] } : {}),
+        ...(v["estimate"] ? { estimate_given: v["estimate"] === "yes" } : {}),
+        ...(v["after"] ? { after_birth: v["after"] as Stay["after_birth"] } : {}),
       });
       if (guided) window.scrollTo({ top: 0 });
     },
@@ -74,6 +117,9 @@ export function BirthPlans() {
             )}
             {changed.has(x.patient_id) && ["unsure", "not_asked"].includes(x.plan) && (
               <p className="mt-1 font-semibold">Her visit changed today. Ask her today.</p>
+            )}
+            {!guided && todo(x) && (
+              <p className="mt-1 text-muted-foreground">Still to do: {todo(x)}.</p>
             )}
             {(!guided || x.patient_id === "ritu") && (
               <button
