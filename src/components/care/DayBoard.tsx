@@ -51,6 +51,7 @@ export function useStatusChange() {
               name: "until",
               label: s.kind === "doctor" ? "Back at" : "Free at",
               type: "select" as const,
+              required: needsUntil(preset?.state ?? ""),
               initial: preset?.until ?? s.until ?? "",
               options: TIMES,
             },
@@ -133,7 +134,7 @@ export function VisitsToSort() {
     const [a, b] = suggestSlots(day, v);
     return {
       title: `Offer ${v.name} a new time`,
-      description: "She picks one in the app. People are more likely to come when they choose.",
+      description: "She picks the one that suits her in the app.",
       submit: "Send both times",
       fields: [
         {
