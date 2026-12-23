@@ -1,0 +1,201 @@
+import type { Day } from "./care-foundation";
+import { HALF_HOURS } from "./ops";
+
+/**
+ * Reading the hospital's visit sheet for today. The page checks what it can alone;
+ * matching mothers and saving happen in `cc_ops` (`day_import_check`, `day_import`), which checks again.
+ */
+export type Cell = string | number | Date | null | undefined;
+export type SheetRow = {
+  /** Line in the sheet, counting the header as 1, so Neha can find the row. */
+  line: number;
+  time: Cell;
+  name: string;
+  phone: string;
+  kind: string;
+  doctor: string;
+  date?: Cell;
+};
+export type Checked = {
+  row: SheetRow;
+  time?: string | undefined;
+  doctor_id?: string | undefined;
+  problem?: string | undefined;
+};
+
+export const COLUMNS = ["Time", "Mother", "Phone", "Visit type", "Doctor"] as const;
+export const BAD_TIME = "Time must be between 9:00 and 4:30, on the hour or half hour";
+export const TWICE = "She is twice in this sheet";
+export const NO_NAME = "No mother’s name";
+export const noDoctor = (name: string) => `No doctor called ${name} today`;
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const inClinic = (h: number, m: number): string | undefined => {
+  const t = `${pad(h)}:${pad(m)}`;
+  return HALF_HOURS.includes(t) ? t : undefined;
+};
+
+/** `HH:MM` when the value is one of the clinic's half hours, else undefined. */
+export const parseTime = (value: Cell): string | undefined => {
+  if (value instanceof Date)
+    return Number.isNaN(value.getTime())
+      ? undefined
+      : inClinic(value.getUTCHours(), value.getUTCMinutes());
+  if (typeof value === "number") {
+    if (!Number.isFinite(value) || value < 0) return undefined;
+    const minutes = Math.round((value % 1) * 1440);
+    return inClinic(Math.floor(minutes / 60), minutes % 60);
+  }
+  const m = /^(\d{1,2})[:.](\d{2})\s*(am|pm|a\.m\.|p\.m\.)?$/.exec(
+    String(value ?? "")
+      .trim()
+      .toLowerCase(),
+  );
+  if (!m) return undefined;
+  let h = Number(m[1]);
+  const min = Number(m[2]);
+  if (m[3]) {
+    if (h < 1 || h > 12) return undefined;
+    if (m[3].startsWith("p") && h < 12) h += 12;
+    if (m[3].startsWith("a") && h === 12) h = 0;
+  }
+  return inClinic(h, min);
+};
+
+const isoDate = (y: number, mo: number, d: number): string | undefined => {
+  const at = new Date(Date.UTC(y, mo - 1, d));
+  return at.getUTCFullYear() === y && at.getUTCMonth() === mo - 1 && at.getUTCDate() === d
+    ? at.toISOString().slice(0, 10)
+    : undefined;
+};
+/** `YYYY-MM-DD` from an ISO date, an Indian day/month/year, or an Excel date cell. */
+export const parseDate = (value: Cell): string | undefined => {
+  if (value instanceof Date)
+    return Number.isNaN(value.getTime()) ? undefined : value.toISOString().slice(0, 10);
+  if (typeof value === "number")
+    return value > 0
+      ? new Date(Date.UTC(1899, 11, 30) + Math.floor(value) * 86_400_000).toISOString().slice(0, 10)
+      : undefined;
+  const text = String(value ?? "").trim();
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text);
+  if (iso) return isoDate(Number(iso[1]), Number(iso[2]), Number(iso[3]));
+  const dmy = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(text);
+  return dmy ? isoDate(Number(dmy[3]), Number(dmy[2]), Number(dmy[1])) : undefined;
+};
+
+/** CSV as saved by Excel or Google Sheets: quoted cells may hold commas, quotes and line breaks. */
+export const readCsv = (text: string): string[][] => {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let quoted = false;
+  const src = text.replace(/^\uFEFF/, "");
+  const endRow = () => {
+    row.push(cell);
+    if (row.some((c) => c.trim() !== "")) rows.push(row);
+    row = [];
+    cell = "";
+  };
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (quoted) {
+      if (ch === '"' && src[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ",") {
+      row.push(cell);
+      cell = "";
+    } else if (ch === "\n") endRow();
+    else if (ch !== "\r") cell += ch;
+  }
+  if (cell !== "" || row.length) endRow();
+  return rows;
+};
+
+const header = (cell: Cell) =>
+  String(cell ?? "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+const textOf = (cell: Cell) => (cell instanceof Date ? "" : String(cell ?? "").trim());
+const raw = (cell: Cell): Cell => (typeof cell === "string" ? cell.trim() : cell);
+
+/** Rows from the cells of a sheet whose first row names the columns. */
+export const toRows = (cells: Cell[][]): { rows: SheetRow[]; missing: string[] } => {
+  const head = (cells[0] ?? []).map(header);
+  const at = (name: string) => head.indexOf(name.toLowerCase());
+  const missing = COLUMNS.filter((c) => at(c) < 0);
+  if (missing.length) return { rows: [], missing: [...missing] };
+  const dateAt = at("date");
+  const rows = cells.slice(1).flatMap((cs, i): SheetRow[] => {
+    if (cs.every((c) => textOf(c) === "" && !(c instanceof Date))) return [];
+    const r: SheetRow = {
+      line: i + 2,
+      time: raw(cs[at("Time")]),
+      name: textOf(cs[at("Mother")]),
+      phone: textOf(cs[at("Phone")]),
+      kind: textOf(cs[at("Visit type")]),
+      doctor: textOf(cs[at("Doctor")]),
+    };
+    if (dateAt >= 0 && (cs[dateAt] instanceof Date || textOf(cs[dateAt]) !== ""))
+      r.date = raw(cs[dateAt]);
+    return [r];
+  });
+  return { rows, missing: [] };
+};
+
+/** The last 10 digits, so +91, a leading 0, spaces and dashes don't matter. */
+export const normalPhone = (phone: string): string => phone.replace(/\D/g, "").slice(-10);
+export const normalName = (name: string): string =>
+  name.replace(/[’‘`]/g, "'").replace(/\s+/g, " ").trim().toLowerCase();
+const doctorName = (name: string) => normalName(name).replace(/^dr\.?\s+/, "");
+
+/** What the page can tell alone. A date that isn't today stops the whole sheet. */
+export const checkRows = (day: Day, rows: SheetRow[]): { wrongDate?: string; rows: Checked[] } => {
+  const dated = rows.find((r) => r.date !== undefined && parseDate(r.date) !== day.date);
+  const doctors = day.status.filter((s) => s.kind === "doctor");
+  const seen = new Set<string>();
+  const checked = rows.map((row): Checked => {
+    const time = parseTime(row.time);
+    const doctor_id = doctors.find((d) => doctorName(d.name) === doctorName(row.doctor))?.id;
+    const who = normalPhone(row.phone) || `name:${normalName(row.name)}`;
+    const problem = !row.name.trim()
+      ? NO_NAME
+      : !time
+        ? BAD_TIME
+        : !doctor_id
+          ? noDoctor(row.doctor)
+          : seen.has(who)
+            ? TWICE
+            : undefined;
+    if (!problem) seen.add(who);
+    return { row, time, doctor_id, problem };
+  });
+  return {
+    ...(dated ? { wrongDate: parseDate(dated.date) ?? textOf(dated.date) } : {}),
+    rows: checked,
+  };
+};
+
+/** Parts small enough for one request each. The worker refuses bodies over 8,000 characters. */
+export const toParts = <T>(items: T[], max = 7000): T[][] => {
+  const budget = max - 300;
+  const parts: T[][] = [];
+  let part: T[] = [];
+  let size = 0;
+  for (const item of items) {
+    const n = JSON.stringify(item).length + 1;
+    if (part.length && size + n > budget) {
+      parts.push(part);
+      part = [];
+      size = 0;
+    }
+    part.push(item);
+    size += n;
+  }
+  if (part.length) parts.push(part);
+  return parts;
+};

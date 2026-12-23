@@ -155,7 +155,8 @@ export const callsText = (calls: number): string =>
   calls === 0 ? "" : `Called ${calls === 1 ? "once" : `${calls} times`}, no answer`;
 
 export type Slot = { doctor_id: string; time: string };
-const HALF_HOURS = Array.from(
+/** The clinic's times: 9:00 to 4:30, on the hour or half hour. `cc_day_free` checks the same. */
+export const HALF_HOURS = Array.from(
   { length: 16 },
   (_, i) => `${String(9 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`,
 );
