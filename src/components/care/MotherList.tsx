@@ -28,19 +28,21 @@ export function MotherList({
 
   const list = mothers.map((m) => {
     const pregnancy = s.pregnancies.find((p) => field(p, "patient_id") === m.id);
-    const visits = upcomingVisits(s.appointments, today).filter(
-      (v) => field(v, "patient_id") === m.id && !field(v, "child_id"),
-    );
-    const here = visits.find(
-      (v) => field(v, "confirmed_for") && istDate(field(v, "confirmed_for")) === today,
+    const onDay = s.day.visits.find((v) => v.patient_id === m.id);
+    const here = upcomingVisits(s.appointments, today).find(
+      (v) =>
+        field(v, "patient_id") === m.id &&
+        !field(v, "child_id") &&
+        field(v, "status") === "confirmed" &&
+        istDate(field(v, "confirmed_for")) === today,
     );
     return {
       ...m,
       // Routine sorting stops after a loss.
       paused: field(pregnancy ?? {}, "status") === "loss",
-      here,
+      here: onDay ? ["booked", "moved", "arrived", "coming"].includes(onDay.state) : !!here,
       visit: visitText(
-        s.day.visits.find((v) => v.patient_id === m.id),
+        onDay,
         here,
         s.appointments.filter((v) => field(v, "patient_id") === m.id && !field(v, "child_id")),
         today,
@@ -175,7 +177,7 @@ export function MotherList({
   const here = list.filter((m) => (guided ? m.id === "ritu" : m.here));
   const rest = list.filter((m) => !here.includes(m));
   const groups = [
-    { title: "Here today", list: here },
+    { title: "Visits today", list: here },
     { title: "High risk", list: rest.filter((m) => !m.paused && m.reasons.length > 0) },
     { title: "Low risk", list: rest.filter((m) => !m.paused && m.reasons.length === 0) },
     { title: "Routine care paused", list: rest.filter((m) => m.paused) },

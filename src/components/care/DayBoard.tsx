@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Phone } from "lucide-react";
-import type { DayStatus, DayVisit } from "@/domain/care-foundation";
+import { field, type DayStatus, type DayVisit } from "@/domain/care-foundation";
 import {
   COVER_KIND,
   SIGNS,
@@ -24,10 +24,11 @@ import {
   suggestSlots,
   urgentFirst,
   usedBy,
+  visitProblem,
   type Language,
   type Slot,
 } from "@/domain/ops";
-import { formatDay } from "@/domain/care-view";
+import { allVisits, formatDay, formatTime, visitDay } from "@/domain/care-view";
 import { AT, useStory } from "@/lib/story";
 import { cn } from "@/lib/utils";
 import { useCare } from "./space";
@@ -572,6 +573,12 @@ export function VisitsToSort() {
           <EmptyNote>Every visit today has a doctor.</EmptyNote>
         ) : (
           <>
+            {!guided && (
+              <p className="mb-4 text-muted-foreground">
+                Only visits with a problem are here. Everyone else is in All visits today, just
+                below.
+              </p>
+            )}
             {!guided && withApp.length > 1 && (
               <button
                 className="care-button care-button-primary mb-4"
@@ -722,11 +729,13 @@ export function TodaysVisits() {
             <span className="min-w-0">
               {v.name}
               <span className="block text-muted-foreground">
-                {s.day.status.find((x) => x.id === v.doctor_id)?.name}
+                {v.kind} · {s.day.status.find((x) => x.id === v.doctor_id)?.name}
               </span>
             </span>
             <span className="text-right text-muted-foreground">
-              {VISIT_STATE[v.state]}
+              {["booked", "moved"].includes(v.state) && visitProblem(s.day, v)
+                ? "Needs a new time"
+                : VISIT_STATE[v.state]}
               {v.state === "later" && v.later_on && (
                 <span className="block">
                   {formatDay(v.later_on)}
@@ -737,6 +746,42 @@ export function TodaysVisits() {
           </li>
         ))}
       </ul>
+    </Section>
+  );
+}
+
+/** Booked visits after today, so nobody has to look in a second place for who is coming. */
+export function ComingDays() {
+  const { space: s } = useCare();
+  const name = (id: string) => s.personas.find((p) => p.id === id)?.name ?? "";
+  const list = allVisits(s.appointments, s.day)
+    .filter((v) => field(v, "status") === "confirmed" && visitDay(v) > s.day.date)
+    .sort((a, b) => field(a, "confirmed_for").localeCompare(field(b, "confirmed_for")));
+  const asked = s.appointments.filter((v) =>
+    ["requested", "sent_to_scheduling"].includes(field(v, "status")),
+  ).length;
+  return (
+    <Section title={`Booked for the next days (${list.length})`}>
+      <ul className="divide-y divide-border">
+        {list.map((v) => (
+          <li key={field(v, "id")} className="py-2">
+            <span className="font-semibold">
+              {formatDay(visitDay(v))}, {clock(formatTime(field(v, "confirmed_for")))}
+            </span>
+            <span className="block">
+              {field(v, "child_id")
+                ? `${s.child_names[field(v, "child_id")] ?? "Baby"}, child of ${name(field(v, "patient_id"))}`
+                : name(field(v, "patient_id"))}
+              <span className="text-muted-foreground"> · {field(v, "type").toLowerCase()}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {asked > 0 && (
+        <p className="mt-3 text-muted-foreground">
+          {asked} more asked for a visit and need a time. They are in Follow-ups.
+        </p>
+      )}
     </Section>
   );
 }

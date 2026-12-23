@@ -1,6 +1,13 @@
 import { useState } from "react";
 import { field } from "@/domain/care-foundation";
-import { formatDay, istDate, upcomingVisits, visitDay, type CareRow } from "@/domain/care-view";
+import {
+  allVisits,
+  formatDay,
+  istDate,
+  upcomingVisits,
+  visitDay,
+  type CareRow,
+} from "@/domain/care-view";
 import { clock } from "@/domain/ops";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -58,7 +65,7 @@ export function BookVisit({
   const day = days.find((x) => x.date === picked) ?? days[0];
   const booked = visit
     ? undefined
-    : upcomingVisits(s.appointments, s.today || istDate(new Date())).find(
+    : upcomingVisits(allVisits(s.appointments, s.day), s.today || istDate(new Date())).find(
         (v) => field(v, "status") === "confirmed" && !field(v, "child_id"),
       );
   const name = (id: string) => doctors.find((d) => d.id === id)?.name ?? "";
@@ -84,8 +91,9 @@ export function BookVisit({
         </DialogDescription>
         {booked && (
           <p className="rounded-2xl bg-muted p-4">
-            You already have a visit on {formatDay(visitDay(booked))}. This one is extra. To move
-            that one, use Change time in Plan.
+            {booked["on_board"]
+              ? "You already have a visit today. This one is extra. To move today’s, use Change or cancel on the Today page."
+              : `You already have a visit on ${formatDay(visitDay(booked))}. This one is extra. To move that one, use Change time in Plan.`}
           </p>
         )}
         <fieldset className="min-w-0">

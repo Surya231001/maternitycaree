@@ -2,6 +2,8 @@
  * Display rules for the patient and caregiver screens. Pure functions: every
  * date is an IST calendar date ("YYYY-MM-DD") and `today` is passed in.
  */
+import type { DayVisit } from "./care-foundation";
+
 export type CareRow = Record<string, string | number | boolean | null | string[]>;
 const str = (row: CareRow | undefined, name: string) =>
   row && typeof row[name] === "string" ? (row[name] as string) : "";
@@ -96,6 +98,14 @@ export const visitStatus = (status: string): { label: string; text: string; book
   switch (status) {
     case "confirmed":
       return { label: "Confirmed", text: "Your visit is confirmed.", booked: true };
+    case "arrived":
+      return { label: "Arrived", text: "", booked: true };
+    case "changing":
+      return {
+        label: "Being changed",
+        text: "The care team is changing this visit. The new time appears on Today.",
+        booked: false,
+      };
     case "requested":
       return {
         label: "Requested",
@@ -118,12 +128,57 @@ export const visitStatus = (status: string): { label: string; text: string; book
 };
 export const visitDay = (visit: CareRow): string =>
   istDate(str(visit, "confirmed_for") || str(visit, "requested_for"));
+/**
+ * Every visit of the people on this page, in one list. For today, the board is the truth, so a booking for today
+ * is replaced by its line on the board. Every screen that lists visits reads this, never one list alone.
+ */
+export const allVisits = (
+  bookings: CareRow[],
+  day: { date: string; visits: DayVisit[]; status: { id: string; name: string }[] },
+): CareRow[] => {
+  const onBoard = day.visits.filter((v) => v.patient_id);
+  const at = (date: string, time: string) => `${date}T${time}:00+05:30`;
+  return [
+    ...bookings.filter(
+      (b) =>
+        !(
+          str(b, "status") === "confirmed" &&
+          !str(b, "child_id") &&
+          visitDay(b) === day.date &&
+          onBoard.some((v) => v.patient_id === str(b, "patient_id"))
+        ),
+    ),
+    ...onBoard.map((v): CareRow => {
+      const later = v.state === "later" && v.later_on ? v.later_on : "";
+      const when = later ? at(later, v.later_time ?? "09:00") : at(day.date, v.time);
+      const status =
+        v.state === "cancelled" || v.state === "arrived"
+          ? v.state
+          : ["booked", "moved", "coming"].includes(v.state) || (later && v.later_time)
+            ? "confirmed"
+            : later
+              ? "requested"
+              : "changing";
+      return {
+        id: v.id,
+        patient_id: v.patient_id ?? "",
+        child_id: null,
+        type: v.kind,
+        status,
+        requested_for: when,
+        confirmed_for: when,
+        location: day.status.find((d) => d.id === v.doctor_id)?.name ?? "",
+        on_board: true,
+      };
+    }),
+  ];
+};
 /** Visits still ahead: confirmed, requested or with scheduling, today or later. */
 export const upcomingVisits = (visits: CareRow[], today: string): CareRow[] =>
   visits
     .filter(
       (v) =>
-        ["confirmed", "requested", "sent_to_scheduling"].includes(str(v, "status")) &&
+        ["confirmed", "changing", "requested", "sent_to_scheduling"].includes(str(v, "status")) &&
         visitDay(v) >= today,
     )
     .sort((a, b) => visitDay(a).localeCompare(visitDay(b)));

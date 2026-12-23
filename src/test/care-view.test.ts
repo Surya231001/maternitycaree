@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ageLabel,
+  allVisits,
   dueLabel,
   isShared,
   missedSteps,
@@ -202,5 +203,57 @@ describe("staff work", () => {
   it("knows a Sunday", () => {
     expect(isSunday("2026-12-27")).toBe(true);
     expect(isSunday("2026-12-28")).toBe(false);
+  });
+});
+
+describe("one list of visits", () => {
+  const line = (over: object) =>
+    ({
+      id: "day-ritu",
+      patient_id: "ritu",
+      kind: "Follow-up visit",
+      doctor_id: "doc-meera",
+      time: "11:30",
+      state: "booked",
+      later_on: null,
+      later_time: null,
+      ...over,
+    }) as never;
+  const day = (over = {}) => ({
+    date: "2026-12-23",
+    visits: [line(over)],
+    status: [{ id: "doc-meera", name: "Dr. Meera Iyer" }],
+  });
+  const booking = (over = {}) => ({
+    id: "b",
+    patient_id: "ritu",
+    child_id: null,
+    type: "scan",
+    status: "confirmed",
+    requested_for: "2026-12-23T04:00:00Z",
+    confirmed_for: "2026-12-23T04:00:00Z",
+    ...over,
+  });
+  it("shows today's visit beside later bookings", () => {
+    const list = allVisits([booking({ confirmed_for: "2026-12-29T04:00:00Z" })], day());
+    expect(list.map((v) => v["id"])).toEqual(["b", "day-ritu"]);
+    expect(upcomingVisits(list, "2026-12-23")[0]).toMatchObject({
+      id: "day-ritu",
+      location: "Dr. Meera Iyer",
+    });
+  });
+  it("lets the board replace a booking for today, but never a baby's or another mother's", () => {
+    expect(allVisits([booking()], day()).map((v) => v["id"])).toEqual(["day-ritu"]);
+    expect(allVisits([booking({ child_id: "baby" })], day())).toHaveLength(2);
+    expect(allVisits([booking({ patient_id: "asha" })], day())).toHaveLength(2);
+  });
+  it("never calls a visit confirmed while its time is being changed", () => {
+    const status = (over: object) => allVisits([], day(over))[0]?.["status"];
+    expect(status({ state: "offered" })).toBe("changing");
+    expect(status({ state: "cancelled" })).toBe("cancelled");
+    expect(status({ state: "later", later_on: "2026-12-24" })).toBe("requested");
+    expect(status({ state: "later", later_on: "2026-12-24", later_time: "10:00" })).toBe(
+      "confirmed",
+    );
   });
 });

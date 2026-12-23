@@ -97,7 +97,9 @@ export function VisitItem({
           </Pill>
         </div>
         <p className="mt-1 text-muted-foreground">
-          {status.booked ? "" : field(visit, "status") === "missed" ? "" : "Asked for "}
+          {status.booked || ["missed", "changing", "cancelled"].includes(field(visit, "status"))
+            ? ""
+            : "Asked for "}
           {formatDay(visitDay(visit))}
           {status.booked && confirmedFor ? `, ${clock(formatTime(confirmedFor))}` : ""}
         </p>

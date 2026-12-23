@@ -5,6 +5,7 @@ import { Send, Sparkles } from "lucide-react";
 import { field } from "@/domain/care-foundation";
 import { danger, topicByWords, type Understood } from "@/domain/assistant";
 import {
+  allVisits,
   dueLabel,
   formatDay,
   formatTime,
@@ -283,7 +284,9 @@ function Ask() {
     }
     if (u.topic === "my_visits") {
       const onDay = s.day.visits.find((v) => ["booked", "moved"].includes(v.state));
-      const visits = upcomingVisits(s.appointments, today);
+      const visits = upcomingVisits(allVisits(s.appointments, s.day), today).filter(
+        (v) => !v["on_board"],
+      );
       return (
         <>
           {onDay && (

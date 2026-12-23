@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import { useCare } from "./space";
 import { EmptyNote, Pill, Section } from "./bits";
 import { ActionDialog, type ActionSpec } from "./ActionDialog";
-import { StatusList, TodaysVisits, VisitsToSort } from "./DayBoard";
+import { ComingDays, StatusList, TodaysVisits, VisitsToSort } from "./DayBoard";
 import { BirthPlans } from "./BirthPlans";
 import { DayLog } from "./DayLog";
 import { SIGNS, laterDays, problems } from "@/domain/ops";
@@ -102,7 +102,8 @@ export function CoordinatorHome() {
                 onClick={() => setTab(t.id)}
               >
                 {t.label}
-                {count[t.id] > 0 && ` (${count[t.id]})`}
+                {count[t.id] > 0 &&
+                  ` · ${count[t.id]} ${t.id === "today" ? "to sort out" : "unsure"}`}
               </button>
             ))}
           </div>
@@ -111,11 +112,12 @@ export function CoordinatorHome() {
       {tab === "today" && (
         <>
           <VisitsToSort />
+          <TodaysVisits />
+          {!guided && <ComingDays />}
           {!guided && <FromMothers />}
           <Section title="Who and what is available">
             <StatusList />
           </Section>
-          <TodaysVisits />
           {!guided && <DayLog />}
         </>
       )}

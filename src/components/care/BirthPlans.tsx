@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { field, type Stay } from "@/domain/care-foundation";
-import { istDate, pregnancyWeeks, upcomingVisits } from "@/domain/care-view";
+import { allVisits, istDate, pregnancyWeeks, upcomingVisits } from "@/domain/care-view";
 import { LEAVE_REASONS, OFFER, PLAN_LABEL, sortStays, stillToDo } from "@/domain/ops";
 import { useCare } from "./space";
 import { Pill, Section } from "./bits";
@@ -17,7 +17,9 @@ export function BirthPlans() {
     stillToDo(
       x,
       x.due_date ? pregnancyWeeks(x.due_date, today) : undefined,
-      upcomingVisits(s.appointments, today).some((v) => field(v, "patient_id") === x.patient_id),
+      upcomingVisits(allVisits(s.appointments, s.day), today).some(
+        (v) => field(v, "patient_id") === x.patient_id,
+      ),
     ).join(", ");
   const ask = (x: Stay): ActionSpec => ({
     title: `Where does ${x.name} plan to give birth?`,

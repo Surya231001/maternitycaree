@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { field, template } from "@/domain/care-foundation";
 import {
   GUIDANCE,
+  allVisits,
   daysBetween,
   dueLabel,
   firstName,
@@ -69,7 +70,8 @@ export function PatientToday() {
 
   const next = nextStep(s.care_steps);
   const missed = missedSteps(s.care_steps);
-  const visit = upcomingVisits(s.appointments, today)[0];
+  // Today’s own visit has its card above, so this is the one after it.
+  const visit = upcomingVisits(allVisits(s.appointments, s.day), today).find((v) => !v["on_board"]);
   const weeks =
     status === "active" && field(pregnancy ?? {}, "due_date")
       ? pregnancyWeeks(field(pregnancy ?? {}, "due_date"), today)

@@ -20,9 +20,9 @@ def no(a,**p):
     raise AssertionError(f'{a} {p} was accepted')
 V=lambda s,i:next(v for v in s['day']['visits'] if v['id']==i)
 # Who sees what.
-s=as_('neha'); assert len(s['day']['visits'])==7 and len(s['day']['status'])==7 and len(s['stays'])==6 and 'readings' not in s
-s=as_('sam'); assert len(s['day']['visits'])==7 and 'stays' not in s and 'readings' not in s
-s=as_('meera'); assert {v['doctor_id'] for v in s['day']['visits']}=={'doc-meera'} and 'stays' not in s
+s=as_('neha'); assert len(s['day']['visits'])==8 and len(s['day']['status'])==7 and len(s['stays'])==6 and 'readings' not in s
+s=as_('sam'); assert len(s['day']['visits'])==8 and 'stays' not in s and 'readings' not in s
+s=as_('meera'); assert all(v['doctor_id']=='doc-meera' or v['patient_id'] in s['assigned_ids'] for v in s['day']['visits']) and 'stays' not in s
 s=as_('ritu'); assert [v['id'] for v in s['day']['visits']]==['day-ritu'] and {x['kind'] for x in s['day']['status']}=={'doctor'} and {x['state'] for x in s['day']['status']}=={''}
 s=as_('ravi'); assert s['day']['visits']==[] and s['day']['status']==[]
 for t in ('cc_day_status','cc_day_visits','cc_stays','cc_past_pregnancies'):
@@ -82,7 +82,7 @@ import datetime
 n=datetime.date.fromisoformat(s['day']['date'])+datetime.timedelta(1); n+=datetime.timedelta(n.isoweekday()==7)
 O('day_ask',id='day-ritu',text='She asked for another day'); as_('meera',other); O('day_decide',id='day-ritu',decision='wait',date=str(n)); as_('neha',other)
 s=O('day_told',id='day-ritu',time='10:30',doctor_id='doc-meera'); assert (V(s,'day-ritu')['state'],V(s,'day-ritu')['later_on'],V(s,'day-ritu')['later_time'],V(s,'day-ritu')['doctor_id'])==('later',str(n),'10:30','doc-meera')
-v=next(x for x in s['day']['visits'] if x['move_by']); s=O('day_later',id=v['id'],date=str(n),time='11:00',doctor_id='doc-meera',signs='none',text='x'); assert V(s,v['id'])['later_time']=='11:00'
+v=next(x for x in s['day']['visits'] if x['move_by'] and x['state']!='arrived'); s=O('day_later',id=v['id'],date=str(n),time='11:00',doctor_id='doc-meera',signs='none',text='x'); assert V(s,v['id'])['later_time']=='11:00'
 rpc('cc_demo',other,'reset')
 # Older actions still pass through, other visitors are untouched, reset restores.
 as_('asha'); do('set_contact',value='sms')

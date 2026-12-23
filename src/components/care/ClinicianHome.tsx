@@ -4,18 +4,20 @@ import { field } from "@/domain/care-foundation";
 import {
   REPORT_STATUS,
   STEP_LABEL,
+  allVisits,
   formatDateTime,
   formatDay,
+  formatTime,
   isPastDue,
   isUnanswered,
   istDate,
   sortQueue,
   sortSteps,
   stageLabel,
+  type CareRow,
   visitDay,
   visitStatus,
   waitingLabel,
-  type CareRow,
 } from "@/domain/care-view";
 import { AT, useStory } from "@/lib/story";
 import { cn } from "@/lib/utils";
@@ -43,7 +45,11 @@ export function ClinicianHome() {
   const guided = step !== null;
   const edit = useStatusChange();
   const mine = s.day.status.find((x) => x.staff_id === s.activeId);
-  const affected = problems(s.day).filter((x) => x.visit.state !== "cancelled").length;
+  // She sees every visit of the mothers in her care, but only her own bookings are hers to move.
+  const own = s.day.status.find((d) => d.staff_id === s.activeId)?.id;
+  const affected = problems(s.day).filter(
+    (x) => x.visit.state !== "cancelled" && x.visit.doctor_id === own,
+  ).length;
   const today = s.today || istDate(new Date());
   const now = new Date();
   const [tab, setTab] = useState<"queue" | "patients">("queue");
@@ -499,7 +505,7 @@ function PatientSummary({
   const profile = s.profiles.find((p) => field(p, "id") === id);
   const kids = s.children.filter((c) => field(c, "mother_id") === id);
   const plans = s.care_plans.filter((p) => field(p, "patient_id") === id);
-  const visits = s.appointments
+  const visits = allVisits(s.appointments, s.day)
     .filter((v) => field(v, "patient_id") === id)
     .sort((a, b) => visitDay(a).localeCompare(visitDay(b)));
   const reports = sortQueue(s.queue.filter((a) => field(a, "patient_id") === id));
@@ -585,7 +591,12 @@ function PatientSummary({
                 <span>
                   {cap(field(v, "type"))}
                   {field(v, "child_id") ? ` · ${s.child_names[field(v, "child_id")] ?? ""}` : ""}
-                  <span className="text-muted-foreground"> · {formatDay(visitDay(v))}</span>
+                  <span className="text-muted-foreground">
+                    {" "}
+                    · {formatDay(visitDay(v))}
+                    {visitStatus(field(v, "status")).booked &&
+                      `, ${clock(formatTime(field(v, "confirmed_for")))}`}
+                  </span>
                 </span>
                 <span className="text-muted-foreground">
                   {visitStatus(field(v, "status")).label}

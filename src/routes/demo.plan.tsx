@@ -1,16 +1,17 @@
 import { useState, type FormEvent } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { CalendarPlus } from "lucide-react";
 import { field, template } from "@/domain/care-foundation";
 import {
   VISIT_TYPES,
   addDays,
+  allVisits,
   formatDay,
   istDate,
   sortSteps,
+  type CareRow,
   visitDateProblem,
   visitDay,
-  type CareRow,
 } from "@/domain/care-view";
 import { demoHead } from "@/lib/demo-head";
 import { PatientOnly } from "@/components/care/PatientOnly";
@@ -76,9 +77,13 @@ function Plan() {
     const child = s.children.find((c) => field(c, "id") === id);
     return child ? field(child, "name") : "";
   };
-  const visits = [...s.appointments].sort((a, b) => visitDay(b).localeCompare(visitDay(a)));
+  const visits = allVisits(s.appointments, s.day).sort((a, b) =>
+    visitDay(b).localeCompare(visitDay(a)),
+  );
   const active = visits.filter((v) =>
-    ["confirmed", "requested", "sent_to_scheduling"].includes(field(v, "status")),
+    ["confirmed", "arrived", "changing", "requested", "sent_to_scheduling"].includes(
+      field(v, "status"),
+    ),
   );
   const past = visits.filter((v) => !active.includes(v));
 
@@ -228,26 +233,34 @@ function Plan() {
                           </button>
                         ),
                       }
-                    : canChange(v, today)
+                    : v["on_board"] && ["confirmed", "changing"].includes(field(v, "status"))
                       ? {
                           action: (
-                            <div className="flex flex-wrap gap-2">
-                              <button
-                                className="care-button care-button-quiet"
-                                onClick={() => setBooking(v)}
-                              >
-                                {field(v, "confirmed_for") ? "Change time" : "Choose a time"}
-                              </button>
-                              <button
-                                className="care-button care-button-quiet"
-                                onClick={() => setSpec(drop(v))}
-                              >
-                                Cancel visit
-                              </button>
-                            </div>
+                            <Link to="/demo" search={{}} className="care-button care-button-quiet">
+                              See or change it on Today
+                            </Link>
                           ),
                         }
-                      : {})}
+                      : canChange(v, today)
+                        ? {
+                            action: (
+                              <div className="flex flex-wrap gap-2">
+                                <button
+                                  className="care-button care-button-quiet"
+                                  onClick={() => setBooking(v)}
+                                >
+                                  {field(v, "confirmed_for") ? "Change time" : "Choose a time"}
+                                </button>
+                                <button
+                                  className="care-button care-button-quiet"
+                                  onClick={() => setSpec(drop(v))}
+                                >
+                                  Cancel visit
+                                </button>
+                              </div>
+                            ),
+                          }
+                        : {})}
                 />
               ))}
           </ul>
