@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import type { Day } from "@/domain/care-foundation";
 import {
   addCount,
@@ -12,6 +13,7 @@ import {
   parseDate,
   parseTime,
   readCsv,
+  readXlsx,
   toParts,
   toRows,
   type SheetRow,
@@ -291,5 +293,28 @@ describe("the preview: what Neha sees before anything is saved", () => {
       ["4", undefined, true],
       ["5", "p:farah2", undefined],
     ]);
+  });
+});
+
+describe("readXlsx: an Excel sheet reads the same as the CSV template", () => {
+  const template = {
+    ...day,
+    status: [...day.status, { ...day.status[0]!, id: "doc-kiran", name: "Dr. Kiran Shetty" }],
+  } as Day;
+  const pick = (c: {
+    row: SheetRow;
+    time?: string | undefined;
+    doctor_id?: string | undefined;
+    problem?: string | undefined;
+  }) => [c.row.name, normalPhone(c.row.phone), c.row.kind, c.time, c.doctor_id, c.problem];
+  it("gives the same mothers, times, doctors and problems", async () => {
+    const xlsx = await readXlsx(readFileSync("src/test/fixtures/visits.xlsx"));
+    const csv = readCsv(readFileSync("public/visit-sheet-template.csv", "utf8"));
+    const a = toRows(xlsx);
+    expect(a.missing).toEqual([]);
+    expect(checkRows(template, a.rows).rows.map(pick)).toEqual(
+      checkRows(template, toRows(csv).rows).rows.map(pick),
+    );
+    expect(checkRows(template, a.rows).rows[0]?.time).toBe("09:00");
   });
 });

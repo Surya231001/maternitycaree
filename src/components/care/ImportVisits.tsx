@@ -7,6 +7,7 @@ import {
   needsPick,
   preview,
   readCsv,
+  readXlsx,
   toCheck,
   toParts,
   toRows,
@@ -29,13 +30,18 @@ const shortDate = (iso: string) =>
     timeZone: "UTC",
   });
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const readText = (file: File) =>
-  new Promise<string>((resolve, reject) => {
+const readFile = <T extends "text" | "bytes">(file: File, as: T) =>
+  new Promise<T extends "text" ? string : ArrayBuffer>((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result ?? ""));
+    reader.onload = () => resolve(reader.result as T extends "text" ? string : ArrayBuffer);
     reader.onerror = () => reject(reader.error);
-    reader.readAsText(file);
+    if (as === "text") reader.readAsText(file);
+    else reader.readAsArrayBuffer(file);
   });
+const isExcel = (file: File) => /\.xlsx$/i.test(file.name);
+/** The sheet's cells, from a CSV or an Excel file. */
+const cellsOf = async (file: File) =>
+  isExcel(file) ? readXlsx(await readFile(file, "bytes")) : readCsv(await readFile(file, "text"));
 /** One id per file, so the same row sent twice is the same row. */
 const newBatch = () => {
   const b = crypto.getRandomValues(new Uint8Array(16));
@@ -86,7 +92,16 @@ export function ImportVisits() {
     const file = event.target.files?.[0];
     if (!file) return;
     setProblem("");
-    const { rows, missing } = toRows(readCsv(await readText(file)));
+    let cells;
+    try {
+      cells = await cellsOf(file);
+    } catch {
+      return setStage({
+        kind: "stopped",
+        message: "This file can’t be read. Save it as CSV or Excel (.xlsx) and try again.",
+      });
+    }
+    const { rows, missing } = toRows(cells);
     if (missing.length)
       return setStage({
         kind: "stopped",
@@ -170,12 +185,12 @@ export function ImportVisits() {
           {stage.kind === "pick-file" && (
             <div className="grid gap-2">
               <label htmlFor="visit-sheet" className="font-semibold">
-                Visit sheet (CSV)
+                Visit sheet (CSV or Excel)
               </label>
               <input
                 id="visit-sheet"
                 type="file"
-                accept=".csv,text/csv"
+                accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 disabled={busy}
                 onChange={onFile}
                 className="text-base"

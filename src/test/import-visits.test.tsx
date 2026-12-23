@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { careSpaceSchema, type CareSpace, type CareWrite } from "@/domain/care-foundation";
@@ -114,10 +115,10 @@ const setup = (role = "coordinator") => {
   );
   return { sent, change };
 };
-const upload = (text: string) => {
+const upload = (text: string | Uint8Array<ArrayBuffer>, name = "visits.csv") => {
   fireEvent.click(screen.getByRole("button", { name: "Import today’s visits" }));
-  fireEvent.change(screen.getByLabelText("Visit sheet (CSV)"), {
-    target: { files: [new File([text], "visits.csv", { type: "text/csv" })] },
+  fireEvent.change(screen.getByLabelText("Visit sheet (CSV or Excel)"), {
+    target: { files: [new File([text], name)] },
   });
 };
 
@@ -133,6 +134,12 @@ describe("Import today's visits", () => {
     expect(screen.getByRole("heading", { name: "Can’t add · 1" })).toBeInTheDocument();
     expect(screen.getByText(/Time must be between 9:00 and 4:30/)).toBeInTheDocument();
     expect(sent.map((s) => s.action)).toEqual(["day_import_check"]);
+  });
+  it("reads an Excel file the same way", async () => {
+    setup();
+    upload(new Uint8Array(readFileSync("src/test/fixtures/visits.xlsx")), "visits.xlsx");
+    expect(await screen.findByRole("heading", { name: "New · 3" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Can’t add · 1" })).toBeInTheDocument();
   });
   it("marks a mother who is not registered", async () => {
     setup();

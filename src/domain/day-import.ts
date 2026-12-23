@@ -278,3 +278,10 @@ export const addCount = (rows: PreviewRow[], picks: Record<string, string>, tick
 /** A mother who could be two people must be picked before anything is saved. */
 export const needsPick = (rows: PreviewRow[], picks: Record<string, string>) =>
   rows.some((r) => r.group === "pick" && !picks[r.key]);
+
+/** The first sheet of an Excel file. The library loads only when someone picks an .xlsx file. */
+export const readXlsx = async (input: Blob | ArrayBuffer | ArrayBufferView): Promise<Cell[][]> => {
+  const { readSheet } = await import("read-excel-file/universal-single-thread");
+  const data = await readSheet(input);
+  return data.map((row) => row.map((c) => (typeof c === "boolean" ? String(c) : c)));
+};
