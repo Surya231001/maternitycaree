@@ -332,10 +332,14 @@ describe("results", () => {
 });
 
 describe("a mother with no record, and the number Neha calls", () => {
-  it("labels a visit with no record Not registered, even with no smartphone", () => {
-    expect(dayTag(visit("kamala", "doc-kiran", "14:00", { phone_only: true }))).toBe(
+  it("labels an imported mother with no record Not registered, and never one who has the app", () => {
+    expect(dayTag(visit("import-abc-5", "doc-kiran", "14:00", { phone_only: true }))).toBe(
       "Not registered",
     );
+    expect(dayTag(visit("day-rehana", "doc-meera", "12:30", { phone_only: true }))).toBe(
+      "No smartphone",
+    );
+    expect(dayTag(visit("day-pooja", "doc-meera", "12:00"))).toBeUndefined();
     expect(
       dayTag(visit("sunita", "doc-latha", "10:00", { patient_id: "sunita", phone_only: true })),
     ).toBe("No smartphone");

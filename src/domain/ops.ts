@@ -359,9 +359,13 @@ export const rupees = (n: number): string =>
       ? `₹${Number((n / 100_000).toFixed(1))} lakh`
       : `₹${n.toLocaleString("en-IN")}`;
 
-/** The label beside her name: a mother with no record is "Not registered", whatever phone she has. */
+/** The label beside her name. A mother who has the app needs none; one added from a sheet with no record is "Not registered". */
 export const dayTag = (v: DayVisit): "Not registered" | "No smartphone" | undefined =>
-  !v.patient_id ? "Not registered" : v.phone_only ? "No smartphone" : undefined;
+  !v.phone_only
+    ? undefined
+    : !v.patient_id && v.id.startsWith("import-")
+      ? "Not registered"
+      : "No smartphone";
 /** The number saved with her visit, for Neha's call. Only the care coordinator's screen receives it. */
 export const callNumber = (v: DayVisit): string =>
   v.phone?.trim() ? `Her number: ${v.phone.trim()}.` : "";
