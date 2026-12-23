@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { formatDay, formatTime, istDate, type CareRow } from "@/domain/care-view";
+import { formatDay, clock, formatTime, istDate, type CareRow } from "@/domain/care-view";
 import { SOURCE_LABEL, numeric, readingText } from "@/domain/care-health";
 import { field } from "@/domain/care-foundation";
 
@@ -32,8 +32,8 @@ export function PressureChart({ readings }: { readings: CareRow[] }) {
     <figure className="max-w-xl">
       <p className="min-h-12 text-muted-foreground" aria-live="polite">
         <span className="font-semibold text-foreground">{readingText(current)}</span> ·{" "}
-        {formatDay(istDate(field(current, "taken_at")))}, {formatTime(field(current, "taken_at"))} ·{" "}
-        {SOURCE_LABEL[field(current, "source")]}
+        {formatDay(istDate(field(current, "taken_at")))},{" "}
+        {clock(formatTime(field(current, "taken_at")))} · {SOURCE_LABEL[field(current, "source")]}
       </p>
       <svg
         viewBox={`0 0 ${W} ${H}`}

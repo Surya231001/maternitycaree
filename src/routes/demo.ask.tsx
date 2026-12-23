@@ -202,8 +202,8 @@ function Ask() {
             {hours.length > 4 && hours[0]?.weekday === 1
               ? `Monday to ${DAYS[hours.at(-1)?.weekday ?? 5]}`
               : hours.map((h) => DAYS[h.weekday]).join(", ")}
-            , {clock(hours[0]?.from ?? "09:00")} to {clock(hours[0]?.until ?? "17:00")}. The next
-            free times:
+            , {clock(hours[0]?.from ?? "09:00")} to {clock(hours[0]?.until ?? "17:00")}. Pick a free
+            time:
           </p>
           <Times id={d?.id ?? ""} line={line.id} />
         </>
