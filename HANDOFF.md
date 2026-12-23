@@ -33,7 +33,7 @@ bun run typecheck
 bun run test
 ```
 
-181 tests should pass.
+196 tests should pass.
 
 ## Never
 
@@ -99,9 +99,9 @@ The `db/check_*.py` checks change records, so they run on a local copy only. Thi
 
 1. Make the folder once, outside the project:
    `"C:\Program Files\PostgreSQL\16\bin\initdb" -D C:\Users\<you>\care-testdb -U postgres -A trust -E UTF8 --locale=C`
-2. Start it, localhost only:
+2. Start it, localhost only. The database must be in UTC like the live one, or `check_phase2` fails:
    `pg_ctl -D C:\Users\<you>\care-testdb -o "-p 5599 -c listen_addresses=localhost" -l C:\Users\<you>\care-testdb\log.txt start`
-3. Make the database `care_test` and run the stand-in SQL first. It adds the roles `anon`, `authenticated` and `service_role`, the schemas `extensions` (with pgcrypto) and `auth`, `auth.users`, `auth.uid()` and the default grants.
+3. Make the database `care_test`, set `alter database care_test set timezone='UTC'`, and run the stand-in SQL first. It adds the roles `anon`, `authenticated` and `service_role`, the schemas `extensions` (with pgcrypto) and `auth`, `auth.users`, `auth.uid()` and the default grants.
 4. **pg_cron workaround:** Windows Postgres has no `pg_cron`. In the test copy only, the stand-in SQL also adds a do-nothing `cron.schedule(text,text,text)` returning 1, and line 3 of `0002` (`create extension if not exists pg_cron;`) is skipped. No other line is skipped, and the migration files stay unchanged.
 5. Run every file in `drizzle/migrations` in number order, each in one transaction (`psql -1 -v ON_ERROR_STOP=1`), and stop on any error. Strip Windows line endings (`\r`) first, or the `cc_ops` checksum won't match.
 6. Check the `cc_ops` checksum above.

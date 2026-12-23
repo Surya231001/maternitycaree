@@ -12,6 +12,10 @@ import {
   normalPhone,
   parseDate,
   parseTime,
+  pickQuestion,
+  candidateLabel,
+  recordName,
+  SAME_SLOT,
   readCsv,
   readXlsx,
   saveLabel,
@@ -185,10 +189,30 @@ describe("checkRows", () => {
     ));
   it("refuses a row with no mother's name", () =>
     expect(checkRows(day, [row({ name: "  " })]).rows[0]?.problem).toBe("No mother’s name"));
-  it("refuses the same mother twice in one sheet, by phone", () => {
-    const out = checkRows(day, [row(), row({ line: 3, name: "Anita R.", time: "11:00" })]).rows;
+  it("refuses the same mother twice in one sheet: same name and same phone", () => {
+    const out = checkRows(day, [row(), row({ line: 3, name: " anita  rao", time: "11:00" })]).rows;
     expect(out[0]?.problem).toBeUndefined();
     expect(out[1]?.problem).toBe("She is twice in this sheet");
+  });
+  it("lets two mothers share one phone: a different name is not twice", () => {
+    const out = checkRows(day, [row(), row({ line: 3, name: "Sunita Rao", time: "11:00" })]).rows;
+    expect(out.map((r) => r.problem)).toEqual([undefined, undefined]);
+  });
+  it("refuses a second row with the same doctor and time, naming the first line", () => {
+    const out = checkRows(day, [
+      row({ line: 4, name: "Anita Rao" }),
+      row({ line: 5, name: "Sunita Das", phone: "98450 00009" }),
+      row({ line: 6, name: "Leela Nair", phone: "98450 00010", doctor: "Dr. Latha Menon" }),
+    ]).rows;
+    expect(out.map((r) => r.problem)).toEqual([undefined, SAME_SLOT(4), undefined]);
+    expect(SAME_SLOT(4)).toBe("Same doctor and time as line 4");
+  });
+  it("doesn't let a refused row hold a time", () => {
+    const out = checkRows(day, [
+      row({ line: 2, name: "" }),
+      row({ line: 3, name: "Sunita Das" }),
+    ]).rows;
+    expect(out[1]?.problem).toBeUndefined();
   });
   it("lets a corrected row through when her first row was refused", () => {
     const out = checkRows(day, [row({ time: "8:00" }), row({ line: 3, time: "10:00" })]).rows;
@@ -229,7 +253,7 @@ describe("the preview: what Neha sees before anything is saved", () => {
     row({ line: 2, name: "Kamala Shetty", phone: "1" }),
     row({ line: 3, name: "Ritu Sharma", phone: "2", time: "11:30" }),
     row({ line: 4, name: "Pooja Hegde", phone: "3", time: "13:30" }),
-    row({ line: 5, name: "Farah Khan", phone: "4" }),
+    row({ line: 5, name: "Farah Khan", phone: "4", time: "09:00" }),
     row({ line: 6, name: "Usha Kamat", phone: "5", time: "8:30" }),
     row({ line: 7, name: "Grace D’Souza", phone: "6", time: "15:30" }),
   ]).rows;
@@ -246,8 +270,18 @@ describe("the preview: what Neha sees before anything is saved", () => {
       key: `${batch}:5`,
       group: "pick" as const,
       candidates: [
-        { who: "p:farah", patient_id: "farah", name: "Farah Khan" },
-        { who: "p:farah2", patient_id: "farah2", name: "Farah Khan" },
+        {
+          who: "p:farah",
+          patient_id: "farah",
+          name: "Farah Khan",
+          place: { group: "new" as const },
+        },
+        {
+          who: "p:farah2",
+          patient_id: "farah2",
+          name: "Farah Khan",
+          place: { group: "new" as const },
+        },
       ],
     },
     {
@@ -325,5 +359,96 @@ describe("readXlsx: an Excel sheet reads the same as the CSV template", () => {
       checkRows(template, toRows(csv).rows).rows.map(pick),
     );
     expect(checkRows(template, a.rows).rows[0]?.time).toBe("09:00");
+  });
+});
+
+describe("a pick: Neha decides who she is, and sees what her pick will do", () => {
+  const batch = "0f8b6a52-3c1e-4f7a-9d2b-5e6f7a8b9c0d";
+  const checked = checkRows(day, [
+    row({ line: 2, name: "R. Sharma", phone: "90000 00002", time: "13:30" }),
+    row({ line: 3, name: "Farah Khan", phone: "", time: "09:30" }),
+  ]).rows;
+  const ritu = {
+    who: "p:ritu",
+    patient_id: "ritu",
+    name: "Ritu Sharma",
+    why: "phone" as const,
+    place: {
+      group: "different" as const,
+      visit: { id: "day-ritu", doctor_id: "doc-meera", time: "11:30" },
+    },
+  };
+  const server = [
+    {
+      key: `${batch}:2`,
+      group: "pick" as const,
+      candidates: [ritu],
+      if_new: { group: "new" as const },
+    },
+    {
+      key: `${batch}:3`,
+      group: "pick" as const,
+      candidates: [
+        {
+          who: "p:farah",
+          patient_id: "farah",
+          name: "Farah Khan",
+          why: "name" as const,
+          place: {
+            group: "same" as const,
+            visit: { id: "day-farah", doctor_id: "doc-meera", time: "09:30" },
+          },
+        },
+        {
+          who: "v:day-x",
+          patient_id: null,
+          name: "Farah Khan",
+          why: "both" as const,
+          place: { group: "cannot" as const, reason: "That time is taken" },
+        },
+      ],
+      if_new: { group: "cannot" as const, reason: "That time is taken" },
+    },
+  ];
+  const rows = preview(batch, checked, server);
+  const [r2, r3] = rows as [(typeof rows)[0], (typeof rows)[0]];
+  it("asks about one mother without saying two", () => {
+    expect(pickQuestion(r2)).toBe("R. Sharma could be a mother already on record. Pick one.");
+    expect(pickQuestion(r3)).toBe("Two mothers could be Farah Khan. Pick one.");
+  });
+  it("says why each mother is offered", () => {
+    expect(candidateLabel(ritu)).toBe("Ritu Sharma, registered · same phone, different name");
+    expect(candidateLabel(r3.candidates![0]!)).toBe(
+      "Farah Khan, registered · same name, different phone",
+    );
+    expect(candidateLabel(r3.candidates![1]!)).toBe("Farah Khan, on today’s board");
+  });
+  it("shows the name on record when it differs from the sheet", () => {
+    expect(recordName(r2, {})).toBeUndefined();
+    expect(recordName(r2, { [r2.key]: "p:ritu" })).toBe("Ritu Sharma");
+    expect(recordName(r2, { [r2.key]: "new" })).toBeUndefined();
+    expect(
+      recordName({ ...r2, group: "same", name: "Ritu  Sharma ", candidates: undefined }, {}),
+    ).toBe("Ritu  Sharma");
+    expect(
+      recordName({ ...r3, group: "same", name: "Farah Khan", candidates: undefined }, {}),
+    ).toBeUndefined();
+  });
+  it("changes her other visit today only when the same tick is ticked", () => {
+    const picked = { [r2.key]: "p:ritu" };
+    expect(toSave(rows, picked, new Set())).toEqual([]);
+    expect(saveLabel(rows, picked, new Set())).toBe("Add 0 visits");
+    const out = toSave(rows, picked, new Set([r2.key]));
+    expect(out.map((r) => [r.key, r.who, r.change])).toEqual([[r2.key, "p:ritu", true]]);
+    expect(saveLabel(rows, picked, new Set([r2.key]))).toBe("Change 1 visit");
+  });
+  it("adds her as new when Neha says she is new", () => {
+    expect(toSave(rows, { [r2.key]: "new" }, new Set()).map((r) => r.who)).toEqual(["new"]);
+    expect(saveLabel(rows, { [r2.key]: "new" }, new Set())).toBe("Add 1 visit");
+  });
+  it("sends nothing for a pick that is already on the board or can't be added", () => {
+    expect(toSave(rows, { [r3.key]: "p:farah" }, new Set([r3.key]))).toEqual([]);
+    expect(toSave(rows, { [r3.key]: "v:day-x" }, new Set())).toEqual([]);
+    expect(toSave(rows, { [r3.key]: "new" }, new Set())).toEqual([]);
   });
 });

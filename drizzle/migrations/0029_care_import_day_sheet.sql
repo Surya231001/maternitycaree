@@ -1,7 +1,8 @@
 -- Import today's visit sheet, so no visit is typed twice. Only the care coordinator imports.
 -- The page reads the file; this matches each row to a mother, sorts it, and saves it. `src/domain/day-import.ts` holds the page's half.
 
--- The phone from the sheet, for matching a mother who is not registered. Only the coordinator receives it.
+-- The phone from the sheet, for matching and for Neha's call. Only the coordinator receives it.
+-- A mother with no record is saved as phone only: she has no app, so Neha calls her.
 alter table public.cc_day_visits add column phone text;
 -- Each saved row's key (the file's id and its line), so a part sent twice adds nothing twice. A reset takes the keys with the visits.
 create table public.cc_day_imports (
@@ -26,11 +27,39 @@ create function public.cc_norm_name(p text) returns text language sql immutable 
  select lower(btrim(regexp_replace(translate(coalesce(p,''),'’‘`',''''''''),'\s+',' ','g'))) $$;
 revoke all on function public.cc_norm_phone(text), public.cc_norm_name(text) from public,anon,authenticated;
 
--- Where one row of the sheet goes. Match by phone, then by name; more than one mother means Neha picks. Never guesses.
--- Groups: new, same (already on the board), different (time or doctor), pick, cannot (only: bad time, unknown doctor, time taken).
+-- Where a row goes once Neha knows who she is: 'new', or one mother ('p:<record>' or 'v:<visit of a mother with no record>').
+-- Groups: new, same (already on the board), different (time or doctor), cannot (time taken).
+create function public.cc_day_import_place(p_sid uuid, r jsonb, p_who text) returns jsonb language plpgsql stable security definer set search_path=public as $$
+declare v_time time := (r->>'time')::time; v_doc text := r->>'doctor_id'; v public.cc_day_visits; v_pid text; v_name text;
+begin
+ if p_who like 'p:%' then
+  v_pid := substr(p_who,3);
+  select p.full_name into v_name from public.cc_profiles p where p.sandbox_id=p_sid and p.id=v_pid;
+  select * into v from public.cc_day_visits x where x.sandbox_id=p_sid and x.patient_id=v_pid order by x.at_time limit 1;
+ elsif p_who like 'v:%' then
+  select * into v from public.cc_day_visits x where x.sandbox_id=p_sid and x.id=substr(p_who,3) and x.patient_id is null;
+  v_name := v.name;
+ end if;
+ if v.id is null then
+  if public.cc_day_taken(p_sid,v_doc,v_time,null) then return jsonb_build_object('group','cannot','reason','That time is taken'); end if;
+  return jsonb_build_object('group','new','patient_id',v_pid,'name',v_name);
+ end if;
+ if v.doctor_id=v_doc and v.at_time=v_time then
+  return jsonb_build_object('group','same','patient_id',v.patient_id,'name',v_name,'visit',jsonb_build_object('id',v.id,'doctor_id',v.doctor_id,'time',to_char(v.at_time,'HH24:MI'))); end if;
+ if public.cc_day_taken(p_sid,v_doc,v_time,v.id) then return jsonb_build_object('group','cannot','reason','That time is taken'); end if;
+ -- Her visit is being sorted out on the board, or she is here: show the difference, but the import doesn't change it.
+ return jsonb_build_object('group','different','patient_id',v.patient_id,'name',v_name,
+  'visit',jsonb_build_object('id',v.id,'doctor_id',v.doctor_id,'time',to_char(v.at_time,'HH24:MI')),
+  'locked',case when v.state='arrived' then 'She is here already' when v.state not in ('booked','moved') then 'Her visit today is being changed. Sort it out in Visits to sort out.' end);
+end $$;
+revoke all on function public.cc_day_import_place(uuid,jsonb,text) from public,anon,authenticated;
+
+-- Where one row of the sheet goes. Never guesses: she is matched by herself only when the name matches and the phones are
+-- the same or one is missing; exactly one such mother is her. Otherwise Neha picks: the same phone with another name,
+-- the same name with another known phone, or two mothers who both match. Groups: new, same, different, pick, cannot (only: bad time, unknown doctor, time taken).
 create function public.cc_day_import_row(p_sid uuid, r jsonb) returns jsonb language plpgsql stable security definer set search_path=public as $$
 declare v_time time; v_doc text := r->>'doctor_id'; v_phone text := public.cc_norm_phone(r->>'phone'); v_name text := public.cc_norm_name(r->>'name');
- c jsonb; v public.cc_day_visits; v_who text := r->>'who'; v_pid text;
+ v_batch text := split_part(r->>'key',':',1); c jsonb; v_who text := r->>'who'; e jsonb; out jsonb := '[]';
 begin
  if coalesce(r->>'time','') !~ '^\d{2}:\d{2}$' then return jsonb_build_object('group','cannot','reason','Time must be between 9:00 and 4:30, on the hour or half hour'); end if;
  v_time := (r->>'time')::time;
@@ -39,51 +68,48 @@ begin
  if not exists(select 1 from public.cc_day_status d where d.sandbox_id=p_sid and d.id=v_doc and d.kind='doctor') then
   return jsonb_build_object('group','cannot','reason','Unknown doctor'); end if;
  if v_name='' then return jsonb_build_object('group','cannot','reason','No mother’s name'); end if;
- -- Every mother this row could be: registered mothers, and today's visits of mothers who are not registered.
+ -- Every mother this row could be, by phone or by name: registered mothers, and today's visits of mothers with no record.
  with m as (
-  select 'p:'||p.id who,p.id patient_id,p.full_name name,1 by_phone from public.cc_profiles p join public.cc_user_roles u on u.sandbox_id=p.sandbox_id and u.profile_id=p.id and u.role='patient'
-   where p.sandbox_id=p_sid and v_phone is not null and public.cc_norm_phone(p.phone)=v_phone
-  union all select 'v:'||x.id,null,x.name,1 from public.cc_day_visits x where x.sandbox_id=p_sid and x.patient_id is null and v_phone is not null and public.cc_norm_phone(x.phone)=v_phone
-  union all select 'p:'||p.id,p.id,p.full_name,0 from public.cc_profiles p join public.cc_user_roles u on u.sandbox_id=p.sandbox_id and u.profile_id=p.id and u.role='patient'
-   where p.sandbox_id=p_sid and public.cc_norm_name(p.full_name)=v_name
-  union all select 'v:'||x.id,null,x.name,0 from public.cc_day_visits x where x.sandbox_id=p_sid and x.patient_id is null and public.cc_norm_name(x.name)=v_name)
- select coalesce(jsonb_agg(distinct jsonb_build_object('who',who,'patient_id',patient_id,'name',name)),'[]'::jsonb) into c
-  from m where by_phone=(select max(by_phone) from m);
- if v_who is not null and v_who<>'new' and not exists(select 1 from jsonb_array_elements(c) e where e->>'who'=v_who) then raise exception 'Pick one of the mothers shown'; end if;
- if jsonb_array_length(c)>1 and v_who is null then return jsonb_build_object('group','pick','candidates',c); end if;
- if v_who='new' or jsonb_array_length(c)=0 then
-  if public.cc_day_taken(p_sid,v_doc,v_time,null) then return jsonb_build_object('group','cannot','reason','That time is taken'); end if;
-  return jsonb_build_object('group','new','patient_id',null);
+  select 'p:'||p.id who,p.id patient_id,p.full_name name,public.cc_norm_phone(p.phone) phone,null::text visit_id
+   from public.cc_profiles p join public.cc_user_roles u on u.sandbox_id=p.sandbox_id and u.profile_id=p.id and u.role='patient'
+   where p.sandbox_id=p_sid and ((v_phone is not null and public.cc_norm_phone(p.phone)=v_phone) or public.cc_norm_name(p.full_name)=v_name)
+  union all select 'v:'||x.id,null,x.name,public.cc_norm_phone(x.phone),x.id from public.cc_day_visits x
+   where x.sandbox_id=p_sid and x.patient_id is null and ((v_phone is not null and public.cc_norm_phone(x.phone)=v_phone) or public.cc_norm_name(x.name)=v_name)),
+ k as (select m.*, public.cc_norm_name(name)=v_name name_same, coalesce(phone=v_phone,false) phone_same, (phone is null or v_phone is null) phone_missing from m),
+ s as (select k.*, name_same and (phone_same or phone_missing) sure from k)
+ -- A mother added earlier from this same sheet counts only if she is surely the same: the page already lets two names share a phone.
+ select coalesce(jsonb_agg(jsonb_build_object('who',who,'patient_id',patient_id,'name',name,'sure',sure,
+   'why',case when sure then 'both' when name_same then 'name' else 'phone' end) order by name,who),'[]'::jsonb) into c
+  from s where sure or visit_id is null or visit_id not like 'import-'||v_batch||'-%';
+ if v_who is not null then
+  if v_who<>'new' and not exists(select 1 from jsonb_array_elements(c) x where x->>'who'=v_who) then raise exception 'Pick one of the mothers shown'; end if;
+  return public.cc_day_import_place(p_sid,r,v_who);
  end if;
- v_who := coalesce(v_who,c->0->>'who');
- if v_who like 'p:%' then
-  v_pid := substr(v_who,3);
-  select * into v from public.cc_day_visits x where x.sandbox_id=p_sid and x.patient_id=v_pid order by x.at_time limit 1;
- else
-  select * into v from public.cc_day_visits x where x.sandbox_id=p_sid and x.id=substr(v_who,3);
- end if;
- if v.id is null then
-  if public.cc_day_taken(p_sid,v_doc,v_time,null) then return jsonb_build_object('group','cannot','reason','That time is taken'); end if;
-  return jsonb_build_object('group','new','patient_id',v_pid);
- end if;
- if v.doctor_id=v_doc and v.at_time=v_time then return jsonb_build_object('group','same','patient_id',v.patient_id,'visit',jsonb_build_object('id',v.id,'doctor_id',v.doctor_id,'time',to_char(v.at_time,'HH24:MI'))); end if;
- if public.cc_day_taken(p_sid,v_doc,v_time,v.id) then return jsonb_build_object('group','cannot','reason','That time is taken'); end if;
- -- Her visit is being sorted out on the board, or she is here: show the difference, but the import doesn't change it.
- return jsonb_build_object('group','different','patient_id',v.patient_id,
-  'visit',jsonb_build_object('id',v.id,'doctor_id',v.doctor_id,'time',to_char(v.at_time,'HH24:MI')),
-  'locked',case when v.state='arrived' then 'She is here already' when v.state not in ('booked','moved') then 'Her visit today is being changed. Sort it out in Visits to sort out.' end);
+ if jsonb_array_length(c)=0 then return public.cc_day_import_place(p_sid,r,'new'); end if;
+ -- Exactly one mother with this name and phone is her, even if others share the phone or the name.
+ if (select count(*) from jsonb_array_elements(c) x where (x->>'sure')::boolean)=1 then
+  return public.cc_day_import_place(p_sid,r,(select x->>'who' from jsonb_array_elements(c) x where (x->>'sure')::boolean)); end if;
+ -- Neha picks. For each mother, and for "she is new", what saving would do.
+ for e in select value from jsonb_array_elements(c) loop
+  out := out || jsonb_build_array((e - 'sure') || jsonb_build_object('place',public.cc_day_import_place(p_sid,r,e->>'who')));
+ end loop;
+ return jsonb_build_object('group','pick','candidates',out,'if_new',public.cc_day_import_place(p_sid,r,'new'));
 end $$;
 revoke all on function public.cc_day_import_row(uuid,jsonb) from public,anon,authenticated;
 
 -- Check (nothing saved) or save. Rows are checked one after another, so two rows for one mother never make two visits.
 create function public.cc_day_import(p_sid uuid, p_pid text, p_rows jsonb, p_save boolean) returns jsonb language plpgsql security definer set search_path=public as $$
-declare r jsonb; g jsonb; out jsonb := '[]'; n_add int := 0; n_change int := 0; n_skip int := 0; n_refuse int := 0; v_id text;
+declare r jsonb; g jsonb; out jsonb := '[]'; n_add int := 0; n_change int := 0; n_skip int := 0; n_refuse int := 0; v_id text; v_was boolean;
 begin
  if jsonb_typeof(p_rows) is distinct from 'array' or jsonb_array_length(p_rows) not between 1 and 80 then raise exception 'Send 1 to 80 rows at a time'; end if;
  for r in select value from jsonb_array_elements(p_rows) loop
   if coalesce(r->>'key','') !~ '^[0-9a-f-]{36}:\d{1,4}$' then raise exception 'Bad row key'; end if;
   if char_length(coalesce(r->>'name',''))>80 or char_length(coalesce(r->>'kind',''))>60 or char_length(coalesce(r->>'phone',''))>20 then raise exception 'Text is too long'; end if;
-  if p_save and exists(select 1 from public.cc_day_imports i where i.sandbox_id=p_sid and i.key=r->>'key') then n_skip := n_skip+1; continue; end if;
+  -- Sent again after its answer was lost: count what this row saved the first time, so the total is right.
+  if p_save then
+   select i.changed into v_was from public.cc_day_imports i where i.sandbox_id=p_sid and i.key=r->>'key';
+   if found then if v_was then n_change := n_change+1; else n_add := n_add+1; end if; continue; end if;
+  end if;
   g := public.cc_day_import_row(p_sid,r);
   if not p_save then out := out || jsonb_build_array(g || jsonb_build_object('key',r->>'key')); continue; end if;
   if g->>'group'='pick' then raise exception 'Pick the mother for line %',split_part(r->>'key',':',2); end if;
@@ -91,7 +117,7 @@ begin
   elsif g->>'group'='new' then
    v_id := 'import-'||replace(r->>'key',':','-');
    insert into public.cc_day_visits(sandbox_id,id,patient_id,name,phone_only,kind,doctor_id,at_time,state,first_time,handled_by,updated_at,phone)
-    select p_sid,v_id,g->>'patient_id',coalesce(p.full_name,btrim(r->>'name')),coalesce(not p.has_smartphone,false),coalesce(nullif(btrim(r->>'kind'),''),'Visit'),
+    select p_sid,v_id,g->>'patient_id',coalesce(p.full_name,btrim(r->>'name')),coalesce(not p.has_smartphone,p.id is null),coalesce(nullif(btrim(r->>'kind'),''),'Visit'),
      r->>'doctor_id',(r->>'time')::time,'booked',(r->>'time')::time,p_pid,now(),nullif(btrim(r->>'phone'),'')
     from (select 1) one left join public.cc_profiles p on p.sandbox_id=p_sid and p.id=g->>'patient_id';
    insert into public.cc_day_imports(sandbox_id,key,visit_id,actor_id) values(p_sid,r->>'key',v_id,p_pid);

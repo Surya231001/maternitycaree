@@ -20,6 +20,8 @@ import {
   todayLine,
   stillToDo,
   suggestSlots,
+  dayTag,
+  callNumber,
 } from "@/domain/ops";
 
 const status = (id: string, kind: "clinic" | "doctor", state: string, more = {}) => ({
@@ -326,5 +328,24 @@ describe("results", () => {
   it("lists the days a visit can move to, without Sundays, and none when a doctor must decide", () => {
     expect(laterDays("2026-12-25", "2026-12-28")).toEqual(["2026-12-26", "2026-12-28"]);
     expect(laterDays("2026-12-25", null)).toEqual([]);
+  });
+});
+
+describe("a mother with no record, and the number Neha calls", () => {
+  it("labels a visit with no record Not registered, even with no smartphone", () => {
+    expect(dayTag(visit("kamala", "doc-kiran", "14:00", { phone_only: true }))).toBe(
+      "Not registered",
+    );
+    expect(
+      dayTag(visit("sunita", "doc-latha", "10:00", { patient_id: "sunita", phone_only: true })),
+    ).toBe("No smartphone");
+    expect(dayTag(visit("ritu", "doc-meera", "11:30", { patient_id: "ritu" }))).toBeUndefined();
+  });
+  it("gives the number only when one was saved", () => {
+    expect(callNumber(visit("kamala", "doc-kiran", "14:00", { phone: "90000 00004" }))).toBe(
+      "Her number: 90000 00004.",
+    );
+    expect(callNumber(visit("ritu", "doc-meera", "11:30"))).toBe("");
+    expect(callNumber(visit("ritu", "doc-meera", "11:30", { phone: "  " }))).toBe("");
   });
 });

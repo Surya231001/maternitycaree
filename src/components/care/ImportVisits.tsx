@@ -3,9 +3,13 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { clock } from "@/domain/ops";
 import {
   addCount,
+  candidateLabel,
   checkRows,
   needsPick,
+  pickQuestion,
+  placeOf,
   preview,
+  recordName,
   readCsv,
   readXlsx,
   saveLabel,
@@ -13,6 +17,7 @@ import {
   toParts,
   toRows,
   toSave,
+  type Place,
   type PreviewRow,
   type ServerRow,
 } from "@/domain/day-import";
@@ -282,6 +287,41 @@ function Preview({
   const n = addCount(rows, picks, ticks);
   const when = (r: PreviewRow) =>
     r.send ? `${clock(r.send.time)}, ${doctor(r.send.doctor_id)}` : "";
+  /** Old and new times, and the one tick that changes her visit. */
+  const difference = (r: PreviewRow, place: Place, name: string) =>
+    place.visit &&
+    r.send && (
+      <div className="mt-1 grid gap-1">
+        <p>{`Now ${clock(place.visit.time)}, ${doctor(place.visit.doctor_id)}`}</p>
+        <p>{`Sheet ${when(r)}`}</p>
+        {place.locked ? (
+          <p className="text-muted-foreground">{place.locked}</p>
+        ) : (
+          <>
+            <label className="flex min-h-11 items-center gap-2">
+              <input
+                type="checkbox"
+                checked={ticks.has(r.key)}
+                onChange={(e) => onTick(r.key, e.target.checked)}
+              />
+              {`Change ${name}’s visit to ${clock(r.send.time)}`}
+            </label>
+            <p className="text-muted-foreground">Tick only if she has agreed to the new time.</p>
+          </>
+        )}
+      </div>
+    );
+  /** After a pick: what saving will do for the mother Neha chose. */
+  const picked = (r: PreviewRow) => {
+    const place = placeOf(r, picks);
+    if (!place) return null;
+    const name = r.candidates?.find((c) => c.who === picks[r.key])?.name ?? r.row.name;
+    if (place.group === "different") return difference(r, place, name);
+    if (place.group === "same" && place.visit)
+      return <p className="mt-1">{`Already on the board at ${clock(place.visit.time)}.`}</p>;
+    if (place.group === "cannot") return <p className="mt-1">{`Can’t add: ${place.reason}`}</p>;
+    return null;
+  };
   return (
     <div className="grid gap-5">
       {groups.map(({ title, list }) => (
@@ -298,6 +338,9 @@ function Preview({
                     {r.send && r.group !== "different" && <span>{when(r)}</span>}
                     {r.group === "new" && !r.patient_id && <Pill tone="quiet">Not registered</Pill>}
                   </p>
+                  {recordName(r, picks) && (
+                    <p className="text-muted-foreground">{`On record as ${recordName(r, picks)}`}</p>
+                  )}
                   {r.group === "cannot" && (
                     <p className="mt-1">
                       Line {r.row.line}: {r.reason}
@@ -305,13 +348,11 @@ function Preview({
                   )}
                   {r.group === "pick" && (
                     <fieldset className="mt-2 grid gap-1">
-                      <legend>{`Two mothers could be ${r.row.name}. Pick one.`}</legend>
+                      <legend>{pickQuestion(r)}</legend>
                       {[
                         ...(r.candidates ?? []).map((c) => ({
                           who: c.who,
-                          label: c.patient_id
-                            ? `${c.name}, registered`
-                            : `${c.name}, on today’s board`,
+                          label: candidateLabel(c),
                         })),
                         { who: "new", label: "None of these, she is new" },
                       ].map((o) => (
@@ -327,29 +368,8 @@ function Preview({
                       ))}
                     </fieldset>
                   )}
-                  {r.group === "different" && r.visit && r.send && (
-                    <div className="mt-1 grid gap-1">
-                      <p>{`Now ${clock(r.visit.time)}, ${doctor(r.visit.doctor_id)}`}</p>
-                      <p>{`Sheet ${when(r)}`}</p>
-                      {r.locked ? (
-                        <p className="text-muted-foreground">{r.locked}</p>
-                      ) : (
-                        <>
-                          <label className="flex min-h-11 items-center gap-2">
-                            <input
-                              type="checkbox"
-                              checked={ticks.has(r.key)}
-                              onChange={(e) => onTick(r.key, e.target.checked)}
-                            />
-                            {`Change ${r.row.name}’s visit to ${clock(r.send.time)}`}
-                          </label>
-                          <p className="text-muted-foreground">
-                            Tick only if she has agreed to the new time.
-                          </p>
-                        </>
-                      )}
-                    </div>
-                  )}
+                  {r.group === "pick" && picked(r)}
+                  {r.group === "different" && difference(r, r as Place, r.row.name)}
                 </li>
               ))}
             </ul>

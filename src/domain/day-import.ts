@@ -28,6 +28,8 @@ export const BAD_TIME = "Time must be between 9:00 and 4:30, on the hour or half
 export const TWICE = "She is twice in this sheet";
 export const NO_NAME = "No mother’s name";
 export const noDoctor = (name: string) => `No doctor called ${name} today`;
+/** Two rows can't both have one doctor at one time. The first keeps it. */
+export const SAME_SLOT = (line: number) => `Same doctor and time as line ${line}`;
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const inClinic = (h: number, m: number): string | undefined => {
@@ -158,10 +160,14 @@ export const checkRows = (day: Day, rows: SheetRow[]): { wrongDate?: string; row
   const dated = rows.find((r) => r.date !== undefined && parseDate(r.date) !== day.date);
   const doctors = day.status.filter((s) => s.kind === "doctor");
   const seen = new Set<string>();
+  const slots = new Map<string, number>();
   const checked = rows.map((row): Checked => {
     const time = parseTime(row.time);
     const doctor_id = doctors.find((d) => doctorName(d.name) === doctorName(row.doctor))?.id;
-    const who = normalPhone(row.phone) || `name:${normalName(row.name)}`;
+    // Two mothers may share one phone: only the same name and the same phone is the same mother.
+    const who = `${normalName(row.name)}|${normalPhone(row.phone)}`;
+    const slot = `${doctor_id}|${time}`;
+    const first = slots.get(slot);
     const problem = !row.name.trim()
       ? NO_NAME
       : !time
@@ -170,8 +176,13 @@ export const checkRows = (day: Day, rows: SheetRow[]): { wrongDate?: string; row
           ? noDoctor(row.doctor)
           : seen.has(who)
             ? TWICE
-            : undefined;
-    if (!problem) seen.add(who);
+            : first !== undefined
+              ? SAME_SLOT(first)
+              : undefined;
+    if (!problem) {
+      seen.add(who);
+      slots.set(slot, row.line);
+    }
     return { row, time, doctor_id, problem };
   });
   return {
@@ -212,14 +223,30 @@ export type ImportRow = {
   change?: boolean;
 };
 export type Group = "new" | "same" | "different" | "pick" | "cannot";
-export type ServerRow = {
-  key: string;
-  group: Group;
+/** What saving would do once she is known: add her, nothing (on the board already), change her visit, or refuse. */
+export type Place = {
+  group: Exclude<Group, "pick">;
   reason?: string | undefined;
   locked?: string | null | undefined;
   patient_id?: string | null | undefined;
+  /** Her name on record, when she has one. */
+  name?: string | null | undefined;
   visit?: { id: string; doctor_id: string; time: string } | undefined;
-  candidates?: { who: string; patient_id: string | null; name: string }[] | undefined;
+};
+/** A mother the row could be. `why`: the same phone with another name, the same name with another phone, or both. */
+export type Candidate = {
+  who: string;
+  patient_id: string | null;
+  name: string;
+  why?: "phone" | "name" | "both" | undefined;
+  place?: Place | undefined;
+};
+export type ServerRow = Omit<Place, "group"> & {
+  key: string;
+  group: Group;
+  candidates?: Candidate[] | undefined;
+  /** What "None of these, she is new" would do. */
+  if_new?: Place | undefined;
 };
 export type PreviewRow = ServerRow & { row: SheetRow; send?: ImportRow | undefined };
 
@@ -257,9 +284,17 @@ export const preview = (batch: string, checked: Checked[], server: ServerRow[]):
     return { ...s, row: c.row, send: sent.get(key) };
   });
 };
-const changeable = (r: PreviewRow, ticks: Set<string>) =>
-  r.group === "different" && !r.locked && ticks.has(r.key);
-/** Rows the main button saves: new, picked, and ticked changes. */
+/** Where a row goes now: its own group, or for a pick, what Neha's pick would do. Undefined until she picks. */
+export const placeOf = (r: PreviewRow, picks: Record<string, string>): Place | undefined => {
+  if (r.group !== "pick") return r as Place;
+  const who = picks[r.key];
+  if (!who) return undefined;
+  if (who === "new") return r.if_new ?? { group: "new" };
+  return r.candidates?.find((c) => c.who === who)?.place;
+};
+const changeable = (place: Place | undefined, key: string, ticks: Set<string>) =>
+  place?.group === "different" && !place.locked && ticks.has(key);
+/** Rows the main button saves: new, picked as new or as a mother without a visit, and ticked changes. */
 export const toSave = (
   rows: PreviewRow[],
   picks: Record<string, string>,
@@ -267,12 +302,35 @@ export const toSave = (
 ): ImportRow[] =>
   rows.flatMap((r): ImportRow[] => {
     if (!r.send) return [];
-    if (r.group === "new") return [r.send];
-    const who = picks[r.key];
-    if (r.group === "pick" && who) return [{ ...r.send, who }];
-    if (changeable(r, ticks)) return [{ ...r.send, change: true }];
+    const place = placeOf(r, picks);
+    const pick = r.group === "pick" ? { who: picks[r.key]! } : {};
+    if (place?.group === "new") return [{ ...r.send, ...pick }];
+    if (changeable(place, r.key, ticks)) return [{ ...r.send, ...pick, change: true }];
     return [];
   });
+/** The question above the choices: one mother is not "two mothers". */
+export const pickQuestion = (r: PreviewRow): string => {
+  const n = r.candidates?.length ?? 0;
+  return n <= 1
+    ? `${r.row.name} could be a mother already on record. Pick one.`
+    : `${n === 2 ? "Two" : n} mothers could be ${r.row.name}. Pick one.`;
+};
+export const candidateLabel = (c: Candidate): string =>
+  `${c.name}, ${c.patient_id ? "registered" : "on today’s board"}${
+    c.why === "phone"
+      ? " · same phone, different name"
+      : c.why === "name"
+        ? " · same name, different phone"
+        : ""
+  }`;
+/** The mother's name on record, when it isn't written the same way in the sheet. */
+export const recordName = (r: PreviewRow, picks: Record<string, string>): string | undefined => {
+  const name =
+    r.group === "pick"
+      ? r.candidates?.find((c) => c.who === picks[r.key])?.name
+      : placeOf(r, picks)?.name;
+  return name && name.trim() !== r.row.name.trim() ? name.trim() : undefined;
+};
 export const addCount = (rows: PreviewRow[], picks: Record<string, string>, ticks: Set<string>) =>
   toSave(rows, picks, ticks).length;
 /** The main button: "Add 3 visits", "Add 3 visits, change 1", or "Change 1 visit". */

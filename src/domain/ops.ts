@@ -358,3 +358,10 @@ export const rupees = (n: number): string =>
     : n >= 100_000
       ? `₹${Number((n / 100_000).toFixed(1))} lakh`
       : `₹${n.toLocaleString("en-IN")}`;
+
+/** The label beside her name: a mother with no record is "Not registered", whatever phone she has. */
+export const dayTag = (v: DayVisit): "Not registered" | "No smartphone" | undefined =>
+  !v.patient_id ? "Not registered" : v.phone_only ? "No smartphone" : undefined;
+/** The number saved with her visit, for Neha's call. Only the care coordinator's screen receives it. */
+export const callNumber = (v: DayVisit): string =>
+  v.phone?.trim() ? `Her number: ${v.phone.trim()}.` : "";

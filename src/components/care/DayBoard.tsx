@@ -27,6 +27,8 @@ import {
   visitProblem,
   type Language,
   type Slot,
+  callNumber,
+  dayTag,
 } from "@/domain/ops";
 import { allVisits, formatDay, formatTime, visitDay } from "@/domain/care-view";
 import { AT, useStory } from "@/lib/story";
@@ -382,7 +384,7 @@ export function VisitsToSort() {
   /** The care team is not medical: anything unusual goes to a doctor, and nobody guesses. */
   const settle = (v: DayVisit, why: string): ActionSpec => ({
     title: v.state === "offered" ? `${v.name}’s answer` : `Call ${v.name}`,
-    description: "Ask this first, on every call.",
+    description: [callNumber(v), "Ask this first, on every call."].filter(Boolean).join(" "),
     script,
     submit: "Save",
     fields: [
@@ -478,10 +480,14 @@ export function VisitsToSort() {
   };
   const tell = (v: DayVisit): ActionSpec => ({
     title: `Call ${v.name}`,
-    description:
+    description: [
+      callNumber(v),
       v.state === "can_wait"
         ? `Tell her the new day is ${formatDay(v.later_on ?? "")}. If she has a warning sign now, ask her to come in instead.`
         : `${v.state === "come_now" ? "Ask her to come in now." : `${send}${checks}`} If she can’t travel or is very unwell, tell her to call 112.`,
+    ]
+      .filter(Boolean)
+      .join(" "),
     ...(v.state === "can_wait" ? { script } : {}),
     submit: "Save",
     fields: [
@@ -594,7 +600,7 @@ export function VisitsToSort() {
                     <h3 className="font-sans text-lg font-semibold">
                       {clock(v.time)}, {v.name}
                     </h3>
-                    {v.phone_only && <Pill tone="quiet">No smartphone</Pill>}
+                    {dayTag(v) && <Pill tone="quiet">{dayTag(v)}</Pill>}
                     {v.see_today && <Pill tone="coral">See today</Pill>}
                   </div>
                   <p className="text-muted-foreground">

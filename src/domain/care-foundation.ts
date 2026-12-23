@@ -145,6 +145,15 @@ const daySchema = z.object({
     .nullable()
     .default(null),
 });
+/** Where one row of an imported sheet goes once the mother is known. */
+const importPlace = z.object({
+  group: z.enum(["new", "same", "different", "cannot"]),
+  reason: z.string().optional(),
+  locked: text.optional(),
+  patient_id: text.optional(),
+  name: text.optional(),
+  visit: z.object({ id: z.string(), doctor_id: z.string(), time: z.string() }).optional(),
+});
 const staySchema = z.object({
   patient_id: z.string(),
   name: z.string(),
@@ -191,16 +200,23 @@ export const careSpaceSchema = z.object({
   import: z
     .object({
       rows: z.array(
-        z.object({
+        importPlace.extend({
           key: z.string(),
           group: z.enum(["new", "same", "different", "pick", "cannot"]),
-          reason: z.string().optional(),
-          locked: text.optional(),
-          patient_id: text.optional(),
-          visit: z.object({ id: z.string(), doctor_id: z.string(), time: z.string() }).optional(),
+          // A mother the row could be, why, and what saving would do if Neha picks her.
           candidates: z
-            .array(z.object({ who: z.string(), patient_id: text, name: z.string() }))
+            .array(
+              z.object({
+                who: z.string(),
+                patient_id: text,
+                name: z.string(),
+                why: z.enum(["phone", "name", "both"]).optional(),
+                place: importPlace.optional(),
+              }),
+            )
             .optional(),
+          /** What "None of these, she is new" would do. */
+          if_new: importPlace.optional(),
         }),
       ),
     })

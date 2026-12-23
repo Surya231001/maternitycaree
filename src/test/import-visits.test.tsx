@@ -79,17 +79,36 @@ const groupFor = (name: string) =>
     "Farah Khan": {
       group: "pick",
       candidates: [
-        { who: "p:farah", patient_id: "farah", name: "Farah Khan" },
-        { who: "p:farah2", patient_id: "farah2", name: "Farah Khan" },
+        { who: "p:farah", patient_id: "farah", name: "Farah Khan", place: { group: "new" } },
+        { who: "p:farah2", patient_id: "farah2", name: "Farah Khan", place: { group: "new" } },
       ],
     },
-    "Ritu Sharma": { group: "same", patient_id: "ritu" },
+    "Ritu Sharma": { group: "same", patient_id: "ritu", name: "Ritu Sharma" },
+    "R. Sharma": {
+      group: "pick",
+      candidates: [
+        {
+          who: "p:ritu",
+          patient_id: "ritu",
+          name: "Ritu Sharma",
+          why: "phone",
+          place: {
+            group: "different",
+            name: "Ritu Sharma",
+            visit: { id: "day-ritu", doctor_id: "doc-meera", time: "11:30" },
+          },
+        },
+      ],
+      if_new: { group: "new" },
+    },
+    "Meena  rai": { group: "same", patient_id: "meena", name: "Meena Rai" },
     "Pooja Hegde": {
       group: "different",
       visit: { id: "day-pooja", doctor_id: "doc-meera", time: "12:00" },
     },
   })[name] ?? { group: "new", patient_id: null };
-const setup = (role = "coordinator") => {
+const setup = (role = "coordinator", lost = 0) => {
+  let failures = lost;
   const sent: CareWrite[] = [];
   const change = vi.fn(async (input: CareWrite) => {
     sent.push(input);
@@ -97,6 +116,11 @@ const setup = (role = "coordinator") => {
       return space(role, {
         import: { rows: input.rows.map((r) => ({ key: r.key, ...groupFor(r.name) })) },
       });
+    if (input.action === "day_import" && failures > 0) {
+      // Saved, but the answer never arrived.
+      failures--;
+      throw new Error("lost");
+    }
     if (input.action === "day_import")
       return space(role, {
         imported: {
@@ -211,5 +235,60 @@ describe("Import today's visits", () => {
   it("is only for the care coordinator", () => {
     setup("admin");
     expect(screen.queryByRole("button", { name: "Import today’s visits" })).toBeNull();
+  });
+  it("asks about one mother without saying two, and shows the name on record", async () => {
+    setup();
+    upload(
+      "Time,Mother,Phone,Visit type,Doctor\n2:30 PM,R. Sharma,90000 00002,Follow-up visit,Dr. Meera Iyer\n9:30 AM,Meena  rai,,Routine visit,Dr. Kiran Shetty",
+    );
+    await screen.findByRole("heading", { name: "New · 1" });
+    expect(
+      screen.getByText("R. Sharma could be a mother already on record. Pick one."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Two mothers/)).toBeNull();
+    expect(
+      screen.getByRole("radio", { name: "Ritu Sharma, registered · same phone, different name" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("On record as Meena Rai")).toBeInTheDocument();
+  });
+  it("shows old and new times when the mother Neha picks has another visit today", async () => {
+    const { sent } = setup();
+    upload(
+      "Time,Mother,Phone,Visit type,Doctor\n2:30 PM,R. Sharma,90000 00002,Follow-up visit,Dr. Meera Iyer",
+    );
+    await screen.findByRole("heading", { name: "New · 1" });
+    fireEvent.click(screen.getByRole("radio", { name: /^Ritu Sharma, registered/ }));
+    expect(screen.getByText("On record as Ritu Sharma")).toBeInTheDocument();
+    expect(screen.getByText("Now 11:30 am, Dr. Meera Iyer")).toBeInTheDocument();
+    expect(screen.getByText("Sheet 2:30 pm, Dr. Meera Iyer")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add 0 visits" })).toBeDisabled();
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Change Ritu Sharma’s visit to 2:30 pm" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Change 1 visit" }));
+    expect(await screen.findByText("Added 0 visits. Changed 1.")).toBeInTheDocument();
+    const saved = sent.find((s) => s.action === "day_import");
+    expect(saved?.action === "day_import" && saved.rows[0]).toMatchObject({
+      who: "p:ritu",
+      change: true,
+    });
+  });
+  it("puts a second row for the same doctor and time in Can't add", async () => {
+    setup();
+    upload(
+      "Time,Mother,Phone,Visit type,Doctor\n9:00 AM,Asha Kale,1,Visit,Dr. Kiran Shetty\n9:00 AM,Usha Nair,2,Visit,Dr. Kiran Shetty",
+    );
+    expect(await screen.findByRole("heading", { name: "Can’t add · 1" })).toBeInTheDocument();
+    expect(screen.getByText("Line 3: Same doctor and time as line 2")).toBeInTheDocument();
+  });
+  it("counts what a part saved when its answer was lost and it was sent again", async () => {
+    setup("coordinator", 1);
+    upload(SHEET);
+    await screen.findByRole("heading", { name: "New · 3" });
+    fireEvent.click(screen.getByRole("radio", { name: "None of these, she is new" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add 3 visits" }));
+    expect(
+      await screen.findByText("Added 3 visits. 1 was already on the board."),
+    ).toBeInTheDocument();
   });
 });
