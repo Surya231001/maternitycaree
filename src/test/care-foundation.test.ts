@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { careSpaceSchema, entryPersona, foundationSummary } from "@/domain/care-foundation";
+import {
+  careSpaceSchema,
+  careWriteSchema,
+  entryPersona,
+  foundationSummary,
+} from "@/domain/care-foundation";
 import counts from "../../db/seed-counts.json";
 const space = (role: string, activeId = "asha") =>
   careSpaceSchema.parse({
@@ -46,5 +51,59 @@ describe("CARE Companion foundation", () => {
     expect(counts.feeding_logs).toBe(0);
     expect(counts.milestone_observations).toBe(0);
     expect(counts.results).toBe(0);
+  });
+});
+
+describe("importing today's visit sheet", () => {
+  const key = "0f8b6a52-3c1e-4f7a-9d2b-5e6f7a8b9c0d:2";
+  const r = {
+    key,
+    time: "09:30",
+    name: "Kamala Shetty",
+    phone: "90000 00004",
+    kind: "30-week visit",
+    doctor_id: "doc-kiran",
+  };
+  it("accepts a check and a save of a few rows", () => {
+    expect(careWriteSchema.safeParse({ action: "day_import_check", rows: [r] }).success).toBe(true);
+    expect(
+      careWriteSchema.safeParse({
+        action: "day_import",
+        rows: [{ ...r, who: "p:ritu", change: true }],
+      }).success,
+    ).toBe(true);
+    expect(
+      careWriteSchema.safeParse({ action: "day_import", rows: [{ ...r, who: "new" }] }).success,
+    ).toBe(true);
+  });
+  it.each([
+    ["no rows", []],
+    [
+      "more than 80 rows",
+      Array.from({ length: 81 }, (_, i) => ({ ...r, key: `${key.slice(0, 36)}:${i}` })),
+    ],
+    ["a time outside the half hours", [{ ...r, time: "08:00" }]],
+    ["a key that is not file id and line", [{ ...r, key: "row-2" }]],
+    ["a pick that is not a mother or new", [{ ...r, who: "everyone" }]],
+    ["a very long name", [{ ...r, name: "x".repeat(81) }]],
+  ])("refuses %s", (_, rows) =>
+    expect(careWriteSchema.safeParse({ action: "day_import", rows }).success).toBe(false),
+  );
+  it("keeps the groups from a check and the counts from a save", () => {
+    const parsed = careSpaceSchema.parse({
+      ...space("coordinator"),
+      import: {
+        rows: [
+          {
+            key,
+            group: "pick",
+            candidates: [{ who: "p:farah", patient_id: "farah", name: "Farah Khan" }],
+          },
+        ],
+      },
+      imported: { added: 2, changed: 1, skipped: 3, refused: 1 },
+    });
+    expect(parsed.import?.rows[0]?.candidates?.[0]?.who).toBe("p:farah");
+    expect(parsed.imported).toEqual({ added: 2, changed: 1, skipped: 3, refused: 1 });
   });
 });

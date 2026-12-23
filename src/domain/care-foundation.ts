@@ -66,6 +66,8 @@ const dayVisitSchema = z.object({
   ]),
   offers: z.array(slotSchema),
   reason: z.string(),
+  /** From an imported sheet. Only the care coordinator receives it. */
+  phone: text.optional(),
   /** Calls to her about this visit that nobody answered. */
   calls: z.number().default(0),
   offered_at: text.optional(),
@@ -185,6 +187,28 @@ export const careSpaceSchema = z.object({
   warning_signs: z.array(row).default([]),
   notifications: z.array(row).default([]),
   templates: z.record(z.object({ title: z.string(), body: z.string() })).default({}),
+  /** After day_import_check: where each row of the sheet goes. Nothing is saved yet. */
+  import: z
+    .object({
+      rows: z.array(
+        z.object({
+          key: z.string(),
+          group: z.enum(["new", "same", "different", "pick", "cannot"]),
+          reason: z.string().optional(),
+          locked: text.optional(),
+          patient_id: text.optional(),
+          visit: z.object({ id: z.string(), doctor_id: z.string(), time: z.string() }).optional(),
+          candidates: z
+            .array(z.object({ who: z.string(), patient_id: text, name: z.string() }))
+            .optional(),
+        }),
+      ),
+    })
+    .optional(),
+  /** After day_import: what this part did. */
+  imported: z
+    .object({ added: z.number(), changed: z.number(), skipped: z.number(), refused: z.number() })
+    .optional(),
   today: z.string().default(""),
   // Symptom list with its fixed rules, held in the page so guidance works without a connection.
   symptoms: z
@@ -254,6 +278,27 @@ const systolic = z.number().int().min(60).max(260);
 const diastolic = z.number().int().min(30).max(160);
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 /** The only changes a patient can make. The acting person always comes from the visitor session. */
+/** One row of today's visit sheet. The time is one of HALF_HOURS in ops.ts: 09:00 to 16:30. */
+const importRows = z
+  .array(
+    z.object({
+      key: z.string().regex(/^[a-f0-9-]{36}:\d{1,4}$/),
+      time: z.string().regex(/^(09|1[0-6]):(00|30)$/),
+      name: z.string().trim().min(1).max(80),
+      phone: z.string().max(20),
+      kind: z.string().max(60),
+      doctor_id: id60,
+      /** Neha's pick when two mothers match: "p:<id>", "v:<visit id>", or "new". */
+      who: z
+        .string()
+        .regex(/^(new|[pv]:[\w-]{1,70})$/)
+        .optional(),
+      /** Ticked: change her visit to the sheet's time and doctor. */
+      change: z.boolean().optional(),
+    }),
+  )
+  .min(1)
+  .max(80);
 export const careWriteSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("request_visit"),
@@ -465,6 +510,9 @@ export const careWriteSchema = z.discriminatedUnion("action", [
     id: id60,
     text: z.string().trim().min(1).max(200),
   }),
+  // Care coordinator: today's visit sheet, checked first, then saved in parts. See src/domain/day-import.ts.
+  z.object({ action: z.literal("day_import_check"), rows: importRows }),
+  z.object({ action: z.literal("day_import"), rows: importRows }),
   z.object({
     action: z.literal("stay_save"),
     patient_id: id60,
