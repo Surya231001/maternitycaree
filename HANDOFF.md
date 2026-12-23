@@ -84,7 +84,8 @@ bunx wrangler pages deploy dist-demo/site --project-name care-companion-demo --b
 
 Here `--branch main` is the Cloudflare production name. It does not touch Git `main`.
 
-4. Open the live site and walk all 8 story steps.
+4. Wait about a minute. A page opened during the changeover can be blank; refresh it.
+5. Open the live site and walk all 8 story steps.
 
 On Windows, run `build.sh` in Git Bash or WSL.
 
@@ -95,11 +96,14 @@ To undo: Cloudflare, Pages, `care-companion-demo`, Deployments, choose the earli
 1. Import the day's visit list from a sheet, so no visit is typed twice.
 2. Patient screens in Hindi, checked by a native speaker.
 3. A screen where the hospital's doctors approve the medical rules. All rules are drafts today.
-4. Real login, consent, backups and a security test. Needed before any real patient.
+4. A list of hospital holidays.
+5. Real login, consent, backups and a security test. Needed before any real patient.
 
 ## Known limits
 
 - Staff pages refresh every 20 seconds, not instantly.
+- There is no list of hospital holidays, so 25 December is offered as a free day.
+- The first opening after a quiet period can take a few seconds.
 - Past results and money figures are made up and labelled so.
 - The database checks (`db/check_*.py`) need a test copy of the database. Don't run them against the live one: they change records.
 - Leftovers to delete only if I say yes: Cloudflare Worker `demo-publish-helper` with its KV store; in Supabase, the schema `publish_relay`, the `http` extension and the edge function `publish-relay`.
