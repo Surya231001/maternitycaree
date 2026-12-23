@@ -199,3 +199,82 @@ export const toParts = <T>(items: T[], max = 7000): T[][] => {
   if (part.length) parts.push(part);
   return parts;
 };
+
+/** What goes to the database for one row. `who` and `change` only when saving. */
+export type ImportRow = {
+  key: string;
+  time: string;
+  name: string;
+  phone: string;
+  kind: string;
+  doctor_id: string;
+  who?: string;
+  change?: boolean;
+};
+export type Group = "new" | "same" | "different" | "pick" | "cannot";
+export type ServerRow = {
+  key: string;
+  group: Group;
+  reason?: string | undefined;
+  locked?: string | null | undefined;
+  patient_id?: string | null | undefined;
+  visit?: { id: string; doctor_id: string; time: string } | undefined;
+  candidates?: { who: string; patient_id: string | null; name: string }[] | undefined;
+};
+export type PreviewRow = ServerRow & { row: SheetRow; send?: ImportRow | undefined };
+
+const keyOf = (batch: string, line: number) => `${batch}:${line}`;
+/** The rows the page could read, ready for the database to match. */
+export const toCheck = (batch: string, checked: Checked[]): ImportRow[] =>
+  checked.flatMap((c) =>
+    c.problem || !c.time || !c.doctor_id
+      ? []
+      : [
+          {
+            key: keyOf(batch, c.row.line),
+            time: c.time,
+            name: c.row.name.trim(),
+            phone: c.row.phone,
+            kind: c.row.kind,
+            doctor_id: c.doctor_id,
+          },
+        ],
+  );
+/** Every row of the sheet, in sheet order, with where it goes. */
+export const preview = (batch: string, checked: Checked[], server: ServerRow[]): PreviewRow[] => {
+  const sent = new Map(toCheck(batch, checked).map((r) => [r.key, r]));
+  const found = new Map(server.map((s) => [s.key, s]));
+  return checked.map((c): PreviewRow => {
+    const key = keyOf(batch, c.row.line);
+    const s = found.get(key);
+    if (c.problem || !s)
+      return {
+        key,
+        group: "cannot",
+        reason: c.problem ?? "Not checked. Please try again.",
+        row: c.row,
+      };
+    return { ...s, row: c.row, send: sent.get(key) };
+  });
+};
+const changeable = (r: PreviewRow, ticks: Set<string>) =>
+  r.group === "different" && !r.locked && ticks.has(r.key);
+/** Rows the main button saves: new, picked, and ticked changes. */
+export const toSave = (
+  rows: PreviewRow[],
+  picks: Record<string, string>,
+  ticks: Set<string>,
+): ImportRow[] =>
+  rows.flatMap((r): ImportRow[] => {
+    if (!r.send) return [];
+    if (r.group === "new") return [r.send];
+    const who = picks[r.key];
+    if (r.group === "pick" && who) return [{ ...r.send, who }];
+    if (changeable(r, ticks)) return [{ ...r.send, change: true }];
+    return [];
+  });
+export const addCount = (rows: PreviewRow[], picks: Record<string, string>, ticks: Set<string>) =>
+  toSave(rows, picks, ticks).length;
+/** A mother who could be two people must be picked before anything is saved. */
+export const needsPick = (rows: PreviewRow[], picks: Record<string, string>) =>
+  rows.some((r) => r.group === "pick" && !picks[r.key]);

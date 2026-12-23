@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Day } from "@/domain/care-foundation";
 import {
+  addCount,
   checkRows,
+  needsPick,
+  preview,
+  toCheck,
+  toSave,
   normalName,
   normalPhone,
   parseDate,
@@ -213,4 +218,78 @@ describe("toParts: every request stays under the worker's limit", () => {
     expect(parts.flat()).toEqual(items);
   });
   it("keeps a short list in one part", () => expect(toParts([{ a: 1 }])).toEqual([[{ a: 1 }]]));
+});
+
+describe("the preview: what Neha sees before anything is saved", () => {
+  const batch = "0f8b6a52-3c1e-4f7a-9d2b-5e6f7a8b9c0d";
+  const checked = checkRows(day, [
+    row({ line: 2, name: "Kamala Shetty", phone: "1" }),
+    row({ line: 3, name: "Ritu Sharma", phone: "2", time: "11:30" }),
+    row({ line: 4, name: "Pooja Hegde", phone: "3", time: "13:30" }),
+    row({ line: 5, name: "Farah Khan", phone: "4" }),
+    row({ line: 6, name: "Usha Kamat", phone: "5", time: "8:30" }),
+    row({ line: 7, name: "Grace D’Souza", phone: "6", time: "15:30" }),
+  ]).rows;
+  const sent = toCheck(batch, checked);
+  const server = [
+    { key: `${batch}:2`, group: "new" as const, patient_id: null },
+    { key: `${batch}:3`, group: "same" as const, patient_id: "ritu" },
+    {
+      key: `${batch}:4`,
+      group: "different" as const,
+      visit: { id: "day-pooja", doctor_id: "doc-meera", time: "12:00" },
+    },
+    {
+      key: `${batch}:5`,
+      group: "pick" as const,
+      candidates: [
+        { who: "p:farah", patient_id: "farah", name: "Farah Khan" },
+        { who: "p:farah2", patient_id: "farah2", name: "Farah Khan" },
+      ],
+    },
+    {
+      key: `${batch}:7`,
+      group: "different" as const,
+      locked: "She is here already",
+      visit: { id: "day-grace", doctor_id: "doc-meera", time: "10:30" },
+    },
+  ];
+  const rows = preview(batch, checked, server);
+  it("sends only rows the page could read, keyed by file and line", () => {
+    expect(sent.map((r) => r.key)).toEqual([2, 3, 4, 5, 7].map((n) => `${batch}:${n}`));
+    expect(sent[0]).toEqual({
+      key: `${batch}:2`,
+      time: "10:00",
+      name: "Kamala Shetty",
+      phone: "1",
+      kind: "Routine visit",
+      doctor_id: "doc-meera",
+    });
+  });
+  it("puts the page's own refusals in Can't add, with the reason", () => {
+    const usha = rows.find((r) => r.row.line === 6);
+    expect(usha).toMatchObject({
+      group: "cannot",
+      reason: "Time must be between 9:00 and 4:30, on the hour or half hour",
+    });
+  });
+  it("counts what the button will add: new, picked, and ticked", () => {
+    expect(addCount(rows, {}, new Set())).toBe(1);
+    expect(addCount(rows, { [`${batch}:5`]: "p:farah" }, new Set())).toBe(2);
+    expect(addCount(rows, { [`${batch}:5`]: "new" }, new Set([`${batch}:4`]))).toBe(3);
+  });
+  it("never counts a ticked row that is locked", () =>
+    expect(addCount(rows, {}, new Set([`${batch}:7`]))).toBe(1));
+  it("knows when a pick is still missing", () => {
+    expect(needsPick(rows, {})).toBe(true);
+    expect(needsPick(rows, { [`${batch}:5`]: "p:farah2" })).toBe(false);
+  });
+  it("saves new rows, picked rows with the pick, and ticked rows with change", () => {
+    const out = toSave(rows, { [`${batch}:5`]: "p:farah2" }, new Set([`${batch}:4`]));
+    expect(out.map((r) => [r.key.split(":")[1], r.who, r.change])).toEqual([
+      ["2", undefined, undefined],
+      ["4", undefined, true],
+      ["5", "p:farah2", undefined],
+    ]);
+  });
 });

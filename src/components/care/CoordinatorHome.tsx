@@ -23,6 +23,7 @@ import { BirthPlans } from "./BirthPlans";
 import { DayLog } from "./DayLog";
 import { SIGNS, laterDays, problems } from "@/domain/ops";
 import { useStory } from "@/lib/story";
+import { ImportVisits } from "./ImportVisits";
 
 const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const FILTERS = [
@@ -111,6 +112,9 @@ export function CoordinatorHome() {
       </section>
       {tab === "today" && (
         <>
+          <div className="pb-5">
+            <ImportVisits />
+          </div>
           <VisitsToSort />
           <TodaysVisits />
           {!guided && <ComingDays />}
