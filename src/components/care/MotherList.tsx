@@ -48,6 +48,17 @@ export function MotherList({
         s.appointments.filter((v) => field(v, "patient_id") === m.id && !field(v, "child_id")),
         today,
       ),
+      wrote: field(
+        s.queue
+          .filter(
+            (a) =>
+              field(a, "patient_id") === m.id &&
+              field(a, "note") &&
+              istDate(field(a, "created_at")) === today,
+          )
+          .at(-1) ?? {},
+        "note",
+      ),
       reasons: motherRisk({
         readings: s.readings.filter((r) => field(r, "patient_id") === m.id),
         rules: s.reading_rules,
@@ -156,6 +167,7 @@ export function MotherList({
             {care(r.code) && <p>Extra care: {care(r.code)}.</p>}
           </div>
         ))}
+      {m.wrote && <p className="mt-1">She wrote today: “{m.wrote}”</p>}
       <p className="mt-1 text-muted-foreground">{m.visit}</p>
       <div className="mt-3 flex flex-wrap gap-2">
         {!m.paused && (
@@ -178,7 +190,7 @@ export function MotherList({
   const here = list.filter((m) => (guided ? m.id === "ritu" : m.here));
   const rest = list.filter((m) => !here.includes(m));
   const groups = [
-    { title: "Visits today", list: here },
+    { title: guided ? "Here for her visit" : "Visits today", list: here },
     { title: "High risk", list: rest.filter((m) => !m.paused && m.reasons.length > 0) },
     { title: "Low risk", list: rest.filter((m) => !m.paused && m.reasons.length === 0) },
     { title: "Routine care paused", list: rest.filter((m) => m.paused) },
