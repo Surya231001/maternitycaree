@@ -11,12 +11,12 @@ import { StoryNext, StoryNote } from "@/components/care/StoryGuide";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-/** For the head of maternity: how many mothers stay, why others leave, and what the fixable part is worth. */
+/** For the head of maternity: is care on time this week, why did some mothers go elsewhere, and what is our part of that worth. */
 export const Route = createFileRoute("/impact")({
   ssr: false,
   head: demoHead(
-    "Are our mothers staying?",
-    "How many mothers stay, why others leave, and what that costs.",
+    "Is every mother getting her care on time?",
+    "Care on time, visits saved, and why some mothers gave birth elsewhere.",
   ),
   component: ImpactPage,
 });
@@ -41,7 +41,9 @@ function ImpactPage() {
           <StoryNote step={AT.results} ready={false} />
         </div>
       )}
-      <h1 className="text-3xl leading-tight sm:text-4xl">Are our mothers staying?</h1>
+      <h1 className="text-3xl leading-tight sm:text-4xl">
+        Is every mother getting her care on time?
+      </h1>
       {query.isPending && (
         <p role="status" className="mt-8">
           Loading…
@@ -109,35 +111,102 @@ function Results({ d }: { d: Impact }) {
     ));
   return (
     <>
-      <p className="mt-4 text-lg">
-        <span className="font-display text-5xl text-primary">{e.now}%</span>
-        <span className="mt-1 block">
-          of mothers who registered gave birth here: {d.delivered_here} of {d.registered}.
-        </span>
-      </p>
-      {(d.left_reasons["referred"] ?? 0) > 0 && (
-        <p className="mt-1 text-lg">
-          Without the {d.left_reasons["referred"]} sent to a bigger hospital for safety, it is{" "}
-          {Math.round(
-            (d.delivered_here / (d.registered - (d.left_reasons["referred"] ?? 0))) * 100,
-          )}
-          %.
+      <section className="mt-4">
+        <p className="mt-5 text-lg">
+          <span className="font-display text-4xl text-primary">
+            {d.mothers_current} of {d.mothers_counted}
+          </span>
+          <span className="mt-1 block">
+            mothers in care now are up to date with every visit, scan and test.
+          </span>
         </p>
-      )}
-      <p className="mt-1 text-muted-foreground">Invented numbers, six months, no patient names.</p>
-
+        <ul className="mt-2 list-disc pl-5 text-lg">
+          {d.mothers_overdue > 0 && (
+            <li>
+              {d.mothers_overdue === 1
+                ? `1 has missed care${d.mothers_behind_late === 1 ? ", and she is in the last month of pregnancy" : ""}.`
+                : `${d.mothers_overdue} have missed care. ${d.mothers_behind_late} of them are in the last month of pregnancy.`}
+            </li>
+          )}
+          {d.mothers_no_plan > 0 && (
+            <li>
+              {d.mothers_no_plan} registered over a week ago and still{" "}
+              {d.mothers_no_plan === 1 ? "has" : "have"} no approved plan.
+            </li>
+          )}
+          {d.exits_loss + d.exits_referred > 0 && (
+            <li>
+              Not counted:{" "}
+              {[
+                d.exits_loss > 0 && `${d.exits_loss} after a pregnancy loss`,
+                d.exits_referred > 0 && `${d.exits_referred} sent to a bigger hospital for safety`,
+              ]
+                .filter(Boolean)
+                .join(", ")}
+              .
+            </li>
+          )}
+        </ul>
+        <dl className="mt-5 divide-y divide-border text-lg">
+          {(
+            [
+              ["Visits, scans and tests done on time", `${d.steps_on_time} of ${d.steps_due}`],
+              ["Planned care taken off the list", String(d.steps_removed)],
+              ["Affected visits given a new time today", `${d.day_moved} of ${d.day_affected}`],
+              ["Mothers asked where they’ll give birth", `${d.plans_known} of ${d.plans_total}`],
+              [
+                `Typical wait on an urgent report (target ${d.urgent_minutes} min)`,
+                d.urgent_median_minutes === null ? "None yet" : `${d.urgent_median_minutes} min`,
+              ],
+              ["Calls and tasks past their date", `${d.tasks_overdue} of ${d.tasks_open}`],
+            ] as const
+          ).map(([label, n]) => (
+            <div key={label} className="flex items-baseline justify-between gap-4 py-3">
+              <dt>{label}</dt>
+              <dd className="shrink-0 font-semibold">{n}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-3 text-muted-foreground">
+          On time means at most 7 days late before 28 weeks, 3 days from 28 weeks and 2 days from 36
+          weeks. A scan or test must be done before its window closes. The hospital’s doctors set
+          the final limits.
+        </p>
+      </section>
       <section className="mt-9 border-t border-border pt-7">
-        <h2 className="text-2xl">Why {left} left before the birth</h2>
-        <h3 className="mt-5 font-sans text-lg font-semibold">We can fix these: {ours}</h3>
+        <h2 className="text-2xl">Where mothers gave birth, and why</h2>
+        <p className="mt-4 text-lg">
+          <span className="font-display text-4xl text-primary">{e.now}%</span>
+          <span className="mt-1 block">
+            of mothers who registered gave birth here: {d.delivered_here} of {d.registered}.
+          </span>
+        </p>
+        {(d.left_reasons["referred"] ?? 0) > 0 && (
+          <p className="mt-1 text-lg">
+            Without the {d.left_reasons["referred"]} sent to a bigger hospital for safety, it is{" "}
+            {Math.round(
+              (d.delivered_here / (d.registered - (d.left_reasons["referred"] ?? 0))) * 100,
+            )}
+            %.
+          </p>
+        )}
+        <p className="mt-1 text-muted-foreground">
+          Invented numbers, six months, no patient names.
+        </p>
+
+        <p className="mt-5 text-lg">
+          Many things decide where a mother gives birth: trust in her doctor, cost, family and
+          distance. This tool can help only where our own service let her down. These are the
+          reasons the {left} mothers gave.
+        </p>
+        <h3 className="mt-5 font-sans text-lg font-semibold">Our service let her down: {ours}</h3>
         <ul className="mt-3 grid gap-4 text-lg">{reasons(true)}</ul>
-        <h3 className="mt-7 font-sans text-lg font-semibold">
-          Her choice, or outside our control: {left - ours}
-        </h3>
+        <h3 className="mt-7 font-sans text-lg font-semibold">Other reasons: {left - ours}</h3>
         <ul className="mt-3 grid gap-4 text-lg">{reasons(false)}</ul>
       </section>
 
       <section className="mt-9 rounded-2xl bg-secondary p-6">
-        <h2 className="text-2xl">What the fixable part is worth</h2>
+        <h2 className="text-2xl">What our part is worth</h2>
         <div className="mt-5 grid gap-5 sm:grid-cols-2">
           <div>
             <Label htmlFor="keep" className="text-base">
@@ -211,73 +280,6 @@ function Results({ d }: { d: Impact }) {
           <Bar label="Came for a check after birth" n={d.checked_after} of={d.registered} />
           <Bar label="Baby’s vaccines here" n={d.baby_vaccines_here} of={d.registered} />
         </ul>
-      </section>
-
-      <section className="mt-9 border-t border-border pt-7">
-        <h2 className="text-2xl">What you can see in the first weeks</h2>
-        <p className="mt-2 text-muted-foreground">
-          Births take months to show. These move within days.
-        </p>
-        <p className="mt-5 text-lg">
-          <span className="font-display text-4xl text-primary">
-            {d.mothers_current} of {d.mothers_counted}
-          </span>
-          <span className="mt-1 block">
-            mothers in care now are up to date with every visit, scan and test.
-          </span>
-        </p>
-        <ul className="mt-2 list-disc pl-5 text-lg">
-          {d.mothers_overdue > 0 && (
-            <li>
-              {d.mothers_overdue === 1
-                ? `1 has missed care${d.mothers_behind_late === 1 ? ", and she is in the last month of pregnancy" : ""}.`
-                : `${d.mothers_overdue} have missed care. ${d.mothers_behind_late} of them are in the last month of pregnancy.`}
-            </li>
-          )}
-          {d.mothers_no_plan > 0 && (
-            <li>
-              {d.mothers_no_plan} registered over a week ago and still{" "}
-              {d.mothers_no_plan === 1 ? "has" : "have"} no approved plan.
-            </li>
-          )}
-          {d.exits_loss + d.exits_referred > 0 && (
-            <li>
-              Not counted:{" "}
-              {[
-                d.exits_loss > 0 && `${d.exits_loss} after a pregnancy loss`,
-                d.exits_referred > 0 && `${d.exits_referred} sent to a bigger hospital for safety`,
-              ]
-                .filter(Boolean)
-                .join(", ")}
-              .
-            </li>
-          )}
-        </ul>
-        <dl className="mt-5 divide-y divide-border text-lg">
-          {(
-            [
-              ["Visits, scans and tests done on time", `${d.steps_on_time} of ${d.steps_due}`],
-              ["Planned care taken off the list", String(d.steps_removed)],
-              ["Affected visits given a new time today", `${d.day_moved} of ${d.day_affected}`],
-              ["Mothers whose birth plan we know", `${d.plans_known} of ${d.plans_total}`],
-              [
-                `Typical wait on an urgent report (target ${d.urgent_minutes} min)`,
-                d.urgent_median_minutes === null ? "None yet" : `${d.urgent_median_minutes} min`,
-              ],
-              ["Calls and tasks past their date", `${d.tasks_overdue} of ${d.tasks_open}`],
-            ] as const
-          ).map(([label, n]) => (
-            <div key={label} className="flex items-baseline justify-between gap-4 py-3">
-              <dt>{label}</dt>
-              <dd className="shrink-0 font-semibold">{n}</dd>
-            </div>
-          ))}
-        </dl>
-        <p className="mt-3 text-muted-foreground">
-          On time means at most 7 days late before 28 weeks, 3 days from 28 weeks and 2 days from 36
-          weeks. A scan or test must be done before its window closes. The hospital’s doctors set
-          the final limits.
-        </p>
       </section>
     </>
   );

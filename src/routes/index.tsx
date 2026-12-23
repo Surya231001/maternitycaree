@@ -9,8 +9,8 @@ import { demoHead } from "@/lib/demo-head";
  */
 export const Route = createFileRoute("/")({
   head: demoHead(
-    "Keep more mothers, from first visit to birth",
-    "The whole hospital day on one page, so no visit is lost when a doctor gets an emergency.",
+    "Find high-risk pregnancies early",
+    "Every check-up gives a risk level, her doctor is told at once, and no visit is lost.",
   ),
   component: Index,
 });
@@ -30,19 +30,28 @@ const CARD = "rounded-2xl border border-border bg-card px-4 py-2 text-lg";
 
 const STEPS: { title: string; text: string; picture: ReactNode }[] = [
   {
-    title: "Everyone sees the same day",
-    text: "Doctors, theatres and check-up rooms on one page. One tap changes it for the whole team.",
+    title: "Every check-up gives a risk level",
+    text: "Blood pressure, haemoglobin and sugar go through fixed rules. High or low risk, always with the reason.",
     picture: (
       <ul className={`${CARD} divide-y divide-border`}>
-        <Line name="Dr. Meera" state="In theatre until 2 pm" good={false} />
-        <Line name="Theatre 2" state="Free" good />
-        <Line name="Check-up room 2" state="Closed" good={false} />
+        <Line name="Meenakshi" state="High risk: anaemia" good={false} />
+        <Line name="Asha" state="Low risk" good />
       </ul>
     ),
   },
   {
-    title: "No visit is lost in the change",
-    text: "The care team sees which mothers are affected before they leave home, and offers new times.",
+    title: "Her doctor is told at once",
+    text: "A high reading at home goes to the top of the doctor’s list. The doctor answers, and the care team calls her.",
+    picture: (
+      <div className={`${CARD} py-4`}>
+        <p className="font-semibold">Farah, 156/102 at home</p>
+        <p className="mt-1 text-muted-foreground">Dr. Meera: please come in now</p>
+      </div>
+    ),
+  },
+  {
+    title: "Her visit survives a busy day",
+    text: "When a doctor gets an emergency, the affected mothers are listed. Each one chooses a new time.",
     picture: (
       <div className={`${CARD} py-4`}>
         <p className="font-semibold">11:30, Ritu needs a new time</p>
@@ -54,24 +63,14 @@ const STEPS: { title: string; text: string; picture: ReactNode }[] = [
     ),
   },
   {
-    title: "Someone asks before she leaves",
-    text: "The care team knows where each mother plans to give birth, and why she might go elsewhere.",
-    picture: (
-      <div className={`${CARD} py-4`}>
-        <p className="font-semibold">Ritu, 31 weeks: not sure</p>
-        <p className="mt-1 text-muted-foreground">A visit was cancelled. Ask her today.</p>
-      </div>
-    ),
-  },
-  {
-    title: "You see who stays, and why others leave",
-    text: "Then you fix the reasons that are yours to fix.",
+    title: "You can measure it every week",
+    text: "Which mothers are up to date, and which ones nobody has reached.",
     picture: (
       <div className={`${CARD} py-4`}>
         <p>
-          <span className="font-display text-3xl text-primary">55%</span> gave birth here
+          <span className="font-display text-3xl text-primary">6 of 8</span> mothers up to date
         </p>
-        <p className="text-muted-foreground">Invented number, for the demo</p>
+        <p className="text-muted-foreground">Invented numbers, for the demo</p>
       </div>
     ),
   },
@@ -90,16 +89,16 @@ function Index() {
     <main id="main-content" className="flex-1">
       <section className="mx-auto max-w-3xl px-5 py-12 sm:px-6 sm:py-20">
         <h1 className="text-4xl leading-[1.12] sm:text-5xl">
-          Mothers shouldn’t leave your hospital because of a missed call.
+          Find high-risk pregnancies early. See every mother on time.
         </h1>
         <p className="mt-6 text-xl leading-relaxed">
-          CARE Companion is for maternity hospitals where two or three people run everything by
-          phone and Excel. It shows the whole day on one page, so when a doctor gets an emergency,
-          no visit is lost and no mother is forgotten.
+          CARE Companion is for small maternity hospitals. Every check-up sorts the mother by risk,
+          her doctor is told at once, and her visits stay on track even when the doctor gets an
+          emergency.
         </p>
         <div className="mt-8">
           <StartButton />
-          <p className="mt-3 text-muted-foreground">One morning, in 6 short steps. No sign-up.</p>
+          <p className="mt-3 text-muted-foreground">Six short steps. No sign-up.</p>
         </div>
       </section>
       <section aria-label="How it works" className="border-t border-border bg-secondary/50">
@@ -116,17 +115,6 @@ function Index() {
             </li>
           ))}
         </ol>
-        <p className="mx-auto max-w-3xl px-5 pb-12 text-lg sm:px-6">
-          Planned next: a mother reports what feels wrong, is told how soon she needs care, and her
-          own doctor replies.{" "}
-          <Link
-            to="/demo"
-            search={{ as: "farah" }}
-            className="font-semibold text-primary underline"
-          >
-            Try it as Farah
-          </Link>
-        </p>
       </section>
       <section className="mx-auto max-w-3xl px-5 py-12 sm:px-6">
         <StartButton />

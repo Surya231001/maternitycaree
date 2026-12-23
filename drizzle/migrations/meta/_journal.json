@@ -162,6 +162,13 @@
       "when": 1797952245000,
       "tag": "0022_care_room_names",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797952305000,
+      "tag": "0023_care_operation_times",
+      "breakpoints": true
     }
   ]
 }

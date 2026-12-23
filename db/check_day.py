@@ -31,12 +31,20 @@ for t in ('cc_day_status','cc_day_visits','cc_stays','cc_past_pregnancies'):
     else: raise AssertionError(t+' is readable')
 # Mothers and family change nothing about the hospital.
 for who in ('ritu','ravi'):
-    as_(who); no('day_status',id='doc-meera',state='on_leave'); no('day_offer',id='day-ritu',offers=[{'doctor_id':'doc-kiran','time':'12:00'}]); no('day_settle',id='day-ritu',doctor_id='doc-kiran',time='12:00'); no('stay_save',patient_id='ritu',plan='here'); no('day_cancel',id='day-pooja',text='x')  # Pooja has no app account
+    as_(who); no('day_status',id='doc-meera',state='on_leave'); no('day_offer',id='day-ritu',offers=[{'doctor_id':'doc-kiran','time':'12:00'}]); no('day_settle',id='day-pooja',doctor_id='doc-kiran',time='12:00'); no('day_settle',id='day-ritu',doctor_id='doc-kiran',time='10:00'); no('stay_save',patient_id='ritu',plan='here'); no('day_cancel',id='day-pooja',text='x')  # Pooja has no app account
 # A doctor changes only their own line, and a time is needed.
 as_('meera'); no('day_status',id='doc-kiran',state='on_leave'); no('day_status',id='theatre-1',state='free'); no('day_status',id='doc-meera',state='in_theatre'); no('day_status',id='doc-meera',state='closed')
-no('day_offer',id='day-ritu',offers=[{'doctor_id':'doc-kiran','time':'12:00'}]); do('day_status',id='doc-meera',state='in_theatre',until='14:00')
+no('day_offer',id='day-ritu',offers=[{'doctor_id':'doc-kiran','time':'12:00'}]); no('day_status',id='doc-meera',state='in_theatre',**{'from':'14:00'},until='11:00'); no('day_status',id='doc-meera',state='in_theatre',**{'from':'11:00'},until='14:00',theatre_id='theatre-1')  # theatre 1 is in use
+S=lambda s,i:next(x for x in s['day']['status'] if x['id']==i)
+s=do('day_status',id='doc-meera',state='in_theatre',**{'from':'11:00'},until='14:00',theatre_id='theatre-2')
+# One operation, two lines, same times.
+assert (S(s,'theatre-2')['state'],S(s,'theatre-2')['from'],S(s,'theatre-2')['until'],S(s,'theatre-2')['note'])==('in_use','11:00','14:00','Dr. Meera Iyer') and S(s,'doc-meera')['theatre_id']=='theatre-2'
+as_('sam'); no('day_status',id='theatre-2',state='free')
+s=do('day_status',id='doc-meera',state='available'); assert S(s,'theatre-2')['state']=='free' and S(s,'theatre-2')['note']=='' and S(s,'doc-meera')['from'] is None
+as_('meera'); do('day_status',id='doc-meera',state='in_theatre',**{'from':'11:00'},until='14:00',theatre_id='theatre-2')
 # The care team can't offer a busy doctor, a closed clinic, a taken time or an odd time.
 as_('neha')
+do('day_settle',id='day-divya',doctor_id='doc-meera',time='10:30'); do('day_settle',id='day-divya',doctor_id='doc-kiran',time='16:00')  # free before the operation starts
 for d,t in (('doc-meera','13:30'),('doc-latha','11:00'),('doc-kiran','10:30'),('doc-meera','15:00'),('doc-kiran','18:00'),('doc-kiran','12:10'),('theatre-2','12:00')): no('day_offer',id='day-ritu',offers=[{'doctor_id':d,'time':t}])
 no('day_settle',id='day-grace',doctor_id='doc-kiran',time='12:00')
 s=do('day_offer',id='day-ritu',offers=[{'doctor_id':'doc-kiran','time':'12:00'},{'doctor_id':'doc-meera','time':'14:00'}],text='x'); assert V(s,'day-ritu')['state']=='offered'
@@ -45,8 +53,9 @@ no('day_settle',id='day-pooja',doctor_id='doc-kiran',time='12:00')  # held for R
 sql("update cc_day_visits set offered_at=now()-interval '31 minutes' where id='day-ritu' and offered_at is not null"); do('day_no_answer',id='day-ritu')
 do('day_settle',id='day-pooja',doctor_id='doc-kiran',time='12:00'); as_('ritu'); no('day_settle',id='day-ritu',doctor_id='doc-kiran',time='12:00')
 as_('neha'); do('day_settle',id='day-pooja',doctor_id='doc-kiran',time='11:30')
-# She can choose only what she was offered.
-as_('ritu'); no('day_settle',id='day-ritu',doctor_id='doc-kiran',time='12:30'); no('day_cancel',id='day-pooja',text='x')
+# Neither time suits her: any other free time later today is hers to take, but not a taken one, a busy doctor's or an earlier one.
+s=as_('ritu'); free={(x['doctor_id'],x['time']) for x in s['day']['free']}; assert ('doc-kiran','12:30') in free and ('doc-meera','14:30') in free and ('doc-meera','13:00') not in free and ('doc-kiran','16:00') not in free and all(t>'11:30' for _,t in free)
+no('day_settle',id='day-ritu',doctor_id='doc-meera',time='13:00'); no('day_settle',id='day-ritu',doctor_id='doc-kiran',time='10:00'); no('day_settle',id='day-ritu',doctor_id='doc-kiran',time='16:00'); no('day_other_day',id='day-ritu',text=''); no('day_cancel',id='day-pooja',text='x')
 s=do('day_settle',id='day-ritu',doctor_id='doc-meera',time='14:00'); assert V(s,'day-ritu')['state']=='moved' and V(s,'day-ritu')['time']=='14:00'
 as_('neha'); s=do('day_settle',id='day-pooja',doctor_id='doc-kiran',time='12:00'); assert V(s,'day-pooja')['time']=='12:00'  # released
 no('day_settle',id='day-rehana',doctor_id='doc-kiran',time='12:00')
@@ -64,7 +73,17 @@ s=do('stay_save',patient_id='kavya',plan='elsewhere',text='Too far'); assert k(s
 no('stay_save',patient_id='kavya',plan='here',after_birth='maybe')
 assert next(x for x in s['stays'] if x['patient_id']=='asha')['estimate_given'] is True
 # Results: counts only.
-r=rpc('cc_results',me); assert r['steps_on_time']<r['steps_due'] and r['steps_removed']==0 and 0<r['mothers_overdue']<r['mothers_planned']; print({k:r[k] for k in ('steps_due','steps_on_time','mothers_overdue','mothers_planned')}); assert r['registered']==240 and r['delivered_here']==132 and r['left_reasons']=={'visit_changed':19,'no_follow_up':18,'no_answer':15,'parents_home':20,'referred':12,'cost':10,'family':6,'distance':4,'unknown':4} and r['day_moved']==1 and r['day_affected']==5 and r['plans_total']==6 and r['plans_known']==4
+r=rpc('cc_results',me); assert r['steps_on_time']<r['steps_due'] and r['steps_removed']==0 and 0<r['mothers_overdue']<r['mothers_planned']; print({k:r[k] for k in ('steps_due','steps_on_time','mothers_overdue','mothers_planned')}); assert r['registered']==240 and r['delivered_here']==132 and r['left_reasons']=={'visit_changed':19,'no_follow_up':18,'no_answer':15,'parents_home':12,'referred':12,'cost':10,'family':16,'distance':4,'unknown':2} and r['day_moved']>=1 and r['day_affected']>=4 and r['plans_total']==6 and r['plans_known']==4
+# She asks for another day; the care team agrees day, time and doctor on a call.
+as_('ritu',other); O=lambda a,**p: rpc('cc_ops',other,a,p)
+s=O('day_other_day',id='day-ritu',text='with Dr. Meera Iyer'); assert V(s,'day-ritu')['state']=='other_day' and s['day']['free']==[]
+s=as_('neha',other); assert V(s,'day-ritu')['see_today'] and not V(s,'day-ritu')['move_by']  # high sugar: only a doctor can move her
+import datetime
+n=datetime.date.fromisoformat(s['day']['date'])+datetime.timedelta(1); n+=datetime.timedelta(n.isoweekday()==7)
+O('day_ask',id='day-ritu',text='She asked for another day'); as_('meera',other); O('day_decide',id='day-ritu',decision='wait',date=str(n)); as_('neha',other)
+s=O('day_told',id='day-ritu',time='10:30',doctor_id='doc-meera'); assert (V(s,'day-ritu')['state'],V(s,'day-ritu')['later_on'],V(s,'day-ritu')['later_time'],V(s,'day-ritu')['doctor_id'])==('later',str(n),'10:30','doc-meera')
+v=next(x for x in s['day']['visits'] if x['move_by']); s=O('day_later',id=v['id'],date=str(n),time='11:00',doctor_id='doc-meera',signs='none',text='x'); assert V(s,v['id'])['later_time']=='11:00'
+rpc('cc_demo',other,'reset')
 # Older actions still pass through, other visitors are untouched, reset restores.
 as_('asha'); do('set_contact',value='sms')
 s=as_('neha',other); assert V(s,'day-ritu')['state']=='booked' and s['day']['status'][2]['state']=='available'

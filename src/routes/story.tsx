@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { accessCareSpace } from "@/lib/care-space.functions";
 import { demoHead } from "@/lib/demo-head";
-import { setStory } from "@/lib/story";
+import { STORY, setStory } from "@/lib/story";
 
 /** Prepares a clean start for the guided story, then opens its first step. */
 export const Route = createFileRoute("/story")({
@@ -18,7 +18,10 @@ function Start() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const { mutate, isError } = useMutation({
-    mutationFn: () => access({ data: { action: "story" } }),
+    mutationFn: async () => {
+      await access({ data: { action: "story" } });
+      return access({ data: { action: "switch", profile: STORY[0]?.as ?? "meera" } });
+    },
     onSuccess: async (data) => {
       qc.setQueryData(["care-space"], data);
       setStory(0);

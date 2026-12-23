@@ -33,7 +33,10 @@ const dayStatusSchema = z.object({
   staff_id: text,
   place_id: text,
   state: z.string(),
+  from: text,
   until: text,
+  /** The operation theatre this doctor is using. The theatre's own line shows the same times. */
+  theatre_id: text,
   note: z.string(),
   updated_by: text,
   updated_at: text,
@@ -59,6 +62,7 @@ const dayVisitSchema = z.object({
     "can_wait",
     "coming",
     "later",
+    "other_day",
   ]),
   offers: z.array(slotSchema),
   reason: z.string(),
@@ -67,6 +71,7 @@ const dayVisitSchema = z.object({
   offered_at: text.optional(),
   asked_at: text.optional(),
   later_on: text.optional(),
+  later_time: text.optional(),
   decided_by: text.optional(),
   /** Why only a doctor can move this visit to another day, or empty. */
   see_today: z.string().default(""),
@@ -77,6 +82,8 @@ const daySchema = z.object({
   date: z.string(),
   status: z.array(dayStatusSchema),
   visits: z.array(dayVisitSchema),
+  /** For a mother: every free time later today, so the two offered are never her only choice. */
+  free: z.array(slotSchema).default([]),
   /** Who checks a mother when no doctor is free today. */
   cover: z
     .object({ kind: z.enum(["doctor", "nurse", "partner"]), name: z.string() })
@@ -316,6 +323,11 @@ export const careWriteSchema = z.discriminatedUnion("action", [
     action: z.literal("day_status"),
     id: id60,
     state: z.string().max(20),
+    from: z
+      .string()
+      .regex(/^\d{2}:\d{2}$/)
+      .optional(),
+    theatre_id: id60.optional(),
     until: z
       .string()
       .regex(/^\d{2}:\d{2}$/)
@@ -346,6 +358,11 @@ export const careWriteSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("day_later"),
     id: id60,
+    time: z
+      .string()
+      .regex(/^\d{2}:\d{2}$/)
+      .optional(),
+    doctor_id: id60.optional(),
     date: day,
     text: z.string().trim().max(200).optional(),
     signs: z.literal("none"),
@@ -362,7 +379,21 @@ export const careWriteSchema = z.discriminatedUnion("action", [
     decision: z.enum(["now", "wait"]),
     date: day.optional(),
   }),
-  z.object({ action: z.literal("day_told"), id: id60 }),
+  z.object({
+    action: z.literal("day_told"),
+    id: id60,
+    time: z
+      .string()
+      .regex(/^\d{2}:\d{2}$/)
+      .optional(),
+    doctor_id: id60.optional(),
+  }),
+  // She turned down both times and wants another day. The care team calls her.
+  z.object({
+    action: z.literal("day_other_day"),
+    id: id60,
+    text: z.string().trim().min(1).max(200),
+  }),
   z.object({
     action: z.literal("day_cancel"),
     id: id60,

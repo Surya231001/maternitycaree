@@ -24,6 +24,7 @@ import { EmptyNote, Pill, Section } from "./bits";
 import { ClinicalPicture, PatientQuestions, PlanChange, ReportEvidence } from "./ClinicalPicture";
 import { ActionDialog, type ActionSpec } from "./ActionDialog";
 import { useStatusChange } from "./DayBoard";
+import { MotherList } from "./MotherList";
 import { clock, laterDays, problems, stateText } from "@/domain/ops";
 import type { DayVisit } from "@/domain/care-foundation";
 import { Input } from "@/components/ui/input";
@@ -37,7 +38,8 @@ const URGENCY: Record<string, string> = {
 
 export function ClinicianHome() {
   const { space: s, change, saving } = useCare();
-  const guided = useStory() === AT.theatre;
+  const step = useStory();
+  const guided = step !== null;
   const edit = useStatusChange();
   const mine = s.day.status.find((x) => x.staff_id === s.activeId);
   const affected = problems(s.day).filter((x) => x.visit.state !== "cancelled").length;
@@ -107,13 +109,27 @@ export function ClinicianHome() {
           : { action: "day_decide", id: v.id, decision: "now" },
       ),
   });
+  const isExample = (a: CareRow) => step === AT.alert && field(a, "patient_id") === "farah";
   const outcome = (a: CareRow): ActionSpec => ({
     title: `Reply to ${name(field(a, "patient_id"))}`,
     description: "She sees this in the app straight away.",
     submit: "Send reply",
     fields: [
-      { name: "text", label: "Reply", type: "textarea", required: true },
-      { name: "follow_up", label: "Ask the coordinator to", type: "text" },
+      {
+        name: "text",
+        label: "Reply",
+        type: "textarea",
+        required: true,
+        initial: isExample(a)
+          ? "Your blood pressure is too high. Please come to the hospital now. Don’t wait for your next visit."
+          : "",
+      },
+      {
+        name: "follow_up",
+        label: "Ask the coordinator to",
+        type: "text",
+        initial: isExample(a) ? "Call Farah and check she is on her way" : "",
+      },
       { name: "date", label: "By", type: "date", initial: today, min: today },
     ],
     check: (v) => (v["follow_up"]?.trim() && !v["date"] ? "Choose a follow-up date." : undefined),
@@ -130,6 +146,7 @@ export function ClinicianHome() {
             }
           : {}),
       });
+      if (guided) window.scrollTo({ top: 0 });
     },
   });
   const close = (a: CareRow): ActionSpec => ({
@@ -241,7 +258,7 @@ export function ClinicianHome() {
     <>
       <section className="py-7">
         <h1 className="text-3xl leading-tight sm:text-4xl">Who needs you first</h1>
-        {mine && (
+        {mine && (!guided || step === AT.theatre) && (
           <div className="mt-5 rounded-2xl border border-border bg-card p-4">
             <p className="text-lg">
               The team sees you as <strong className="font-semibold">{stateText(mine)}</strong>.
@@ -262,7 +279,22 @@ export function ClinicianHome() {
               {mine.state === "available" && (
                 <button
                   className="care-button care-button-primary"
-                  onClick={() => setSpec(edit(mine, { state: "in_theatre", until: "14:00" }))}
+                  onClick={() =>
+                    setSpec(
+                      edit(
+                        mine,
+                        { state: "in_theatre", from: "11:00", until: "14:00" },
+                        // The story follows Ritu's 11:30 visit, so the operation has to cover it.
+                        (v) =>
+                          guided &&
+                          (v["state"] !== "in_theatre" ||
+                            (v["from"] ?? "") > "11:30" ||
+                            (v["until"] ?? "") <= "11:30")
+                            ? "In this story the operation covers Ritu’s 11:30 visit. Start by 11:30 am and end after it."
+                            : undefined,
+                      ),
+                    )
+                  }
                 >
                   I’m going into theatre
                 </button>
@@ -294,7 +326,7 @@ export function ClinicianHome() {
                   setOpenId("");
                 }}
               >
-                {t === "queue" ? "Reports" : "Patients"}
+                {t === "queue" ? "Reports" : "Mothers by risk"}
               </button>
             ))}
           </div>
@@ -306,7 +338,8 @@ export function ClinicianHome() {
         )}
       </section>
 
-      {tab === "queue" && !guided && (
+      {step === AT.check && <MotherList mothers={patients} stage={stage} />}
+      {tab === "queue" && (!guided || step === AT.alert) && (
         <>
           {toDecide.length > 0 && (
             <Section title={`Can this visit wait? (${toDecide.length})`}>
@@ -334,9 +367,7 @@ export function ClinicianHome() {
             {open.length === 0 ? (
               <EmptyNote>No reports are waiting.</EmptyNote>
             ) : (
-              <ul className="grid gap-3">
-                {open.map((a) => row(a, !guided || field(a, "patient_id") === "farah"))}
-              </ul>
+              <ul className="grid gap-3">{open.map((a) => row(a, true))}</ul>
             )}
           </Section>
           {!guided && approvals.length > 0 && (
@@ -357,8 +388,8 @@ export function ClinicianHome() {
         </>
       )}
 
-      {tab === "patients" && !patient && (
-        <Section title="Your patients">
+      {!guided && tab === "patients" && !patient && (
+        <>
           <div className="relative max-w-md">
             <Search
               size={18}
@@ -373,29 +404,18 @@ export function ClinicianHome() {
               onChange={(e) => setQuery(e.target.value)}
             />
           </div>
-          {patients.length === 0 ? (
-            <div className="mt-4">
-              <EmptyNote>No assigned patient matches that name.</EmptyNote>
-            </div>
-          ) : (
-            <ul className="mt-4 divide-y divide-border">
-              {patients.map((p) => (
-                <li key={p.id}>
-                  <button
-                    className="grid min-h-14 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3 text-left hover:bg-secondary/60"
-                    onClick={() => setOpenId(p.id)}
-                  >
-                    <span className="text-lg font-semibold">{p.name}</span>
-                    <span className="text-muted-foreground">{stage(p.id)}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Section>
+          <MotherList
+            mothers={patients}
+            stage={stage}
+            onOpen={(id) => {
+              setOpenId(id);
+              window.scrollTo({ top: 0 });
+            }}
+          />
+        </>
       )}
 
-      {tab === "patients" && patient && (
+      {!guided && tab === "patients" && patient && (
         <PatientSummary
           id={patient.id}
           name={patient.name}

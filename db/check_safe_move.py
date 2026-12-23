@@ -31,7 +31,7 @@ for x in (d(0),d(-1),d(9),sunday): no('day_later',id='day-divya',date=x)
 no('day_later',id='day-rehana',date=free(5,9))
 s=do('day_later',id='day-divya',date=free(1,4)); assert V(s,'day-divya')['state']=='later'
 # A risk counts at any week: Sunita is 22 weeks with a low blood count, Ritu 31 weeks with a high sugar test. The coordinator isn't told which risk.
-for i in ('day-sunita','day-ritu'): assert V(s,i)['see_today']=='A risk is on her record'; no('day_later',id=i,date=free(1,2),signs='none')
+for i in ('day-sunita','day-ritu'): assert V(s,i)['see_today']=='She is high risk'; no('day_later',id=i,date=free(1,2),signs='none')
 # The warning signs must be asked before a call is saved.
 no('day_settle',id='day-shalini',doctor_id='doc-kiran',time='15:00',signs=None); no('day_later',id='day-shalini',date=free(1,4),signs=None)
 # She asks a doctor. Until a doctor answers, she can only bring her in; nobody can book around it.

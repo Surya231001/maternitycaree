@@ -8,6 +8,7 @@ import { entryPersona, type CareWrite } from "@/domain/care-foundation";
 import { demoHead } from "@/lib/demo-head";
 import { CareContext } from "@/components/care/space";
 import { StoryNext, StoryNote } from "@/components/care/StoryGuide";
+import { field } from "@/domain/care-foundation";
 import { AT, STORY, setStory, useStory } from "@/lib/story";
 import { NavLink } from "@/components/NavLink";
 
@@ -119,12 +120,18 @@ function CareLayout() {
   const step =
     story !== null && story !== AT.results && STORY[story]?.as === s.activeId ? story : null;
   const ready =
-    step === AT.day ||
+    (step === AT.check &&
+      s.readings.some(
+        (r) => field(r, "patient_id") === "meenakshi" && field(r, "kind") === "haemoglobin",
+      )) ||
+    (step === AT.alert &&
+      s.queue.some(
+        (a) => field(a, "patient_id") === "farah" && field(a, "status") === "answered",
+      )) ||
     (step === AT.theatre &&
       s.day.status.find((x) => x.staff_id === "meera")?.state === "in_theatre") ||
     (step === AT.team && s.day.visits.find((v) => v.id === "day-ritu")?.state === "offered") ||
-    (step === AT.choose && s.day.visits[0]?.state === "moved") ||
-    (step === AT.plan && s.stays.find((x) => x.patient_id === "ritu")?.plan === "here");
+    (step === AT.choose && s.day.visits[0]?.state !== "offered");
   const next = () => {
     if (step === null) return;
     const to = STORY[step + 1];

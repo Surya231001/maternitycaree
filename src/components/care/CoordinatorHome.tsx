@@ -2,6 +2,7 @@ import { useState } from "react";
 import { field } from "@/domain/care-foundation";
 import {
   addDays,
+  daysBetween,
   formatDateTime,
   formatDay,
   isPastDue,
@@ -19,8 +20,8 @@ import { EmptyNote, Pill, Section } from "./bits";
 import { ActionDialog, type ActionSpec } from "./ActionDialog";
 import { StatusList, TodaysVisits, VisitsToSort } from "./DayBoard";
 import { BirthPlans } from "./BirthPlans";
-import { laterDays, problems } from "@/domain/ops";
-import { AT, useStory } from "@/lib/story";
+import { SIGNS, laterDays, problems } from "@/domain/ops";
+import { useStory } from "@/lib/story";
 
 const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const FILTERS = [
@@ -34,6 +35,24 @@ const COLUMNS: { id: BoardColumn; label: string }[] = [
   { id: "waiting", label: "Waiting" },
   { id: "done", label: "Done" },
 ];
+const missedText = (days: number) =>
+  days < 1 ? "Missed today" : `Missed ${days} ${days === 1 ? "day" : "days"} ago`;
+/** The same warning signs as on every other call. */
+const SCRIPT = [
+  { language: "English", lines: [SIGNS.en.ask, SIGNS.en.then] },
+  { language: "हिन्दी", lines: [SIGNS.hi.ask, SIGNS.hi.then] },
+];
+/** She has a newer visit booked, so nobody needs to call about the one she missed. */
+const isRebooked = (v: CareRow, all: CareRow[]) =>
+  field(v, "status") === "missed" &&
+  all.some(
+    (x) =>
+      field(x, "status") === "confirmed" &&
+      field(x, "patient_id") === field(v, "patient_id") &&
+      field(x, "child_id") === field(v, "child_id") &&
+      field(x, "type") === field(v, "type") &&
+      field(x, "confirmed_for") > field(v, "requested_for"),
+  );
 type Item = {
   kind: "task" | "visit";
   row: CareRow;
@@ -50,15 +69,14 @@ const TABS = [
 
 /*
  * Requirement: the care team opens one page in the morning and never needs a second sheet.
- * Today: what changed and who it affects. Birth plans: who may leave. Follow-ups: calls and bookings.
+ * Today: what changed and who it affects. Birth plans: what each mother says. Follow-ups: calls and bookings.
  */
 export function CoordinatorHome() {
   const { space: s } = useCare();
-  const story = useStory();
-  const guided = story !== null;
+  const guided = useStory() !== null;
   const [picked, setTab] = useState<(typeof TABS)[number]["id"]>("today");
   // The story shows one part at a time and has no tabs.
-  const tab = guided ? (story === AT.plan ? "plans" : "today") : picked;
+  const tab = guided ? "today" : picked;
   const count = {
     today: problems(s.day).length,
     plans: s.stays.filter((x) => x.plan === "unsure").length,
@@ -91,11 +109,11 @@ export function CoordinatorHome() {
       </section>
       {tab === "today" && (
         <>
-          {story !== AT.day && <VisitsToSort />}
+          <VisitsToSort />
           <Section title="Who and what is available">
             <StatusList />
           </Section>
-          {(!guided || story === AT.day) && <TodaysVisits />}
+          <TodaysVisits />
         </>
       )}
       {tab === "plans" && <BirthPlans />}
@@ -133,7 +151,7 @@ function FollowUps() {
     ...s.appointments.map((row): Item => ({
       kind: "visit",
       row,
-      column: visitColumn(field(row, "status")),
+      column: isRebooked(row, s.appointments) ? "done" : visitColumn(field(row, "status")),
       overdue: false,
       when: field(row, "confirmed_for") || field(row, "requested_for"),
     })),
@@ -142,7 +160,8 @@ function FollowUps() {
     if (filter === "overdue") return i.overdue;
     if (filter === "unconfirmed")
       return i.kind === "visit" && ["requested", "sent_to_scheduling"].includes(status);
-    if (filter === "missed") return i.kind === "visit" && status === "missed";
+    if (filter === "missed")
+      return i.kind === "visit" && status === "missed" && i.column !== "done";
     return true;
   });
   const sorted = (column: BoardColumn) =>
@@ -151,10 +170,28 @@ function FollowUps() {
       .sort((a, b) => Number(b.overdue) - Number(a.overdue) || a.when.localeCompare(b.when));
 
   const place = (v: CareRow, action: "visit_confirm" | "visit_rebook"): ActionSpec => ({
-    title: action === "visit_confirm" ? "Confirm visit" : "Rebook visit",
-    description: `${who(v)} sees this as Confirmed straight away.`,
-    submit: action === "visit_confirm" ? "Confirm visit" : "Book new visit",
+    title: action === "visit_confirm" ? "Confirm visit" : `Call ${who(v)}`,
+    description:
+      action === "visit_confirm"
+        ? `${who(v)} sees this as Confirmed straight away.`
+        : "Ask this first. Then agree the day, time and doctor with her.",
+    ...(action === "visit_rebook" ? { script: SCRIPT } : {}),
+    submit: action === "visit_confirm" ? "Confirm visit" : "Save",
     fields: [
+      ...(action === "visit_rebook"
+        ? [
+            {
+              name: "signs",
+              label: "Any warning sign?",
+              type: "select" as const,
+              required: true,
+              options: [
+                { value: "none", label: "No, none of them" },
+                { value: "yes", label: "Yes" },
+              ],
+            },
+          ]
+        : []),
       {
         name: "date",
         label: "Date",
@@ -168,6 +205,15 @@ function FollowUps() {
       },
       { name: "time", label: "Time", type: "time", required: true, initial: "10:00" },
       {
+        name: "doctor",
+        label: "Doctor",
+        type: "select",
+        required: true,
+        options: s.day.status
+          .filter((x) => x.kind === "doctor")
+          .map((x) => ({ value: x.name, label: x.name })),
+      },
+      {
         name: "text",
         label: "Place",
         type: "text",
@@ -176,6 +222,8 @@ function FollowUps() {
       },
     ],
     check: (x) => {
+      if (x["signs"] === "yes")
+        return "Don’t book a later day. Ask her to come in now, and tell a doctor.";
       const d = x["date"] ?? "";
       const t = x["time"] ?? "";
       const last = field(v, "book_by");
@@ -190,15 +238,30 @@ function FollowUps() {
         return "Choose a time within clinic hours.";
       return undefined;
     },
-    run: (x) =>
-      change({
+    run: async (x) => {
+      await change({
         action,
         id: field(v, "id"),
         date: x["date"] ?? "",
         time: x["time"] ?? "",
-        text: x["text"] ?? "",
+        text: `${x["doctor"] ?? ""}, ${x["text"] ?? ""}`,
         ...(action === "visit_rebook" ? { request_key: crypto.randomUUID() } : {}),
-      }),
+      });
+      // The call to rebook her is done too, so it doesn't stay on the list.
+      const open = s.tasks.find(
+        (t) =>
+          action === "visit_rebook" &&
+          field(t, "patient_id") === field(v, "patient_id") &&
+          field(t, "status") !== "done" &&
+          /rebook/i.test(field(t, "title")),
+      );
+      if (open)
+        await change({
+          action: "task_done",
+          id: field(open, "id"),
+          text: `Rebooked for ${formatDay(x["date"] ?? "")}`,
+        });
+    },
   });
   const decline = (v: CareRow): ActionSpec => ({
     title: "Decline request",
@@ -302,14 +365,19 @@ function FollowUps() {
             : `${field(r, "handled_by") ? `Handled by ${name(field(r, "handled_by"))}` : "Not yet handled"} · ${
                 status === "confirmed"
                   ? formatDateTime(field(r, "confirmed_for"))
-                  : formatDay(visitDay(r))
+                  : status === "missed"
+                    ? missedText(daysBetween(visitDay(r), today))
+                    : formatDay(visitDay(r))
               }`}
         </p>
-        {i.kind === "visit" && status === "missed" && field(r, "book_by") && (
-          <p className="mt-1 font-semibold">
-            See her by {formatDay(field(r, "book_by"))}. Only a doctor can agree to wait longer.
-          </p>
-        )}
+        {i.kind === "visit" &&
+          i.column !== "done" &&
+          status === "missed" &&
+          field(r, "book_by") && (
+            <p className="mt-1 font-semibold">
+              See her by {formatDay(field(r, "book_by"))}. Only a doctor can agree to wait longer.
+            </p>
+          )}
         {field(r, "location") && (
           <p className="text-sm text-muted-foreground">{field(r, "location")}</p>
         )}
@@ -345,12 +413,12 @@ function FollowUps() {
               </button>
             </>
           )}
-          {i.kind === "visit" && status === "missed" && (
+          {i.kind === "visit" && i.column !== "done" && status === "missed" && (
             <button
               className="care-button care-button-primary"
               onClick={() => setSpec(place(r, "visit_rebook"))}
             >
-              Rebook
+              Call and rebook
             </button>
           )}
           {i.kind === "task" &&

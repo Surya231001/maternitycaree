@@ -4,6 +4,7 @@ import {
   bloodPressureProblem,
   checkUrgency,
   matchReading,
+  motherRisk,
   questionsFor,
   readingText,
   suggestRisks,
@@ -139,5 +140,66 @@ describe("risk suggestions", () => {
     expect(suggestRisks({ ...base, readings }).map((x) => x.code)).toEqual(["gdm"]);
     const changes = [{ risk_code: "gdm", status: "proposed" }];
     expect(suggestRisks({ ...base, readings, changes })).toEqual([]);
+  });
+});
+
+describe("risk level", () => {
+  const rule = (id: string, more: object) => ({
+    id,
+    stage: "any",
+    see_today: true,
+    urgency: "routine",
+    ...more,
+  });
+  const rules = [
+    rule("hb-moderate", {
+      kind: "haemoglobin",
+      level: "Moderate anaemia",
+      min_value: 7,
+      below_value: 10,
+    }),
+    rule("hb-mild", {
+      kind: "haemoglobin",
+      level: "Mild anaemia",
+      min_value: 10,
+      below_value: 11,
+      see_today: false,
+    }),
+    rule("bp-high", {
+      kind: "blood_pressure",
+      level: "High",
+      min_systolic: 140,
+      min_diastolic: 90,
+    }),
+  ];
+  const hb = (value: number, day: string) => ({
+    kind: "haemoglobin",
+    value,
+    taken_at: `2026-12-${day}T04:00:00Z`,
+    source: "lab",
+  });
+  const risk = (readings: object[], history = "First pregnancy") =>
+    motherRisk({
+      readings: readings as never,
+      rules: rules as never,
+      facts: { history },
+      pregnant: true,
+    }).map((r) => r.text);
+  it("gives the reason, uses the latest result, and leaves mild anaemia as low risk", () => {
+    expect(risk([hb(8.9, "20")])).toEqual(["Moderate anaemia: 8.9 g/dL"]);
+    expect(risk([hb(8.9, "20"), hb(11.5, "23")])).toEqual([]);
+    expect(risk([hb(10.6, "20")])).toEqual([]);
+    expect(
+      risk([
+        {
+          kind: "blood_pressure",
+          systolic: 156,
+          diastolic: 102,
+          taken_at: "2026-12-23T04:00:00Z",
+          source: "home",
+        },
+      ]),
+    ).toEqual(["High blood pressure: 156/102, measured at home"]);
+    expect(risk([], "Caesarean birth in 2023")).toEqual(["Caesarean birth in 2023"]);
   });
 });

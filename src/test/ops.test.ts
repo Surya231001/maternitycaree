@@ -27,7 +27,9 @@ const status = (id: string, kind: "clinic" | "doctor", state: string, more = {})
   staff_id: null,
   place_id: kind === "doctor" ? "main" : null,
   state,
+  from: null,
   until: null,
+  theatre_id: null,
   note: "",
   updated_by: null,
   updated_at: null,
@@ -62,6 +64,7 @@ const day = (over: Partial<Day> = {}): Day => ({
     status("k", "doctor", "available"),
   ],
   visits: [visit("a", "m", "11:30"), visit("b", "m", "15:00"), visit("c", "k", "12:00")],
+  free: [],
   cover: null,
   rules: null,
   ...over,
@@ -99,6 +102,22 @@ describe("the hospital's day", () => {
       { doctor_id: "k", time: "12:30" },
       { doctor_id: "m", time: "14:00" },
     ]);
+  });
+  it("blocks only the visits inside the operation, not the ones before it", () => {
+    const d = day({
+      status: [
+        status("main", "clinic", "open"),
+        status("m", "doctor", "in_theatre", { from: "11:00", until: "14:00" }),
+      ],
+      visits: ["10:30", "11:00", "13:30", "14:00"].map((t) => visit(t, "m", t)),
+    });
+    expect(problems(d).map((p) => p.visit.id)).toEqual(["11:00", "13:30"]);
+    expect(problems(d)[0]?.why).toBe("m is in theatre from 11:00 am to 2:00 pm");
+  });
+  it("lists a mother who asked for another day, and does not expect her at the old time", () => {
+    const d = day({ visits: [visit("r", "m", "11:30", { state: "other_day", reason: "with m" })] });
+    expect(problems(d)[0]?.why).toBe("She asked for another day, with m");
+    expect(mayArrive(d)).toHaveLength(0);
   });
   it("offers nothing when every doctor is away", () => {
     const none = day({
@@ -194,6 +213,7 @@ describe("results", () => {
       see_today: "",
     });
     const day = {
+      free: [],
       cover: null,
       rules: null,
       date: "2026-12-22",
@@ -223,6 +243,7 @@ describe("results", () => {
     });
     const other = visit("b", "meera", "12:30");
     const d = {
+      free: [],
       cover: null,
       rules: null,
       date: "2026-12-22",

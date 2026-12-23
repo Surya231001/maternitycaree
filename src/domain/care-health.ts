@@ -189,4 +189,40 @@ export const suggestRisks = (input: {
     .map(([code, evidence]) => ({ code, evidence }));
 };
 
+/**
+ * Why a mother is high risk, or an empty list when nothing on her record says so. Uses the latest result
+ * of each kind, so she moves back when it is normal again. Mirrors cc_at_risk in the database.
+ */
+export const motherRisk = (input: {
+  readings: CareRow[];
+  rules: CareRow[];
+  facts: CareRow | undefined;
+  pregnant: boolean;
+}): { text: string; code: string }[] => {
+  const latest = new Map<string, CareRow>();
+  for (const r of input.readings) {
+    const before = latest.get(kindOf(r));
+    if (!before || str(r, "taken_at") > str(before, "taken_at")) latest.set(kindOf(r), r);
+  }
+  const reasons = [...latest.values()].flatMap((r) => {
+    const rule = matchReading(input.rules, r, input.pregnant);
+    if (!rule || rule["see_today"] !== true) return [];
+    const level = str(rule, "level");
+    const what = /anaemia/i.test(level)
+      ? level
+      : `${level} ${{ blood_pressure: "blood pressure", glucose_2h: "sugar", haemoglobin: "haemoglobin" }[kindOf(r) as string] ?? KIND[kindOf(r)].label.toLowerCase()}`;
+    const home = kindOf(r) === "blood_pressure" && str(r, "source") === "home";
+    return [
+      {
+        text: `${what}: ${readingText(r)}${home ? ", measured at home" : ""}`,
+        code: str(rule, "risk_code"),
+      },
+    ];
+  });
+  const history = str(input.facts, "history");
+  return input.pregnant && /caesarean/i.test(history)
+    ? [...reasons, { text: history, code: "previous_caesarean" }]
+    : reasons;
+};
+
 export const isExtraStep = (step: CareRow) => str(step, "template_code").startsWith("risk-");

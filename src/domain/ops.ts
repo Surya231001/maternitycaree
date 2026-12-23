@@ -17,36 +17,64 @@ export const STATES: Record<DayStatus["kind"], string[]> = {
   doctor: ["available", "in_theatre", "running_late", "on_leave"],
   theatre: ["free", "in_use", "cleaning"],
 };
-export const needsUntil = (state: string) => ["in_theatre", "running_late"].includes(state);
+/** An operation or cleaning has a start and an end. A late doctor has only the time she starts. */
+export const hasSpan = (state: string) => ["in_theatre", "in_use", "cleaning"].includes(state);
 export const isGood = (state: string) => ["open", "available", "free"].includes(state);
 
 export const clock = (time: string): string => {
   const [h = 0, m = 0] = time.split(":").map(Number);
   return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
 };
+const span = (s: DayStatus): string =>
+  s.from && s.until
+    ? `from ${clock(s.from)} to ${clock(s.until)}`
+    : s.until
+      ? `until ${clock(s.until)}`
+      : "";
 export const stateText = (s: DayStatus): string =>
-  `${STATE_LABEL[s.state] ?? s.state}${s.until ? ` until ${clock(s.until)}` : ""}`;
+  s.state === "running_late" && s.until
+    ? `Running late, starts at ${clock(s.until)}`
+    : s.state === "on_leave"
+      ? "On leave today"
+      : [STATE_LABEL[s.state] ?? s.state, span(s)].filter(Boolean).join(" ");
+/** The other half of the same fact: which theatre she is in, or who is using it. */
+export const stateDetail = (day: Day, s: DayStatus): string =>
+  s.note || (day.status.find((x) => x.id === s.theatre_id)?.name ?? "");
+/** The doctor using this theatre, if one is. Her line is the one to change. */
+export const usedBy = (day: Day, theatreId: string): DayStatus | undefined =>
+  day.status.find((x) => x.theatre_id === theatreId);
+/** Theatres a doctor can take now: free ones, or the one she already has. */
+export const openTheatres = (day: Day, doctor: DayStatus): DayStatus[] =>
+  day.status.filter(
+    (x) => x.kind === "theatre" && (x.state === "free" || x.id === doctor.theatre_id),
+  );
 
 /** Why this doctor can't see someone at this time, or undefined when they can. */
 export const blockedBy = (day: Day, doctorId: string, time: string): string | undefined => {
   const doctor = day.status.find((s) => s.id === doctorId);
   if (!doctor) return "No doctor";
   const place = day.status.find((s) => s.id === doctor.place_id);
-  if (doctor.state === "on_leave") return `${doctor.name} is on leave`;
+  if (doctor.state === "on_leave") return `${doctor.name} is on leave today`;
   if (place?.state === "closed") return `${place.name} is closed`;
-  if (needsUntil(doctor.state) && (!doctor.until || time < doctor.until))
-    return `${doctor.name} is ${doctor.state === "in_theatre" ? "in theatre" : "running late"}${
-      doctor.until ? ` until ${clock(doctor.until)}` : ""
-    }`;
+  if (doctor.state === "running_late" && (!doctor.until || time < doctor.until))
+    return `${doctor.name} is running late${doctor.until ? ` and starts at ${clock(doctor.until)}` : ""}`;
+  if (
+    doctor.state === "in_theatre" &&
+    (!doctor.from || time >= doctor.from) &&
+    (!doctor.until || time < doctor.until)
+  )
+    return `${doctor.name} is in theatre ${span(doctor)}`.trim();
   return undefined;
 };
 /** What the care team must sort out for this visit, or undefined when nothing. */
 export const visitProblem = (day: Day, v: DayVisit): string | undefined =>
   v.state === "cancelled"
     ? `She cancelled: ${v.reason}`
-    : v.state === "booked" || v.state === "moved"
-      ? blockedBy(day, v.doctor_id, v.time)
-      : undefined;
+    : v.state === "other_day"
+      ? `She asked for another day, ${v.reason}`
+      : v.state === "booked" || v.state === "moved"
+        ? blockedBy(day, v.doctor_id, v.time)
+        : undefined;
 export const problems = (day: Day) =>
   day.visits.flatMap((visit) => {
     const why = visitProblem(day, visit);
@@ -99,13 +127,17 @@ export type Language = keyof typeof SIGNS;
 
 /** Kept with the visit when she cancelled first, so nobody expects her at the old time. */
 export const SHE_CANCELLED = "You cancelled your earlier time";
+export const SHE_ASKED = "You asked for another day";
+/** What she is told about why, when the change was hers. */
+export const herChange = (v: DayVisit): string | undefined =>
+  v.state === "cancelled" ? SHE_CANCELLED : v.state === "other_day" ? SHE_ASKED : undefined;
 /** Mothers who may still arrive for a visit that can't go ahead, because nobody has settled it with them. */
 export const mayArrive = (day: Day): DayVisit[] =>
   day.visits.filter(
     (v) =>
-      (v.state === "offered" && v.reason !== SHE_CANCELLED) ||
+      (v.state === "offered" && ![SHE_CANCELLED, SHE_ASKED].includes(v.reason)) ||
       ["asked", "come_now", "can_wait", "coming"].includes(v.state) ||
-      (v.state !== "cancelled" && visitProblem(day, v)),
+      (!["cancelled", "other_day"].includes(v.state) && visitProblem(day, v)),
   );
 export const callsText = (calls: number): string =>
   calls === 0 ? "" : `Called ${calls === 1 ? "once" : `${calls} times`}, no answer`;
@@ -175,7 +207,7 @@ const clockHindi = (time: string): string => {
 export const offerMessage = (day: Day, visit: DayVisit, language: Language = "en"): string => {
   const doctor = (id: string) => day.status.find((s) => s.id === id)?.name ?? "your doctor";
   const first = visit.name.split(" ")[0];
-  const cancelled = visit.reason === SHE_CANCELLED;
+  const cancelled = [SHE_CANCELLED, SHE_ASKED].includes(visit.reason);
   const { ask, then } = SIGNS[language];
   if (language === "hi")
     return [
@@ -186,7 +218,7 @@ export const offerMessage = (day: Day, visit: DayVisit, language: Language = "en
       }`,
       "कौन-सा समय ठीक रहेगा?",
       ...visit.offers.map((o, i) => `${i + 1}: ${clockHindi(o.time)}, ${doctor(o.doctor_id)}`),
-      "जवाब में सिर्फ़ नंबर लिखें।",
+      "जवाब में सिर्फ़ नंबर लिखें। कोई समय ठीक न हो तो 0 लिखें, हम आपको फ़ोन करेंगे।",
       `${ask} अगर हाँ, तो 9 लिखें।`,
       then,
     ].join("\n");
@@ -197,7 +229,7 @@ export const offerMessage = (day: Day, visit: DayVisit, language: Language = "en
     `Hello ${first}. ${why}`,
     "Which time suits you?",
     ...visit.offers.map((o, i) => `${i + 1}: ${clock(o.time)} with ${doctor(o.doctor_id)}`),
-    "Reply with the number.",
+    "Reply with the number. If neither suits you, reply 0 and we’ll call you.",
     `${ask} If yes, reply 9.`,
     then,
   ].join("\n");
@@ -211,6 +243,7 @@ export const PLAN_LABEL: Record<string, string> = {
   elsewhere: "Somewhere else",
 };
 export const LEAVE_REASONS = [
+  "Wants a particular doctor",
   "A visit was cancelled or moved",
   "She couldn’t reach us",
   "Going to her parents’ home",
@@ -222,6 +255,8 @@ export const LEAVE_REASONS = [
 ] as const;
 /** Asking is not enough. Each reason comes with one thing a small team can do about it, never pressure. */
 export const OFFER: Record<(typeof LEAVE_REASONS)[number], string> = {
+  "Wants a particular doctor":
+    "You can offer: her visits booked with that doctor, and the days that doctor is here.",
   "A visit was cancelled or moved":
     "You can offer: her next visit booked now, with her own doctor.",
   "She couldn’t reach us": "You can offer: one name and number, and a time you’ll call.",
@@ -274,10 +309,10 @@ export const REASONS: { id: string; label: string; ours: boolean }[] = [
   { id: "visit_changed", label: "We cancelled or moved her visit", ours: true },
   { id: "no_follow_up", label: "She missed a visit and nobody called", ours: true },
   { id: "no_answer", label: "She called and couldn’t reach us", ours: true },
+  { id: "family", label: "Trusted another doctor or hospital more", ours: false },
   { id: "parents_home", label: "Went to her parents’ home for the birth", ours: false },
   { id: "referred", label: "Sent to a bigger hospital for safety", ours: false },
   { id: "cost", label: "Cost", ours: false },
-  { id: "family", label: "Her family chose another hospital", ours: false },
   { id: "distance", label: "Too far", ours: false },
   { id: "unknown", label: "We don’t know", ours: false },
 ];

@@ -13,8 +13,8 @@ describe("guided story", () => {
     setStory(null);
     expect(sessionStorage.getItem("care-story")).toBeNull();
   });
-  it("opens on the hospital's day and ends on the results", () => {
-    expect(STORY[AT.day]?.as).toBe("neha");
+  it("opens on a check-up and ends on the results", () => {
+    expect(STORY[AT.check]?.as).toBe("meera");
     expect(STORY.at(-1)?.to).toBe("/impact");
     expect(AT.results).toBe(STORY.length - 1);
   });

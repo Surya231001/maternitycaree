@@ -5,26 +5,29 @@ import {
   COVER_KIND,
   SIGNS,
   doctorFree,
-  SHE_CANCELLED,
+  herChange,
   callsText,
   mayArrive,
   STATE_LABEL,
   STATES,
   clock,
   freeSlots,
+  hasSpan,
   heldUntil,
   offerMessage,
   isGood,
   laterDays,
-  needsUntil,
+  openTheatres,
   problems,
+  stateDetail,
   stateText,
   suggestSlots,
   urgentFirst,
+  usedBy,
   type Language,
   type Slot,
 } from "@/domain/ops";
-import { formatDay, formatTime } from "@/domain/care-view";
+import { formatDay } from "@/domain/care-view";
 import { AT, useStory } from "@/lib/story";
 import { cn } from "@/lib/utils";
 import { useCare } from "./space";
@@ -35,53 +38,104 @@ const TIMES = Array.from({ length: 17 }, (_, i) => {
   const value = `${String(9 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`;
   return { value, label: clock(value) };
 });
+/** Time left, not a clock time, so it never clashes with the times of the visits. */
+const minutesTo = (until: Date): string => {
+  const n = Math.max(1, Math.ceil((until.getTime() - Date.now()) / 60_000));
+  return `${n} more ${n === 1 ? "minute" : "minutes"}`;
+};
 const parse = (value: string): Slot => {
   const [doctor_id = "", time = ""] = value.split("|");
   return { doctor_id, time };
 };
 
-/** One form to change a doctor, theatre or check-up room. Everyone on the team sees the change. */
+/** One form to change a doctor or a theatre. Everyone on the team sees the change. */
 export function useStatusChange() {
-  const { change } = useCare();
-  return (s: DayStatus, preset?: { state: string; until: string }): ActionSpec => ({
-    title: s.name,
-    description: "Everyone on the team sees this straight away.",
-    submit: "Save",
-    fields: [
-      {
-        name: "state",
-        label: "Right now",
-        type: "select",
-        required: true,
-        initial: preset?.state ?? s.state,
-        options: STATES[s.kind].map((value) => ({ value, label: STATE_LABEL[value] ?? value })),
-      },
-      ...(s.kind === "clinic"
-        ? []
-        : [
-            {
-              name: "until",
-              label: s.kind === "doctor" ? "Back at" : "Free at",
-              type: "select" as const,
-              required: needsUntil(preset?.state ?? ""),
-              initial: preset?.until ?? s.until ?? "",
-              options: TIMES,
-            },
-          ]),
-    ],
-    check: (v) =>
-      needsUntil(v["state"] ?? "") && !v["until"] ? "Choose when the doctor is back." : undefined,
-    run: (v) =>
-      change({
-        action: "day_status",
-        id: s.id,
-        state: v["state"] ?? s.state,
-        ...(v["until"] ? { until: v["until"] } : {}),
-      }),
-  });
+  const { space, change } = useCare();
+  return (
+    s: DayStatus,
+    preset?: { state: string; from: string; until: string },
+    also?: (v: Record<string, string>) => string | undefined,
+  ): ActionSpec => {
+    const theatres = openTheatres(space.day, s);
+    const late = (v: Record<string, string>) => v["state"] === "running_late";
+    const spans = (v: Record<string, string>) => hasSpan(v["state"] ?? "");
+    return {
+      title: s.name,
+      description: "Everyone on the team sees this straight away.",
+      submit: "Save",
+      fields: [
+        {
+          name: "state",
+          label: s.kind === "doctor" ? "What’s happening today?" : "Right now",
+          type: "select",
+          required: true,
+          initial: preset?.state ?? s.state,
+          options: STATES[s.kind].map((value) => ({ value, label: STATE_LABEL[value] ?? value })),
+        },
+        {
+          name: "from",
+          label: "From",
+          type: "select",
+          required: true,
+          initial: preset?.from ?? s.from ?? "",
+          options: TIMES.slice(0, -1),
+          when: spans,
+        },
+        {
+          name: "until",
+          label: "Until",
+          type: "select",
+          required: true,
+          initial: preset?.until ?? s.until ?? "",
+          options: TIMES.slice(1),
+          when: spans,
+        },
+        {
+          name: "starts",
+          label: "Starts seeing mothers at",
+          type: "select",
+          required: true,
+          initial: late({ state: s.state }) ? (s.until ?? "") : "",
+          options: TIMES.slice(1),
+          when: late,
+        },
+        ...(s.kind === "doctor"
+          ? [
+              {
+                name: "theatre",
+                label: "Which theatre?",
+                type: "select" as const,
+                required: true,
+                initial: s.theatre_id ?? theatres[0]?.id ?? "none",
+                options: [
+                  ...theatres.map((t) => ({ value: t.id, label: t.name })),
+                  { value: "none", label: "Not decided yet" },
+                ],
+                when: (v: Record<string, string>) => v["state"] === "in_theatre",
+              },
+            ]
+          : []),
+      ],
+      check: (v) =>
+        spans(v) && (v["from"] ?? "") >= (v["until"] ?? "")
+          ? "The end must be after the start."
+          : also?.(v),
+      run: (v) =>
+        change({
+          action: "day_status",
+          id: s.id,
+          state: v["state"] ?? s.state,
+          ...(spans(v) ? { from: v["from"] ?? "", until: v["until"] ?? "" } : {}),
+          ...(late(v) ? { until: v["starts"] ?? "" } : {}),
+          ...(v["state"] === "in_theatre" && v["theatre"] && v["theatre"] !== "none"
+            ? { theatre_id: v["theatre"] }
+            : {}),
+        }),
+    };
+  };
 }
 
-/** Check-up rooms, doctors and theatres in one list. */
+/** Doctors and theatres in one list. */
 export function StatusList() {
   const { space: s } = useCare();
   const guided = useStory() !== null;
@@ -89,6 +143,7 @@ export function StatusList() {
   const edit = useStatusChange();
   const { change } = useCare();
   const cover = s.day.cover;
+  const lines = s.day.status.filter((x) => x.kind !== "clinic");
   const backup: ActionSpec = {
     title: "Today’s backup",
     description: "Who checks a mother when no doctor is free.",
@@ -138,7 +193,7 @@ export function StatusList() {
             </button>
           </li>
         )}
-        {s.day.status.map((x) => (
+        {lines.map((x) => (
           <li
             key={x.id}
             className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2"
@@ -155,11 +210,13 @@ export function StatusList() {
                 />
                 <span>
                   {stateText(x)}
-                  {x.note && <span className="text-muted-foreground"> · {x.note}</span>}
+                  {stateDetail(s.day, x) && (
+                    <span className="text-muted-foreground"> · {stateDetail(s.day, x)}</span>
+                  )}
                 </span>
               </p>
             </div>
-            {!guided && (
+            {!guided && !usedBy(s.day, x.id) && (
               <button
                 className="min-h-11 px-2 font-semibold text-primary underline"
                 aria-label={`Change ${x.name}`}
@@ -221,9 +278,9 @@ export function VisitsToSort() {
           action: "day_offer",
           id: v.id,
           offers: [parse(x["a"] ?? ""), parse(x["b"] ?? "")],
-          text: v.state === "cancelled" ? SHE_CANCELLED : why,
+          text: herChange(v) ?? why,
         });
-        if (guided) window.scrollTo({ top: 0 });
+        if (guided && v.id === "day-ritu") window.scrollTo({ top: 0 });
       },
     };
   };
@@ -245,7 +302,7 @@ export function VisitsToSort() {
             action: "day_offer",
             id: visit.id,
             offers,
-            text: visit.state === "cancelled" ? SHE_CANCELLED : why,
+            text: herChange(visit) ?? why,
           })
         ).day;
       }
@@ -264,11 +321,37 @@ export function VisitsToSort() {
     const until = heldUntil(v);
     if (!until) return "";
     return until > new Date()
-      ? `Both times are held until ${clock(formatTime(until.toISOString()))}.`
+      ? `Both times are held for her for ${minutesTo(until)}.`
       : "The times are no longer held. Call her.";
   };
   const days = (v: DayVisit) =>
     laterDays(day.date, v.move_by).map((value) => ({ value, label: formatDay(value) }));
+  /** A new day is only half an answer without a time and a doctor. */
+  const newDay = (
+    v: DayVisit,
+    when: (x: Record<string, string>) => boolean,
+  ): ActionSpec["fields"] => [
+    {
+      name: "day_time",
+      label: "What time?",
+      type: "select",
+      required: true,
+      initial: v.time,
+      options: TIMES.slice(0, -1),
+      when,
+    },
+    {
+      name: "day_doctor",
+      label: "With which doctor?",
+      type: "select",
+      required: true,
+      initial: v.doctor_id,
+      options: day.status
+        .filter((x) => x.kind === "doctor")
+        .map((x) => ({ value: x.id, label: x.name })),
+      when,
+    },
+  ];
   const script = [
     { language: "English", lines: [SIGNS.en.ask, SIGNS.en.then] },
     { language: "हिन्दी", lines: [SIGNS.hi.ask, SIGNS.hi.then] },
@@ -294,12 +377,18 @@ export function VisitsToSort() {
         label: "What happened?",
         type: "select",
         required: true,
-        initial: choices(v).length > 0 ? "chose" : days(v).length > 0 ? "later" : "ask",
+        initial:
+          choices(v).length > 0 && v.state !== "other_day"
+            ? "chose"
+            : days(v).length > 0
+              ? "later"
+              : "ask",
         options: [
           ...(choices(v).length > 0 ? [{ value: "chose", label: "She chose a time today" }] : []),
           ...(days(v).length > 0
             ? [{ value: "later", label: "She needs another day" }]
             : [{ value: "ask", label: "She can’t come today. Ask a doctor" }]),
+          { value: "refused", label: "She doesn’t want a visit. Tell a doctor" },
           { value: "none", label: "No answer" },
         ],
       },
@@ -332,6 +421,7 @@ export function VisitsToSort() {
         options: days(v),
         when: (x) => x["result"] === "later" && x["signs"] !== "yes",
       },
+      ...newDay(v, (x) => x["result"] === "later" && x["signs"] !== "yes"),
     ],
     run: (x) =>
       change(
@@ -339,27 +429,37 @@ export function VisitsToSort() {
           ? { action: "day_no_answer", id: v.id }
           : x["signs"] === "yes"
             ? { action: "day_ask", id: v.id, text: "She has a warning sign", unwell: true }
-            : x["result"] === "ask"
-              ? { action: "day_ask", id: v.id, text: "She can’t come at any time left today" }
-              : x["result"] === "later"
-                ? { action: "day_later", id: v.id, date: x["date"] ?? "", text: why, signs: "none" }
-                : {
-                    action: "day_settle",
-                    id: v.id,
-                    ...parse(x["a"] ?? ""),
-                    signs: "none",
-                    ...(v.state === "cancelled" ? {} : { text: why }),
-                  },
+            : x["result"] === "refused"
+              ? { action: "day_ask", id: v.id, text: "She doesn’t want a new visit" }
+              : x["result"] === "ask"
+                ? { action: "day_ask", id: v.id, text: "She can’t come at any time left today" }
+                : x["result"] === "later"
+                  ? {
+                      action: "day_later",
+                      id: v.id,
+                      date: x["date"] ?? "",
+                      time: x["day_time"] ?? "",
+                      doctor_id: x["day_doctor"] ?? v.doctor_id,
+                      text: herChange(v) ?? why,
+                      signs: "none",
+                    }
+                  : {
+                      action: "day_settle",
+                      id: v.id,
+                      ...parse(x["a"] ?? ""),
+                      signs: "none",
+                      text: herChange(v) ?? why,
+                    },
       ),
   });
-  const byPhone = (v: DayVisit) => v.phone_only || choices(v).length < 2;
+  const byPhone = (v: DayVisit) => v.phone_only || v.state === "other_day" || choices(v).length < 2;
   const askedText = (v: DayVisit) => {
     // Nobody waits for a doctor who is mid-operation.
     if (!free) return `No doctor is free. ${send}${checks}`;
     const minutes = day.rules?.doctor_minutes ?? 15;
     const until = new Date(new Date(v.asked_at ?? Date.now()).getTime() + minutes * 60_000);
     return until > new Date()
-      ? `Waiting for a doctor. No answer by ${clock(formatTime(until.toISOString()))}? ${send}${checks}`
+      ? `Waiting for a doctor. No answer in ${minutesTo(until)}? ${send}${checks}`
       : `No doctor has answered. ${send}${checks}`;
   };
   const tell = (v: DayVisit): ActionSpec => ({
@@ -382,8 +482,20 @@ export function VisitsToSort() {
           { value: "none", label: "No answer" },
         ],
       },
+      ...(v.state === "can_wait" ? newDay(v, (x) => x["result"] === "told") : []),
     ],
-    run: (x) => change({ action: x["result"] === "none" ? "day_no_answer" : "day_told", id: v.id }),
+    run: (x) =>
+      change(
+        x["result"] === "none"
+          ? { action: "day_no_answer", id: v.id }
+          : {
+              action: "day_told",
+              id: v.id,
+              ...(v.state === "can_wait"
+                ? { time: x["day_time"] ?? "", doctor_id: x["day_doctor"] ?? v.doctor_id }
+                : {}),
+            },
+      ),
   });
   // In the story, the mother the visitor will follow comes first.
   const ordered = guided
@@ -444,7 +556,7 @@ export function VisitsToSort() {
       )}
       <Section title={`Visits to sort out (${list.length})`}>
         {list.length === 0 ? (
-          <EmptyNote>Every visit today has a doctor and an open room.</EmptyNote>
+          <EmptyNote>Every visit today has a doctor.</EmptyNote>
         ) : (
           <>
             {!guided && withApp.length > 1 && (
@@ -475,15 +587,13 @@ export function VisitsToSort() {
                     </p>
                   )}
                   {v.calls > 0 && <p className="mt-1 font-semibold">{callsText(v.calls)}.</p>}
-                  {(!guided || v.id === "day-ritu") && (
-                    <button
-                      className="care-button care-button-primary mt-3"
-                      onClick={() => setSpec(byPhone(v) ? settle(v, why) : offer(v, why))}
-                    >
-                      {byPhone(v) && <Phone size={16} aria-hidden="true" />}
-                      {byPhone(v) ? "Call her" : "Offer new times"}
-                    </button>
-                  )}
+                  <button
+                    className={`care-button mt-3 ${guided && v.id !== "day-ritu" ? "care-button-quiet" : "care-button-primary"}`}
+                    onClick={() => setSpec(byPhone(v) ? settle(v, why) : offer(v, why))}
+                  >
+                    {byPhone(v) && <Phone size={16} aria-hidden="true" />}
+                    {byPhone(v) ? "Call her" : "Offer new times"}
+                  </button>
                 </li>
               ))}
             </ul>
@@ -552,6 +662,7 @@ const VISIT_STATE: Record<DayVisit["state"], string> = {
   can_wait: "With a doctor",
   coming: "Coming in now",
   later: "Another day",
+  other_day: "Wants another day",
 };
 /** For the front desk: who may walk in for a visit that can't go ahead. */
 export function MayArrive() {
@@ -601,7 +712,15 @@ export function TodaysVisits() {
                 {s.day.status.find((x) => x.id === v.doctor_id)?.name}
               </span>
             </span>
-            <span className="text-muted-foreground">{VISIT_STATE[v.state]}</span>
+            <span className="text-right text-muted-foreground">
+              {VISIT_STATE[v.state]}
+              {v.state === "later" && v.later_on && (
+                <span className="block">
+                  {formatDay(v.later_on)}
+                  {v.later_time && `, ${clock(v.later_time)}`}
+                </span>
+              )}
+            </span>
           </li>
         ))}
       </ul>

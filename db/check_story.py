@@ -21,11 +21,13 @@ assert rpc('cc_story',me)=={'ok':True}  # an empty answer breaks the demo's serv
 s=rpc('cc_ops',me,'read')
 assert s['activeId']=='neha' and {d['id']:d['state'] for d in s['day']['status']}['doc-meera']=='available'
 rpc('cc_demo',other,'switch','farah'); assert len(rpc('cc_ops',other,'read')['my_reports'])==1
-rpc('cc_demo',me,'switch','meera'); rpc('cc_ops',me,'day_status',{'id':'doc-meera','state':'in_theatre','until':'14:00'})
+rpc('cc_demo',me,'switch','meera'); rpc('cc_ops',me,'day_status',{'id':'doc-meera','state':'in_theatre','from':'11:00','until':'14:00','theatre_id':'theatre-2'})
 rpc('cc_demo',me,'switch','neha'); rpc('cc_ops',me,'day_offer',{'id':'day-ritu','offers':[{'doctor_id':'doc-kiran','time':'12:00'},{'doctor_id':'doc-meera','time':'14:00'}]})
 rpc('cc_demo',me,'switch','ritu'); s=rpc('cc_ops',me,'day_settle',{'id':'day-ritu','doctor_id':'doc-kiran','time':'12:00'}); assert s['day']['visits'][0]['state']=='moved'
-rpc('cc_demo',me,'switch','neha'); s=rpc('cc_ops',me,'stay_save',{'patient_id':'ritu','plan':'here'}); assert [x['plan'] for x in s['stays'] if x['patient_id']=='ritu']==['here']
+rpc('cc_demo',me,'switch','neha'); s=rpc('cc_ops',me,'read'); k=[x for x in s['appointments'] if x['status']=='missed']; assert [x['id'] for x in k]==['kavya-visit']
+s=rpc('cc_ops',me,'visit_rebook',{'id':'kavya-visit','date':k[0]['book_by'],'time':'10:00','text':'Dr. Meera Iyer, Check-up room 1','request_key':str(uuid.uuid4())}); assert [x for x in s['appointments'] if x['patient_id']=='kavya' and x['status']=='confirmed']
+s=rpc('cc_ops',me,'task_done',{'id':'rebook','text':'Rebooked'}); assert [x['status'] for x in s['tasks'] if x['id']=='rebook']==['done']
 assert rpc('cc_ops',other,'read')['activeId']=='farah' and sql(template)==before
 rpc('cc_story',me); s=rpc('cc_ops',me,'read')
 assert [x['plan'] for x in s['stays'] if x['patient_id']=='ritu']==['unsure'] and [v['state'] for v in s['day']['visits'] if v['id']=='day-ritu']==['booked']
-print('PASS: needs a visitor session; clean start on the day; one saved visit to a recorded birth plan; other visitors and the template untouched; repeat.')
+print('PASS: needs a visitor session; clean start on the day; a saved visit and a missed mother rebooked; other visitors and the template untouched; repeat.')

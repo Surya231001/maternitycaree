@@ -31,25 +31,75 @@ export function DayVisitCard({ guided }: { guided: boolean }) {
       setFailed("We couldn’t send this. Don’t wait: come to the hospital or call 112.");
     }
   };
-  const cancel: ActionSpec = {
-    title: "Can’t come today?",
-    description: "Your care team will offer you new times.",
-    submit: "Tell my care team",
+  const own = doctor(v.doctor_id);
+  /** She can always say no. Every free time today, another day, or no visit. */
+  const other: ActionSpec = {
+    title: v.state === "offered" ? "Neither time suits you?" : "Change your visit",
+    description: "Choose what works for you.",
+    submit: "Send",
     fields: [
       {
-        name: "text",
+        name: "what",
+        label: "What would you like?",
+        type: "select",
+        required: true,
+        options: [
+          ...(s.day.free.length > 0 ? [{ value: "today", label: "A different time today" }] : []),
+          { value: "other_day", label: "Another day" },
+          { value: "cancel", label: "Cancel this visit" },
+        ],
+      },
+      {
+        name: "slot",
+        label: "Time and doctor",
+        type: "select",
+        required: true,
+        options: s.day.free.map((o) => ({
+          value: `${o.doctor_id}|${o.time}`,
+          label: `${clock(o.time)}, ${doctor(o.doctor_id)}`,
+        })),
+        when: (x) => x["what"] === "today",
+      },
+      {
+        name: "who",
+        label: "Which doctor?",
+        type: "select",
+        required: true,
+        initial: `with ${own}`,
+        options: [
+          { value: `with ${own}`, label: `${own}, your doctor` },
+          ...s.day.status
+            .filter((d) => d.id !== v.doctor_id)
+            .map((d) => ({ value: `with ${d.name}`, label: d.name })),
+          { value: "with any doctor", label: "Any doctor" },
+        ],
+        when: (x) => x["what"] === "other_day",
+      },
+      {
+        name: "why",
         label: "What’s the problem?",
         type: "select",
         required: true,
         options: [
           "I can’t get there",
           "I’m not well",
-          "The time doesn’t suit me",
+          "I want to see another hospital",
           "Something else",
         ].map((value) => ({ value, label: value })),
+        when: (x) => x["what"] === "cancel",
       },
     ],
-    run: (x) => change({ action: "day_cancel", id: v.id, text: x["text"] ?? "" }),
+    run: async (x) => {
+      const [doctor_id = "", time = ""] = (x["slot"] ?? "").split("|");
+      await change(
+        x["what"] === "today"
+          ? { action: "day_settle", id: v.id, doctor_id, time }
+          : x["what"] === "other_day"
+            ? { action: "day_other_day", id: v.id, text: x["who"] ?? "with any doctor" }
+            : { action: "day_cancel", id: v.id, text: x["why"] ?? "" },
+      );
+      window.scrollTo({ top: 0 });
+    },
   };
   return (
     <div className="mt-5 rounded-2xl border border-border bg-card p-5">
@@ -69,11 +119,28 @@ export function DayVisitCard({ guided }: { guided: boolean }) {
               </button>
             ))}
           </div>
+          <button
+            className="care-button care-button-quiet mt-3 w-full text-lg"
+            disabled={saving}
+            onClick={() => setSpec(other)}
+          >
+            Neither suits me
+          </button>
+        </>
+      ) : v.state === "other_day" ? (
+        <>
+          <h2 className="text-2xl">You asked for another day, {v.reason}</h2>
+          <p className="mt-2 text-lg">
+            Your care team will call you today to agree the day and time. You don’t need to come at{" "}
+            {clock(v.time)}.
+          </p>
         </>
       ) : v.state === "cancelled" ? (
         <>
           <h2 className="text-2xl">Your visit today is cancelled</h2>
-          <p className="mt-2 text-lg">Your care team will offer you new times here.</p>
+          <p className="mt-2 text-lg">
+            You don’t need to come. Your care team will check if you’d like another time.
+          </p>
         </>
       ) : ["asked", "come_now", "can_wait"].includes(v.state) ? (
         <>
@@ -89,8 +156,14 @@ export function DayVisitCard({ guided }: { guided: boolean }) {
         </>
       ) : v.state === "later" ? (
         <>
-          <h2 className="text-2xl">Your visit is now on {formatDay(v.later_on ?? "")}</h2>
-          <p className="mt-2 text-lg">Your care team will call you with the time.</p>
+          <h2 className="text-2xl">
+            Your visit is now on {formatDay(v.later_on ?? "")}
+            {v.later_time && ` at ${clock(v.later_time)}`}
+          </h2>
+          <p className="mt-2 text-lg">
+            With {doctor(v.doctor_id)}.
+            {!v.later_time && " Your care team will call you with the time."}
+          </p>
         </>
       ) : (
         <>
@@ -101,9 +174,9 @@ export function DayVisitCard({ guided }: { guided: boolean }) {
           {!guided && v.state !== "arrived" && (
             <button
               className="mt-2 min-h-11 font-semibold text-primary underline"
-              onClick={() => setSpec(cancel)}
+              onClick={() => setSpec(other)}
             >
-              I can’t come
+              Change or cancel
             </button>
           )}
         </>

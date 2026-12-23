@@ -17,18 +17,29 @@ export type StoryStep = {
 };
 export const STORY: StoryStep[] = [
   {
-    as: "neha",
+    as: "meera",
     to: "/demo",
-    title: "Neha sees the whole day on one page.",
-    text: "She runs the care team by phone. Doctors, operation theatres, check-up rooms and visits used to be in separate sheets.",
-    next: "Then a doctor gets an emergency",
+    title: "One check-up shows who is high risk.",
+    text: "Meenakshi is here for her first scan, and her blood test is back. Fixed rules sort every mother by risk and give the reason.",
+    todo: "Under Meenakshi, tap Add check-up, then Save.",
+    done: "Meenakshi is now high risk, with the reason and the extra care she needs.",
+    next: "See who needs the doctor now",
+  },
+  {
+    as: "meera",
+    to: "/demo",
+    title: "Farah’s blood pressure at home is too high.",
+    text: "Dr. Meera was told at once. After 15 minutes without an answer, the backup doctor was told too.",
+    todo: "Under Farah, tap Reply, then Send reply.",
+    done: "Farah has her answer, and Neha has a call to make.",
+    next: "Then the doctor gets an emergency",
   },
   {
     as: "meera",
     to: "/demo",
     title: "Dr. Meera has an emergency operation.",
-    text: "Three mothers are due to see her before 2 pm. Usually nobody tells them in time.",
-    todo: "Tap I’m going into theatre, then Save.",
+    text: "It runs from 11 am to 2 pm. Three mothers are due to see her in that time, and usually nobody tells them.",
+    todo: "Tap I’m going into theatre, check the times, then Save.",
     done: "The whole team can see it.",
     next: "See what Neha sees now",
   },
@@ -36,8 +47,8 @@ export const STORY: StoryStep[] = [
     as: "neha",
     to: "/demo",
     title: "The affected visits are already listed.",
-    text: "Neha doesn’t have to work out who needs a call. She starts with Ritu.",
-    todo: "Tap Offer new times, then Send both times.",
+    text: "Three are because of the operation. In the other two, a doctor is on leave and a mother has no ride. We’ll follow Ritu.",
+    todo: "Under Ritu, tap Offer new times, then Send both times.",
     done: "Ritu has two times to choose from.",
     next: "See it as Ritu",
   },
@@ -46,29 +57,20 @@ export const STORY: StoryStep[] = [
     to: "/demo",
     title: "Ritu hasn’t left home yet.",
     text: "Without this, she’d have travelled to find no doctor.",
-    todo: "Choose a time.",
-    done: "Her visit is saved, and nobody had to call.",
-    next: "Later that day",
-  },
-  {
-    as: "neha",
-    to: "/demo",
-    title: "Now Neha asks the question that matters.",
-    text: "Ritu wasn’t sure about giving birth here, because an earlier visit was cancelled. Neha can offer to book her next one now, with her own doctor.",
-    todo: "Tap Update for Ritu, then Save her answer.",
-    done: "Ritu plans to give birth here.",
-    next: "See what the hospital gains",
+    todo: "Choose a time, or tap Neither suits me.",
+    done: "Neha sees her answer straight away.",
+    next: "See what the hospital can measure",
   },
   {
     as: "neha",
     to: "/impact",
-    title: "One saved visit can keep a birth.",
-    text: "In this invented example, 37 mothers left after a visit was changed or missed. Those are the ones this helps first.",
+    title: "Is every mother getting her care on time?",
+    text: "The head of maternity can check this every week. The patients and numbers here are invented.",
     next: "Finish",
   },
 ];
 /** Named steps, so screens don’t depend on their order. */
-export const AT = { day: 0, theatre: 1, team: 2, choose: 3, plan: 4, results: 5 } as const;
+export const AT = { check: 0, alert: 1, theatre: 2, team: 3, choose: 4, results: 5 } as const;
 
 const KEY = "care-story";
 const listeners = new Set<() => void>();
