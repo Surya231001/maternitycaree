@@ -6,7 +6,7 @@
     <title>CARE Companion</title>
     <meta
       name="description"
-      content="For small maternity hospitals: doctors, theatres, check-up rooms and visits on one page, so no visit is lost when a doctor gets an emergency. A demo with fictional patients."
+      content="For small maternity hospitals: doctors, theatres and visits on one page, so no visit is lost when a doctor gets an emergency. A demo with fictional patients."
     />
     <meta name="robots" content="noindex" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -14,8 +14,8 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Source+Sans+3:wght@400;500;600;700&display=swap"
     />
-    <script type="module" crossorigin src="/assets/index-BHQ_vTDp.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/styles-BAfHcWHF.css">
+    <script type="module" crossorigin src="/assets/index-B3NwxmqJ.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/styles-C-QjK8US.css">
   </head>
   <body class="min-h-screen bg-background text-foreground antialiased">
     <div id="app"></div>
@@ -24,14 +24,23 @@
       <h1>CARE Companion</h1>
       <p>
         For maternity hospitals where two or three people run everything by phone and Excel. The aim
-        is that more registered mothers stay until the birth. This demo needs JavaScript; open it in
-        a browser. All patients and numbers are invented.
+        is that every mother gets her check-ups on time. This demo needs JavaScript; open it in a
+        browser. All patients and numbers are invented.
       </p>
-      <h2>What ships first: the hospital’s day</h2>
+      <h2>What ships first</h2>
       <ul>
         <li>
-          One page shows every doctor, operation theatre and check-up room, and today’s visits. Open
-          /demo?as=neha (care coordinator) or /demo?as=sam (floor manager).
+          Every check-up (blood pressure, haemoglobin, sugar, urine protein, weight) sorts the
+          mother as high or low risk, with the reason, by fixed rules. Open /demo?as=meera, then
+          Mothers by risk.
+        </li>
+        <li>
+          A high blood pressure sent from home goes to her doctor at once, with a time limit and a
+          backup doctor.
+        </li>
+        <li>
+          One page shows every doctor, operation theatre, with start and end times, and today’s
+          visits. Open /demo?as=neha (care coordinator) or /demo?as=sam (floor manager).
         </li>
         <li>
           When a doctor gets an emergency, the affected visits are listed with the reason, and the
@@ -49,12 +58,13 @@
           rules are version 1 and marked as a draft until a doctor approves them.
         </li>
         <li>
-          Birth plans record where each mother plans to give birth, and why she might go elsewhere,
-          and whether she has a written cost estimate. Open /demo?as=neha, then Birth plans.
+          A mother who misses a visit stays on the list until someone reaches her. Birth plans
+          record what each mother says when asked, with trust in a particular doctor as the first
+          reason, and whether she has a written cost estimate. Open /demo?as=neha, then Birth plans.
         </li>
-        <li>Results show how many mothers stay and why others left. Open /impact.</li>
+        <li>Results show which mothers are up to date with their care. Open /impact.</li>
       </ul>
-      <h2>Planned next: symptom reports</h2>
+      <h2>Reports from home</h2>
       <p>
         A mother reports what feels wrong, fixed rules say how soon she needs care, and her doctor
         replies. Open /demo?as=farah.
