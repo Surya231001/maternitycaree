@@ -6,6 +6,8 @@ alter table public.cc_day_visits add column phone text;
 -- Each saved row's key (the file's id and its line), so a part sent twice adds nothing twice. A reset takes the keys with the visits.
 create table public.cc_day_imports (
  sandbox_id uuid not null, key text not null, visit_id text not null, saved_at timestamptz not null default now(),
+ -- Who saved it, and whether it changed a time. What happened today counts these, one line per sheet.
+ actor_id text not null, changed boolean not null default false,
  primary key (sandbox_id,key),
  foreign key (sandbox_id,visit_id) references public.cc_day_visits(sandbox_id,id) on delete cascade);
 alter table public.cc_day_imports enable row level security;
@@ -92,13 +94,13 @@ begin
     select p_sid,v_id,g->>'patient_id',coalesce(p.full_name,btrim(r->>'name')),coalesce(not p.has_smartphone,false),coalesce(nullif(btrim(r->>'kind'),''),'Visit'),
      r->>'doctor_id',(r->>'time')::time,'booked',(r->>'time')::time,p_pid,now(),nullif(btrim(r->>'phone'),'')
     from (select 1) one left join public.cc_profiles p on p.sandbox_id=p_sid and p.id=g->>'patient_id';
-   insert into public.cc_day_imports(sandbox_id,key,visit_id) values(p_sid,r->>'key',v_id);
+   insert into public.cc_day_imports(sandbox_id,key,visit_id,actor_id) values(p_sid,r->>'key',v_id,p_pid);
    perform public.cc_log(p_sid,p_pid,'visit_imported','day_visits',v_id);
    n_add := n_add+1;
   elsif g->>'group'='different' and coalesce((r->>'change')::boolean,false) and g->>'locked' is null then
    v_id := g->'visit'->>'id';
    update public.cc_day_visits set doctor_id=r->>'doctor_id',at_time=(r->>'time')::time,state='moved',offers='[]',handled_by=p_pid,updated_at=now() where sandbox_id=p_sid and id=v_id;
-   insert into public.cc_day_imports(sandbox_id,key,visit_id) values(p_sid,r->>'key',v_id);
+   insert into public.cc_day_imports(sandbox_id,key,visit_id,actor_id,changed) values(p_sid,r->>'key',v_id,p_pid,true);
    perform public.cc_log(p_sid,p_pid,'visit_import_changed','day_visits',v_id);
    n_change := n_change+1;
   else n_skip := n_skip+1;
@@ -131,4 +133,20 @@ begin
  src := replace(src,a3,$b$ return result||coalesce(v_import,'{}'::jsonb);
 end$b$);
  execute src;
+end $mig$;
+
+-- What happened today: one line per sheet, however many parts it was sent in. Counts only, no names or phones. Staff only.
+do $mig$
+declare src text; a text := $a$else e.id end) q$a$;
+begin
+ src := pg_get_functiondef('public.cc_day_log(uuid,text,text)'::regprocedure);
+ if (length(src)-length(replace(src,a,'')))/length(a)<>1 then raise exception 'Expected one line'; end if;
+ execute replace(src,a,$b$else e.id end
+  union all
+  select jsonb_build_object('id','import-'||split_part(i.key,':',1),'at',min(i.saved_at),'actor',max(a.full_name),'role',max(r.role),'action','visits_imported','count',1,'about','',
+    'detail',(count(*) filter (where not i.changed))||'|'||(count(*) filter (where i.changed)))
+  from public.cc_day_imports i join public.cc_profiles a on a.sandbox_id=p_sid and a.id=i.actor_id join public.cc_user_roles r on r.sandbox_id=p_sid and r.profile_id=i.actor_id
+  where i.sandbox_id=p_sid and p_role in ('admin','coordinator','clinician')
+   and (i.saved_at at time zone 'Asia/Kolkata')::date=(now() at time zone 'Asia/Kolkata')::date
+  group by split_part(i.key,':',1)) q$b$);
 end $mig$;

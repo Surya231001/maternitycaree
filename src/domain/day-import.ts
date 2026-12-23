@@ -275,6 +275,19 @@ export const toSave = (
   });
 export const addCount = (rows: PreviewRow[], picks: Record<string, string>, ticks: Set<string>) =>
   toSave(rows, picks, ticks).length;
+/** The main button: "Add 3 visits", "Add 3 visits, change 1", or "Change 1 visit". */
+export const saveLabel = (
+  rows: PreviewRow[],
+  picks: Record<string, string>,
+  ticks: Set<string>,
+): string => {
+  const out = toSave(rows, picks, ticks);
+  const changes = out.filter((r) => r.change).length;
+  const adds = out.length - changes;
+  const visits = (n: number) => `${n} ${n === 1 ? "visit" : "visits"}`;
+  if (!adds && changes) return `Change ${visits(changes)}`;
+  return `Add ${visits(adds)}${changes ? `, change ${changes}` : ""}`;
+};
 /** A mother who could be two people must be picked before anything is saved. */
 export const needsPick = (rows: PreviewRow[], picks: Record<string, string>) =>
   rows.some((r) => r.group === "pick" && !picks[r.key]);

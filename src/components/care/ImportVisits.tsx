@@ -8,6 +8,7 @@ import {
   preview,
   readCsv,
   readXlsx,
+  saveLabel,
   toCheck,
   toParts,
   toRows,
@@ -333,14 +334,19 @@ function Preview({
                       {r.locked ? (
                         <p className="text-muted-foreground">{r.locked}</p>
                       ) : (
-                        <label className="flex min-h-11 items-center gap-2">
-                          <input
-                            type="checkbox"
-                            checked={ticks.has(r.key)}
-                            onChange={(e) => onTick(r.key, e.target.checked)}
-                          />
-                          {`Change ${r.row.name}’s visit to ${clock(r.send.time)}`}
-                        </label>
+                        <>
+                          <label className="flex min-h-11 items-center gap-2">
+                            <input
+                              type="checkbox"
+                              checked={ticks.has(r.key)}
+                              onChange={(e) => onTick(r.key, e.target.checked)}
+                            />
+                            {`Change ${r.row.name}’s visit to ${clock(r.send.time)}`}
+                          </label>
+                          <p className="text-muted-foreground">
+                            Tick only if she has agreed to the new time.
+                          </p>
+                        </>
                       )}
                     </div>
                   )}
@@ -356,7 +362,7 @@ function Preview({
         disabled={busy || n === 0 || needsPick(rows, picks)}
         onClick={onSave}
       >
-        {`Add ${n} ${n === 1 ? "visit" : "visits"}`}
+        {saveLabel(rows, picks, ticks)}
       </button>
     </div>
   );

@@ -155,10 +155,11 @@ describe("Import today's visits", () => {
     expect(screen.getByText("Sheet 1:30 pm, Dr. Meera Iyer")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: "None of these, she is new" }));
     expect(screen.getByRole("button", { name: "Add 3 visits" })).toBeEnabled();
+    expect(screen.getByText("Tick only if she has agreed to the new time.")).toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("checkbox", { name: "Change Pooja Hegde’s visit to 1:30 pm" }),
     );
-    expect(screen.getByRole("button", { name: "Add 4 visits" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Add 3 visits, change 1" })).toBeEnabled();
   });
   it("waits for Neha to pick when two mothers could match", async () => {
     setup();

@@ -34,3 +34,16 @@ describe("shared day", () => {
       );
   });
 });
+
+describe("an imported sheet in What happened today", () => {
+  const imp = (detail: string) =>
+    eventText(e("visits_imported", { role: "coordinator", about: "", detail }));
+  it("says how many visits were added, with no names", () => {
+    expect(imp("3|0")).toBe("Added 3 visits from a sheet");
+    expect(imp("1|0")).toBe("Added 1 visit from a sheet");
+  });
+  it("adds the changed times", () => {
+    expect(imp("3|1")).toBe("Added 3 visits from a sheet and changed 1");
+    expect(imp("0|2")).toBe("Changed 2 visits from a sheet");
+  });
+});

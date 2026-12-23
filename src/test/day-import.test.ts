@@ -14,6 +14,7 @@ import {
   parseTime,
   readCsv,
   readXlsx,
+  saveLabel,
   toParts,
   toRows,
   type SheetRow,
@@ -282,6 +283,14 @@ describe("the preview: what Neha sees before anything is saved", () => {
   });
   it("never counts a ticked row that is locked", () =>
     expect(addCount(rows, {}, new Set([`${batch}:7`]))).toBe(1));
+  it("names adds and changes on the button", () => {
+    expect(saveLabel(rows, {}, new Set())).toBe("Add 1 visit");
+    expect(saveLabel(rows, { [`${batch}:5`]: "new" }, new Set([`${batch}:4`]))).toBe(
+      "Add 2 visits, change 1",
+    );
+    const onlyChange = rows.filter((r) => r.group === "different");
+    expect(saveLabel(onlyChange, {}, new Set([`${batch}:4`]))).toBe("Change 1 visit");
+  });
   it("knows when a pick is still missing", () => {
     expect(needsPick(rows, {})).toBe(true);
     expect(needsPick(rows, { [`${batch}:5`]: "p:farah2" })).toBe(false);

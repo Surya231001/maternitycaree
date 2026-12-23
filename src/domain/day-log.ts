@@ -73,6 +73,13 @@ export const eventText = (e: DayEvent, mine = false): string => {
       return `Answered ${her} question`;
     case "task_done":
       return `Finished a call or task for ${to}`;
+    case "visits_imported": {
+      // Counts only. The sheet's names and phones never reach this line.
+      const [added = 0, changed = 0] = e.detail.split("|").map(Number);
+      const visits = (n: number) => `${n} ${n === 1 ? "visit" : "visits"}`;
+      if (!added && changed) return `Changed ${visits(changed)} from a sheet`;
+      return `Added ${visits(added)} from a sheet${changed ? ` and changed ${changed}` : ""}`;
+    }
     case "plan_change_approved":
       return `Approved extra care for ${to}`;
     default:

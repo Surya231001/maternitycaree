@@ -70,6 +70,10 @@ assert after['day-pooja']['time']=='12:00' and after['day-divya']['state']=='can
 # Dr. Latha is on leave, so Nirmala's visit needs sorting out.
 assert sql(f"select public.cc_day_free('{sid}','doc-latha','14:00','{n['id']}')")=='f'
 
+# One line in What happened today, with counts only: no names, no phones.
+L=lambda s:[e for e in s['day']['log'] if e['action']=='visits_imported']
+lines=L(out); assert len(lines)==1 and lines[0]['detail']=='2|0' and lines[0]['about']=='' and lines[0]['actor']=='Neha Kulkarni', lines
+assert '9000' not in json.dumps(out['day']['log']) and 'Kamala' not in json.dumps(lines)
 # The same part sent again adds nothing.
 again=do('day_import',rows=sheet)
 assert again['imported']['added']==0 and len(V(again))==10, again['imported']
@@ -82,11 +86,19 @@ batch=str(uuid.uuid4())
 out=do('day_import',rows=[row(2,'09:00','Meena Rai','90000 00011','Routine visit','doc-kiran'),row(3,'09:30','Meena Rai','90000 00011','Routine visit','doc-kiran')])
 assert out['imported']['added']==1 and sum(v['name']=='Meena Rai' for v in out['day']['visits'])==1, out['imported']
 
+# One import sent in two parts is still one line.
+batch=str(uuid.uuid4())
+do('day_import',rows=[row(2,'09:30','Leela Menon','90000 00021','Routine visit','doc-kiran')])
+out=do('day_import',rows=[row(3,'14:30','Sarita Das','90000 00022','Routine visit','doc-kiran')])
+assert [e['detail'] for e in L(out)].count('2|0')==2 and len(L(out))==3, L(out)
 # Ticked: Pooja moves to 13:30 on the board, and everyone sees it.
 batch=str(uuid.uuid4())
 out=do('day_import',rows=[row(4,'13:30','Pooja Hegde','','36-week visit','doc-meera',change=True)])
 assert out['imported']['changed']==1 and V(out)['day-pooja']['time']=='13:30' and V(out)['day-pooja']['state']=='moved'
+assert any(e['detail']=='0|1' for e in L(out)), L(out)
 assert V(as_('meera'))['day-pooja']['time']=='13:30'
+# Staff see the line; the mother doesn't.
+assert len(L(as_('sam')))==4 and L(as_('ritu'))==[]
 # A locked row can't be changed by ticking it.
 batch=str(uuid.uuid4())
 as_('neha'); out=do('day_import',rows=[row(9,'15:30','Grace D’Souza','','Postnatal check','doc-kiran',change=True)])
@@ -97,7 +109,7 @@ s=as_('neha'); assert V(s)[k['id']]['phone']=='90000 00004'
 for who in ('sam','meera'):
     s=as_(who); assert all(v.get('phone') is None for v in s['day']['visits']), who
 # An audit entry for each visit added or changed.
-assert sql(f"select count(*) from public.cc_audit_log where sandbox_id='{sid}' and action in ('visit_imported','visit_import_changed')")=='4'
+assert sql(f"select count(*) from public.cc_audit_log where sandbox_id='{sid}' and action in ('visit_imported','visit_import_changed')")=='6'
 # Closed to visitors like every cc_* table and inner function.
 for t in ('cc_day_imports',):
     try: sql(f'set role anon; select * from public.{t}')
