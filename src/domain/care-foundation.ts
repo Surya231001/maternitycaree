@@ -78,6 +78,29 @@ const dayVisitSchema = z.object({
   /** The last day the care team can agree without a doctor. */
   move_by: text.optional(),
 });
+const dayEventSchema = z.object({
+  id: z.string(),
+  at: z.string(),
+  actor: z.string(),
+  role: z.string(),
+  action: z.string(),
+  count: z.number(),
+  about: z.string(),
+  detail: z.string(),
+});
+const dayNumbersSchema = z.object({
+  days_ago: z.number(),
+  date: z.string(),
+  visits: z.number(),
+  affected: z.number(),
+  sorted: z.number(),
+  reports: z.number(),
+  reports_on_time: z.number(),
+  home_readings: z.number(),
+  booked_by_mothers: z.number(),
+});
+export type DayEvent = z.infer<typeof dayEventSchema>;
+export type DayNumbers = z.infer<typeof dayNumbersSchema>;
 const daySchema = z.object({
   date: z.string(),
   status: z.array(dayStatusSchema),
@@ -88,6 +111,10 @@ const daySchema = z.object({
   slots: z
     .array(z.object({ doctor_id: z.string(), date: z.string(), times: z.array(z.string()) }))
     .default([]),
+  /** What everyone did today, in order. Each person gets only what they may know. */
+  log: z.array(dayEventSchema).default([]),
+  /** Today first, then past days. For the floor manager and the care coordinator. */
+  numbers: z.array(dayNumbersSchema).default([]),
   /** When each doctor sees mothers, every week. Monday is 1. */
   hours: z
     .array(

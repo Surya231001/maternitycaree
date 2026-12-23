@@ -25,6 +25,7 @@ import { ClinicalPicture, PatientQuestions, PlanChange, ReportEvidence } from ".
 import { ActionDialog, type ActionSpec } from "./ActionDialog";
 import { useStatusChange } from "./DayBoard";
 import { MotherList } from "./MotherList";
+import { DayLog } from "./DayLog";
 import { clock, laterDays, problems, stateText } from "@/domain/ops";
 import type { DayVisit } from "@/domain/care-foundation";
 import { Input } from "@/components/ui/input";
@@ -58,11 +59,11 @@ export function ClinicianHome() {
       today,
     );
   const queue = sortQueue(s.queue);
-  // The story follows Asha, so her report comes first there.
+  // The story follows Ritu, so her report comes first there.
   if (step === AT.alert)
     queue.sort(
       (a, b) =>
-        Number(field(b, "patient_id") === "asha") - Number(field(a, "patient_id") === "asha"),
+        Number(field(b, "patient_id") === "ritu") - Number(field(a, "patient_id") === "ritu"),
     );
   const open = queue.filter(isUnanswered);
   const answered = queue.filter((a) => field(a, "status") === "answered");
@@ -115,7 +116,10 @@ export function ClinicianHome() {
           : { action: "day_decide", id: v.id, decision: "now" },
       ),
   });
-  const isExample = (a: CareRow) => step === AT.alert && field(a, "patient_id") === "asha";
+  const isExample = (a: CareRow) =>
+    step === AT.alert &&
+    field(a, "patient_id") === "ritu" &&
+    /blood pressure/i.test(field(a, "symptom"));
   const outcome = (a: CareRow): ActionSpec => ({
     title: `Reply to ${name(field(a, "patient_id"))}`,
     description: "She sees this in the app straight away.",
@@ -127,14 +131,14 @@ export function ClinicianHome() {
         type: "textarea",
         required: true,
         initial: isExample(a)
-          ? "Your blood pressure is too high. Please come to the hospital now. Don’t wait for your next visit."
+          ? "Your blood pressure is high, so I want to see you today. Please don’t miss your visit. If you get a bad headache or blurred vision, come at once."
           : "",
       },
       {
         name: "follow_up",
         label: "Ask the coordinator to",
         type: "text",
-        initial: isExample(a) ? "Call Asha and check she is on her way" : "",
+        initial: isExample(a) ? "Make sure Ritu is seen today" : "",
       },
       { name: "date", label: "By", type: "date", initial: today, min: today },
     ],
@@ -264,7 +268,7 @@ export function ClinicianHome() {
     <>
       <section className="py-7">
         <h1 className="text-3xl leading-tight sm:text-4xl">Who needs you first</h1>
-        {mine && (!guided || step === AT.theatre) && (
+        {mine && !guided && (
           <div className="mt-5 rounded-2xl border border-border bg-card p-4">
             <p className="text-lg">
               The team sees you as <strong className="font-semibold">{stateText(mine)}</strong>.
@@ -277,7 +281,8 @@ export function ClinicianHome() {
             ) : (
               myVisits.length > 0 && (
                 <p className="mt-1 text-muted-foreground">
-                  Your visits today: {myVisits.map((v) => clock(v.time)).join(", ")}
+                  Your visits today:{" "}
+                  {myVisits.map((v) => `${clock(v.time)} ${v.name.split(" ")[0]}`).join(", ")}
                 </p>
               )
             )}
@@ -286,33 +291,15 @@ export function ClinicianHome() {
                 <button
                   className="care-button care-button-primary"
                   onClick={() =>
-                    setSpec(
-                      edit(
-                        mine,
-                        { state: "in_theatre", from: "11:00", until: "14:00" },
-                        // The story follows Ritu's 11:30 visit, so the operation has to cover it.
-                        (v) =>
-                          guided &&
-                          (v["state"] !== "in_theatre" ||
-                            (v["from"] ?? "") > "11:30" ||
-                            (v["until"] ?? "") <= "11:30")
-                            ? "In this story the operation covers Ritu’s 11:30 visit. Start by 11:30 am and end after it."
-                            : undefined,
-                      ),
-                    )
+                    setSpec(edit(mine, { state: "in_theatre", from: "11:00", until: "14:00" }))
                   }
                 >
                   I’m going into theatre
                 </button>
               )}
-              {!guided && (
-                <button
-                  className="care-button care-button-quiet"
-                  onClick={() => setSpec(edit(mine))}
-                >
-                  Change
-                </button>
-              )}
+              <button className="care-button care-button-quiet" onClick={() => setSpec(edit(mine))}>
+                Change
+              </button>
             </div>
           </div>
         )}
@@ -386,6 +373,7 @@ export function ClinicianHome() {
             </Section>
           )}
           {!guided && <PatientQuestions />}
+          {!guided && <DayLog />}
           {answered.length > 0 && (
             <Section title="Answered">
               <ul className="grid gap-3">{answered.map((a) => row(a, !guided))}</ul>

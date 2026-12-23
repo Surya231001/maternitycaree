@@ -19,6 +19,7 @@ import { AT, useStory } from "@/lib/story";
 import { useCare } from "./space";
 import { DayVisitCard } from "./DayVisitCard";
 import { Progress } from "./Progress";
+import { DayLog } from "./DayLog";
 import { BookVisit } from "./BookVisit";
 import { Section, VisitItem } from "./bits";
 
@@ -130,8 +131,17 @@ export function PatientToday() {
             <p className="mt-2 text-lg">{GUIDANCE.urgent.body}</p>
           </div>
         )}
-        {step !== AT.home && <DayVisitCard guided={guided} />}
-        {(!guided || step === AT.home) && <Progress />}
+        {step === AT.choose && (
+          <ul className="mt-5 grid gap-3">
+            {reports
+              .filter((r) => field(r, "reply"))
+              .slice(0, 1)
+              .map(report)}
+          </ul>
+        )}
+        {step === AT.home && <Progress />}
+        <DayVisitCard guided={guided} />
+        {!guided && <Progress />}
         {!guided && current.length > 0 && (
           <ul className="mt-5 grid gap-3">{current.map(report)}</ul>
         )}
@@ -193,6 +203,7 @@ export function PatientToday() {
         </Section>
       )}
 
+      {!guided && <DayLog title="Your day" />}
       {!guided && (
         <section className="border-t border-border py-6">
           {earlier.length > 0 && (

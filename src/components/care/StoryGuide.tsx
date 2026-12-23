@@ -1,25 +1,30 @@
 import { ArrowRight } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { STORY, setStory } from "@/lib/story";
+import { RoleMark } from "./RoleMark";
 
 /** What is happening on this screen of the story, and the one thing to do. */
-export function StoryNote({ step, ready }: { step: number; ready: boolean }) {
+export function StoryNote({ step, ready, who }: { step: number; ready: boolean; who: string }) {
   const now = STORY[step];
   if (!now) return null;
   return (
     <section aria-label="Guide" className="rounded-2xl bg-primary p-5 text-primary-foreground">
       <div className="flex items-center justify-between gap-3">
         <p className="font-semibold">
-          Step {step + 1} of {STORY.length}
+          Step {step + 1} of {STORY.length} · {now.time}
         </p>
         <Link
-          to="/explore"
+          to="/signin"
+          search={{}}
           onClick={() => setStory(null)}
           className="inline-flex min-h-11 items-center underline"
         >
           Leave
         </Link>
       </div>
+      <p className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <RoleMark role={now.role} dark /> <span>{who}’s screen</span>
+      </p>
       <h2 className="text-2xl">{now.title}</h2>
       <p className="mt-2 text-lg">{now.text}</p>
       <p role="status" className="mt-2 text-lg font-semibold">

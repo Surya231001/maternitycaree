@@ -63,7 +63,7 @@ export function MotherList({
   };
 
   const checkUp = (m: Mother): ActionSpec => {
-    const example = guided && m.id === "meenakshi";
+    const example = guided && m.id === "ritu";
     return {
       title: `Check-up for ${m.name}`,
       description: "Fill in what was measured. Leave the rest empty.",
@@ -73,26 +73,26 @@ export function MotherList({
           name: "blood_pressure",
           label: "Blood pressure, for example 120/80",
           type: "text",
-          initial: example ? "112/70" : "",
+          initial: example ? "146/94" : "",
         },
         {
           name: "haemoglobin",
           label: "Haemoglobin (g/dL)",
           type: "text",
-          initial: example ? "8.9" : "",
+          initial: example ? "9.4" : "",
         },
         { name: "glucose_2h", label: "2-hour sugar test (mg/dL)", type: "text" },
         {
           name: "urine_protein",
           label: "Protein in urine",
           type: "select",
-          initial: example ? "0" : "",
+          initial: example ? "1" : "",
           options: [
             { value: "0", label: "None" },
             ...["1", "2", "3", "4"].map((value) => ({ value, label: `${value}+` })),
           ],
         },
-        { name: "weight", label: "Weight (kg)", type: "text", initial: example ? "58.4" : "" },
+        { name: "weight", label: "Weight (kg)", type: "text", initial: example ? "72.3" : "" },
       ],
       check: (v) => {
         const text = (name: string) => (v[name] ?? "").trim();
@@ -172,7 +172,7 @@ export function MotherList({
     </li>
   );
   // In the story, the mother being checked stays at the top, so the change is easy to see.
-  const here = list.filter((m) => (guided ? m.id === "meenakshi" : m.here));
+  const here = list.filter((m) => (guided ? m.id === "ritu" : m.here));
   const rest = list.filter((m) => !here.includes(m));
   const groups = [
     { title: "Here today", list: here },

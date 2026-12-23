@@ -13,9 +13,12 @@ describe("guided story", () => {
     setStory(null);
     expect(sessionStorage.getItem("care-story")).toBeNull();
   });
-  it("opens on a mother and ends on the results", () => {
-    expect(STORY[AT.home]?.as).toBe("asha");
-    expect(STORY.at(-1)?.to).toBe("/impact");
+  it("follows one day through all four users, and starts and ends where it should", () => {
+    expect(new Set(STORY.map((x) => x.role))).toEqual(
+      new Set(["patient", "clinician", "coordinator", "admin"]),
+    );
+    expect(STORY[AT.home]?.as).toBe("ritu");
+    expect(STORY.at(-1)?.role).toBe("admin");
     expect(AT.results).toBe(STORY.length - 1);
   });
 });

@@ -1,105 +1,29 @@
-import type { ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { demoHead } from "@/lib/demo-head";
+import { RoleMark } from "@/components/care/RoleMark";
+import { USERS } from "./signin";
 
 /*
- * Requirement: in one screen a stranger can say what this is, who it is for and what to tap.
- * One button. No names of people or feature lists above the pictures.
+ * Requirement: in one screen a stranger can say what this is and who uses it. Then two choices:
+ * watch one day through all four users, or sign in as one of them.
  */
 export const Route = createFileRoute("/")({
   head: demoHead(
-    "Find high-risk pregnancies early",
-    "Every check-up gives a risk level, her doctor is told at once, and no visit is lost.",
+    "One day, four users, every mother on time",
+    "A maternity hospital app for the patient, her doctor, the care coordinator and the floor manager.",
   ),
   component: Index,
 });
 
-function Line({ name, state, good }: { name: string; state: string; good: boolean }) {
-  return (
-    <li className="flex items-center justify-between gap-3 py-2">
-      <span className="font-semibold">{name}</span>
-      <span className="flex items-center gap-2">
-        <span className={`size-2.5 rounded-full ${good ? "bg-primary" : "bg-destructive"}`} />
-        {state}
-      </span>
-    </li>
-  );
-}
-const CARD = "rounded-2xl border border-border bg-card px-4 py-2 text-lg";
-
-const STEPS: { title: string; text: string; picture: ReactNode }[] = [
-  {
-    title: "It starts with the mother",
-    text: "On her phone she sees her progress, adds her readings, books her own visits and asks questions.",
-    picture: (
-      <div className={`${CARD} py-4`}>
-        <p className="font-semibold">When is my doctor free?</p>
-        <p className="mt-2 flex flex-wrap gap-2">
-          <span className="rounded-xl bg-primary px-4 py-2 text-primary-foreground">
-            Thu, 10:30 am
-          </span>
-          <span className="rounded-xl bg-primary px-4 py-2 text-primary-foreground">
-            Fri, 9:30 am
-          </span>
-        </p>
-      </div>
-    ),
-  },
-  {
-    title: "Every check-up gives a risk level",
-    text: "Blood pressure, haemoglobin and sugar go through fixed rules. High or low risk, always with the reason.",
-    picture: (
-      <ul className={`${CARD} divide-y divide-border`}>
-        <Line name="Meenakshi" state="High risk: anaemia" good={false} />
-        <Line name="Asha" state="Low risk" good />
-      </ul>
-    ),
-  },
-  {
-    title: "Her doctor is told at once",
-    text: "A high reading at home goes to the top of the doctor’s list. The doctor answers, and the care team calls her.",
-    picture: (
-      <div className={`${CARD} py-4`}>
-        <p className="font-semibold">Farah, 156/102 at home</p>
-        <p className="mt-1 text-muted-foreground">Dr. Meera: please come in now</p>
-      </div>
-    ),
-  },
-  {
-    title: "Her visit survives a busy day",
-    text: "When a doctor gets an emergency, the affected mothers are listed. Each one chooses a new time.",
-    picture: (
-      <div className={`${CARD} py-4`}>
-        <p className="font-semibold">11:30, Ritu needs a new time</p>
-        <p className="mt-2 flex flex-wrap gap-2">
-          <span className="rounded-xl bg-primary px-4 py-2 text-primary-foreground">12:00</span>
-          <span className="rounded-xl bg-primary px-4 py-2 text-primary-foreground">2:00</span>
-        </p>
-      </div>
-    ),
-  },
-  {
-    title: "You can measure it every week",
-    text: "Which mothers are up to date, and which ones nobody has reached.",
-    picture: (
-      <div className={`${CARD} py-4`}>
-        <p>
-          <span className="font-display text-3xl text-primary">6 of 8</span> mothers up to date
-        </p>
-        <p className="text-muted-foreground">Invented numbers, for the demo</p>
-      </div>
-    ),
-  },
-];
-
-function StartButton() {
-  return (
-    <Link to="/story" className="care-button care-button-primary min-h-14 px-7 text-lg">
-      See how it works <ArrowRight size={20} aria-hidden="true" />
-    </Link>
-  );
-}
+/** How each one's work reaches the others, in the order it happens. */
+const CHAIN = [
+  ["patient", "Sends a reading from home, books and asks"],
+  ["clinician", "Answers, checks her and sets her risk level"],
+  ["admin", "Marks when a doctor is in theatre or away"],
+  ["coordinator", "Sees who is affected and offers new times"],
+  ["patient", "Chooses. Everyone sees her answer"],
+] as const;
 
 function Index() {
   return (
@@ -109,37 +33,57 @@ function Index() {
           Find high-risk pregnancies early. See every mother on time.
         </h1>
         <p className="mt-6 text-xl leading-relaxed">
-          CARE Companion joins the mother and her hospital. She sends readings, books visits and
-          asks questions. Every check-up sorts her by risk, her doctor is told at once, and her
-          visits stay on track.
+          CARE Companion is one app for a maternity hospital and its patients. Four kinds of user
+          sign in, and all of them work on the same day.
         </p>
-        <div className="mt-8">
-          <StartButton />
-          <p className="mt-3 text-muted-foreground">Eight short steps. No sign-up.</p>
+        <div className="mt-8 flex flex-wrap gap-3">
+          <Link to="/story" className="care-button care-button-primary min-h-14 px-7 text-lg">
+            Watch one day <ArrowRight size={20} aria-hidden="true" />
+          </Link>
+          <Link
+            to="/signin"
+            search={{}}
+            className="care-button care-button-quiet min-h-14 px-7 text-lg"
+          >
+            Sign in
+          </Link>
+        </div>
+        <p className="mt-3 text-muted-foreground">Eight short steps. No password.</p>
+      </section>
+      <section className="border-t border-border bg-secondary/50">
+        <div className="mx-auto max-w-3xl px-5 py-12 sm:px-6">
+          <h2 className="text-2xl">Who uses it</h2>
+          <ul className="mt-5 grid gap-4 sm:grid-cols-2">
+            {USERS.map((u) => (
+              <li key={u.role} className="rounded-2xl border border-border bg-card p-5">
+                <RoleMark role={u.role} />
+                <p className="mt-3 text-lg">{u.does.slice(0, 2).join(". ")}.</p>
+                <Link
+                  to="/demo"
+                  search={{ as: u.id }}
+                  className="mt-2 inline-flex min-h-11 items-center font-semibold text-primary underline"
+                >
+                  Sign in as {u.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
-      <section aria-label="How it works" className="border-t border-border bg-secondary/50">
-        <ol className="mx-auto grid max-w-3xl gap-10 px-5 py-12 sm:px-6">
-          {STEPS.map((s, i) => (
-            <li key={s.title} className="grid items-center gap-4 sm:grid-cols-2 sm:gap-10">
-              <div>
-                <h2 className="text-2xl">
-                  {i + 1}. {s.title}
-                </h2>
-                <p className="mt-2 text-lg text-muted-foreground">{s.text}</p>
-              </div>
-              <div aria-hidden="true">{s.picture}</div>
+      <section className="mx-auto max-w-3xl px-5 py-12 sm:px-6">
+        <h2 className="text-2xl">How their work connects</h2>
+        <ol className="mt-5 border-l-2 border-border">
+          {CHAIN.map(([role, text]) => (
+            <li key={text} className="relative pb-6 pl-6 last:pb-0">
+              <span
+                aria-hidden="true"
+                className="absolute top-2 -left-[7px] size-3 rounded-full bg-primary"
+              />
+              <RoleMark role={role} />
+              <p className="mt-1 text-lg">{text}</p>
             </li>
           ))}
         </ol>
-      </section>
-      <section className="mx-auto max-w-3xl px-5 py-12 sm:px-6">
-        <StartButton />
-        <p className="mt-5">
-          <Link to="/explore" className="font-semibold text-primary underline">
-            Or look around on your own
-          </Link>
-        </p>
       </section>
     </main>
   );

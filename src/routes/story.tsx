@@ -9,7 +9,7 @@ import { STORY, setStory } from "@/lib/story";
 /** Prepares a clean start for the guided story, then opens its first step. */
 export const Route = createFileRoute("/story")({
   ssr: false,
-  head: demoHead("See how it works", "Follow one morning at a small maternity hospital."),
+  head: demoHead("See how it works", "Follow one mother’s day through all four users."),
   component: Start,
 });
 
@@ -20,7 +20,7 @@ function Start() {
   const { mutate, isError } = useMutation({
     mutationFn: async () => {
       await access({ data: { action: "story" } });
-      return access({ data: { action: "switch", profile: STORY[0]?.as ?? "meera" } });
+      return access({ data: { action: "switch", profile: STORY[0]?.as ?? "ritu" } });
     },
     onSuccess: async (data) => {
       qc.setQueryData(["care-space"], data);

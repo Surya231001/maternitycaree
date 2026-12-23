@@ -20,6 +20,7 @@ import { EmptyNote, Pill, Section } from "./bits";
 import { ActionDialog, type ActionSpec } from "./ActionDialog";
 import { StatusList, TodaysVisits, VisitsToSort } from "./DayBoard";
 import { BirthPlans } from "./BirthPlans";
+import { DayLog } from "./DayLog";
 import { SIGNS, laterDays, problems } from "@/domain/ops";
 import { useStory } from "@/lib/story";
 
@@ -115,6 +116,7 @@ export function CoordinatorHome() {
             <StatusList />
           </Section>
           <TodaysVisits />
+          {!guided && <DayLog />}
         </>
       )}
       {tab === "plans" && <BirthPlans />}

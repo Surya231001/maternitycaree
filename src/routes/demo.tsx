@@ -9,6 +9,8 @@ import { demoHead } from "@/lib/demo-head";
 import { CareContext } from "@/components/care/space";
 import { StoryNext, StoryNote } from "@/components/care/StoryGuide";
 import { field } from "@/domain/care-foundation";
+import { istDate } from "@/domain/care-view";
+import { RoleMark } from "@/components/care/RoleMark";
 import { AT, STORY, setStory, useStory } from "@/lib/story";
 import { NavLink } from "@/components/NavLink";
 
@@ -37,6 +39,14 @@ export const Route = createFileRoute("/demo")({
   component: CareLayout,
 });
 
+/** One line on what this user's pages are for, shown on every one of them. */
+const PURPOSE = {
+  patient: "Your pregnancy, your visits and your questions.",
+  caregiver: "What she chose to share with you, and how to help.",
+  clinician: "Mothers in your care, the most urgent first.",
+  coordinator: "Bookings and calls, so no mother is left waiting.",
+  admin: "Doctors, theatres and how the day is going.",
+} as const;
 const KEY = ["care-space"];
 /** Five tabs. A new mother has Baby in place of Family; her sharing choices stay in Contact and sharing. */
 const tabsFor = (hasChild: boolean) =>
@@ -72,7 +82,11 @@ function CareLayout() {
     onSuccess: async (data, { step }) => {
       qc.setQueryData(KEY, data);
       setStory(step);
-      await navigate({ to: "/demo", search: {}, replace: step === null });
+      await navigate({
+        to: step === null ? "/demo" : (STORY[step]?.to ?? "/demo"),
+        search: {},
+        replace: step === null,
+      });
       window.scrollTo({ top: 0 });
     },
   });
@@ -117,37 +131,53 @@ function CareLayout() {
   const s = query.data;
   const me = s.personas.find((p) => p.id === s.activeId);
   const isPatient = s.role === "patient";
+  // Her check-up belongs to whichever doctor she chose.
+  const owner = (n: number) => (n === AT.check ? ["kiran", "meera"] : [STORY[n]?.as ?? ""]);
   // A step belongs to one person. If the visitor has moved to someone else, the story is over.
-  const step =
-    story !== null && story !== AT.results && STORY[story]?.as === s.activeId ? story : null;
+  const step = story !== null && owner(story).includes(s.activeId) ? story : null;
+  const visit = s.day.visits.find((v) => v.id === "day-ritu");
   const ready =
     (step === AT.home && s.readings.some((r) => field(r, "source") === "home")) ||
+    (step === AT.alert &&
+      s.queue.some(
+        (a) =>
+          field(a, "patient_id") === "ritu" &&
+          /blood pressure/i.test(field(a, "symptom")) &&
+          field(a, "status") === "answered",
+      )) ||
+    (step === AT.theatre &&
+      s.day.status.find((x) => x.staff_id === "meera")?.state === "in_theatre") ||
+    (step === AT.team && visit?.state === "offered") ||
+    (step === AT.choose && visit?.state !== "offered") ||
+    (step === AT.check &&
+      s.readings.some(
+        (r) =>
+          field(r, "patient_id") === "ritu" &&
+          field(r, "kind") === "haemoglobin" &&
+          istDate(field(r, "taken_at")) === s.today,
+      )) ||
     (step === AT.ask &&
       s.appointments.some(
         (v) => field(v, "handled_by") === s.activeId && field(v, "status") === "confirmed",
       )) ||
-    (step === AT.check &&
-      s.readings.some(
-        (r) => field(r, "patient_id") === "meenakshi" && field(r, "kind") === "haemoglobin",
-      )) ||
-    (step === AT.alert &&
-      s.queue.some(
-        (a) => field(a, "patient_id") === "asha" && field(a, "status") === "answered",
-      )) ||
-    (step === AT.theatre &&
-      s.day.status.find((x) => x.staff_id === "meera")?.state === "in_theatre") ||
-    (step === AT.team && s.day.visits.find((v) => v.id === "day-ritu")?.state === "offered") ||
-    (step === AT.choose && s.day.visits[0]?.state !== "offered");
+    step === AT.results;
   const next = () => {
     if (step === null) return;
-    const to = STORY[step + 1];
-    if (!to) return;
     window.scrollTo({ top: 0 });
-    if (to.to !== "/demo") {
-      setStory(step + 1);
-      void navigate({ to: to.to });
-    } else if (to.as === s.activeId) setStory(step + 1);
-    else persona.mutate({ profile: to.as, step: step + 1 });
+    if (step === AT.results) {
+      setStory(null);
+      void navigate({ to: "/signin", search: { done: true } });
+      return;
+    }
+    // If she asked for another day or cancelled, there is no check-up today.
+    const to = step === AT.choose && visit?.state !== "moved" ? AT.ask : step + 1;
+    const profile =
+      to === AT.check && visit?.doctor_id === "doc-meera" ? "meera" : (STORY[to]?.as ?? "ritu");
+    const path = STORY[to]?.to ?? "/demo";
+    if (profile === s.activeId) {
+      setStory(to);
+      if (path !== "/demo") void navigate({ to: path });
+    } else persona.mutate({ profile, step: to });
   };
   return (
     <CareContext.Provider
@@ -155,19 +185,20 @@ function CareLayout() {
     >
       <main id="main-content" className="care-container flex flex-1 flex-col pt-4 sm:pt-6">
         {step !== null ? (
-          <StoryNote step={step} ready={ready} />
+          <StoryNote step={step} ready={ready} who={me?.name ?? ""} />
         ) : (
-          <p className="flex flex-wrap items-center gap-x-3 rounded-2xl bg-muted px-4 py-1">
-            <span>
-              Viewing as <strong className="font-semibold">{me?.name}</strong>
-            </span>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-muted px-4 py-2">
+            <RoleMark role={s.role} />
+            <strong className="font-semibold">{me?.name}</strong>
             <Link
-              to="/explore"
+              to="/signin"
+              search={{}}
               className="ml-auto inline-flex min-h-11 items-center font-semibold text-primary underline"
             >
-              Change
+              Switch user
             </Link>
-          </p>
+            <p className="w-full pb-1 text-muted-foreground">{PURPOSE[s.role]}</p>
+          </div>
         )}
         {persona.isError && (
           <p role="alert" className="mt-2 text-destructive">

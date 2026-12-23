@@ -45,6 +45,14 @@ export function Progress() {
     const r = readingsOf(s.readings, s.activeId, kind)[0];
     return r ? [{ kind, r, rule: matchReading(s.reading_rules, r, pregnant) }] : [];
   });
+  // A high reading today comes with what to do, in the same words as the hospital's rules.
+  const told = latest.find(
+    (x) =>
+      x.rule &&
+      field(x.rule, "urgency") !== "routine" &&
+      field(x.r, "source") === "home" &&
+      istDate(field(x.r, "taken_at")) === today,
+  )?.rule;
   const add: ActionSpec = {
     title: "Add a reading from home",
     description: "Your doctor sees it straight away. If it’s high, you’ll be told what to do.",
@@ -54,7 +62,7 @@ export function Progress() {
         name: "bp",
         label: "Blood pressure, for example 120/80",
         type: "text",
-        initial: guided ? "162/112" : "",
+        initial: guided ? "148/96" : "",
       },
       { name: "weight", label: "Weight (kg)", type: "text" },
     ],
@@ -100,6 +108,13 @@ export function Progress() {
       aria-label="Your progress"
       className="mt-5 grid gap-4 rounded-2xl border border-border bg-card p-5"
     >
+      {told && (
+        <div role="alert" className="rounded-2xl bg-accent p-4 text-accent-foreground">
+          <p className="text-lg font-semibold">{field(told, "title")}</p>
+          <p className="mt-1">{field(told, "body")}</p>
+          <p className="mt-1 font-semibold">Your doctor has been told.</p>
+        </div>
+      )}
       {pregnant && due && (
         <Bar
           label={`Week ${pregnancyWeeks(due, today)} of 40${sure ? `. Baby due ${formatDay(due)}` : ""}`}

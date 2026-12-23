@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as DemoRouteImport } from './routes/demo'
 import { Route as ExploreRouteImport } from './routes/explore'
+import { Route as SigninRouteImport } from './routes/signin'
 import { Route as ImpactRouteImport } from './routes/impact'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as StoryRouteImport } from './routes/story'
@@ -49,6 +50,11 @@ const DemoRoute = DemoRouteImport.update({
 const ExploreRoute = ExploreRouteImport.update({
   id: '/explore',
   path: '/explore',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SigninRoute = SigninRouteImport.update({
+  id: '/signin',
+  path: '/signin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ImpactRoute = ImpactRouteImport.update({
@@ -117,6 +123,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/demo': typeof DemoRouteWithChildren
   '/explore': typeof ExploreRoute
+  '/signin': typeof SigninRoute
   '/impact': typeof ImpactRoute
   '/login': typeof LoginRoute
   '/story': typeof StoryRoute
@@ -134,6 +141,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/explore': typeof ExploreRoute
+  '/signin': typeof SigninRoute
   '/impact': typeof ImpactRoute
   '/login': typeof LoginRoute
   '/story': typeof StoryRoute
@@ -154,6 +162,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/demo': typeof DemoRouteWithChildren
   '/explore': typeof ExploreRoute
+  '/signin': typeof SigninRoute
   '/impact': typeof ImpactRoute
   '/login': typeof LoginRoute
   '/story': typeof StoryRoute
@@ -174,6 +183,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/demo'
     | '/explore'
+    | '/signin'
     | '/impact'
     | '/login'
     | '/story'
@@ -191,6 +201,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/explore'
+    | '/signin'
     | '/impact'
     | '/login'
     | '/story'
@@ -210,6 +221,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/demo'
     | '/explore'
+    | '/signin'
     | '/impact'
     | '/login'
     | '/story'
@@ -230,6 +242,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   DemoRoute: typeof DemoRouteWithChildren
   ExploreRoute: typeof ExploreRoute
+  SigninRoute: typeof SigninRoute
   ImpactRoute: typeof ImpactRoute
   LoginRoute: typeof LoginRoute
   StoryRoute: typeof StoryRoute
@@ -270,6 +283,13 @@ declare module '@tanstack/react-router' {
       path: '/explore'
       fullPath: '/explore'
       preLoaderRoute: typeof ExploreRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/signin': {
+      id: '/signin'
+      path: '/signin'
+      fullPath: '/signin'
+      preLoaderRoute: typeof SigninRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/impact': {
@@ -400,6 +420,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   DemoRoute: DemoRouteWithChildren,
   ExploreRoute: ExploreRoute,
+  SigninRoute: SigninRoute,
   ImpactRoute: ImpactRoute,
   LoginRoute: LoginRoute,
   StoryRoute: StoryRoute,

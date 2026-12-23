@@ -138,7 +138,20 @@ export function useStatusChange() {
 /** Doctors and theatres in one list. */
 export function StatusList() {
   const { space: s } = useCare();
-  const guided = useStory() !== null;
+  const story = useStory();
+  const guided = story !== null;
+  const theatre = story === AT.theatre;
+  /** In the story the operation has to cover Ritu's 11:30 visit, which the next steps follow. */
+  const open = (x: DayStatus) =>
+    theatre && x.staff_id === "meera" && x.state === "available"
+      ? edit(x, { state: "in_theatre", from: "11:00", until: "14:00" }, (v) =>
+          v["state"] !== "in_theatre" ||
+          (v["from"] ?? "") > "11:30" ||
+          (v["until"] ?? "") <= "11:30"
+            ? "In this story the operation covers Ritu’s 11:30 visit. Start by 11:30 am and end after it."
+            : undefined,
+        )
+      : edit(x);
   const [spec, setSpec] = useState<ActionSpec | null>(null);
   const edit = useStatusChange();
   const { change } = useCare();
@@ -216,11 +229,11 @@ export function StatusList() {
                 </span>
               </p>
             </div>
-            {!guided && !usedBy(s.day, x.id) && (
+            {(!guided || theatre) && !usedBy(s.day, x.id) && (
               <button
                 className="min-h-11 px-2 font-semibold text-primary underline"
                 aria-label={`Change ${x.name}`}
-                onClick={() => setSpec(edit(x))}
+                onClick={() => setSpec(open(x))}
               >
                 Change
               </button>
