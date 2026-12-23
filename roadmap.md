@@ -15,7 +15,7 @@
 - [x] Triage from how she feels, in ticks or her own words, with no machine. Evidence: `db/check_feelings.py`.
 - [x] One list of visits for every screen. Evidence: `db/check_same_visits.py`.
 - [x] A report opened but not answered still counts as late; visitors can call four functions only. Evidence: `db/check_late_replies.py`.
-- [x] Import today’s visits from a CSV or Excel sheet (care coordinator only), so no visit is typed twice: matched by phone then name, a change only when she ticks it, safe to resend, one line in "What happened today". Migration 0029, on `care-companion-v2`, not live yet. Evidence: `db/check_import.py` on the local test copy.
+- [x] Import today’s visits from a CSV or Excel sheet (care coordinator only), so no visit is typed twice: matched only when the name fits and the phones agree or one is missing, otherwise she picks; a change only when she ticks it, safe to resend, one line in "What happened today". Migration 0029, live 24 Dec 2026. Evidence: `db/check_import.py` on the local test copy.
 - [ ] Next: a screen where the hospital’s doctors approve a rule version; voice notes of the warning signs; more languages.
 - [ ] Next: doctors move a planned date with a stated reason; a weekly list of plan changes for the owner; tell a doctor when a mother of 36 weeks or more can’t be reached the same day.
 - [ ] Next: send the two new times by WhatsApp; show when a day line was last changed; measure waiting time.

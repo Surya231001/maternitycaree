@@ -18,7 +18,7 @@ One app where a maternity hospital's four users share the same day: patient (Rit
 | PRD (4 pages)     | https://claude.ai/artifact/DFSpiLKMhXbDuWqHSR4DZ9                         |
 | How to present it | https://claude.ai/artifact/XbjpJeaumXEKTQyDHo8AV1                         |
 
-Newest migration: `0029_care_import_day_sheet`. It is **not live yet**: it is on `care-companion-v2` and tested on a local copy only. `0028_care_seen_is_not_answered` is the newest live one.
+Newest migration: `0029_care_import_day_sheet`. It is live (24 Dec 2026).
 
 `cc_ops` checksum, `select md5(prosrc) from pg_proc where proname='cc_ops'`: `b4638fb7824565802cfa7d25bd87c68a` after 0029 (`dd530ac98bbdcf31e1ebe7f45969169f` after 0028).
 
@@ -71,7 +71,7 @@ If a skill isn't installed in Claude Code, do the work anyway and tell me which 
 
 ## Publish
 
-1. If there is a new migration, apply it to `iwiylvqjtuglbuorrshb` first. Only with my yes. 0029 is waiting for it.
+1. If there is a new migration, apply it to `iwiylvqjtuglbuorrshb` first. Only with my yes.
 2. Build. The address and publishable key are in Supabase under Project Settings, API Keys. Both are public by design.
 
 ```sh
@@ -127,6 +127,6 @@ Also: this repo sets `core.autocrlf false`. Windows line endings had broken the 
 - The first opening after a quiet period can take a few seconds.
 - Past results and money figures are made up and labelled so.
 - The database checks (`db/check_*.py`) need a test copy of the database. Don't run them against the live one: they change records. See "Test copy of the database".
-- The visit import is checked on the test copy only. 0029 is not live, so the live site has no import button yet.
-- `check_phase1`, `check_phase2` and `check_health` need the live address, so they were not run for 0029.
+- Saving an imported sheet was checked on the test copy. On the live site, the button, the template and the row checks were tried, without saving.
+- `check_phase1`, `check_phase2` and `check_health` also passed on a test copy after 0029.
 - Leftovers to delete only if I say yes: Cloudflare Worker `demo-publish-helper` with its KV store; in Supabase, the schema `publish_relay`, the `http` extension and the edge function `publish-relay`.
