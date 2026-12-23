@@ -18,7 +18,7 @@ export const Route = createFileRoute("/")({
 
 /** How each one's work reaches the others, in the order it happens. */
 const CHAIN = [
-  ["patient", "Sends a reading from home, books and asks"],
+  ["patient", "Says how she feels, books and asks"],
   ["clinician", "Answers, checks her and sets her risk level"],
   ["admin", "Marks when a doctor is in theatre or away"],
   ["coordinator", "Sees who is affected and offers new times"],

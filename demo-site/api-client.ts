@@ -18,4 +18,6 @@ export const changeCareSpace = (input: { data: CareWrite }) =>
   call<CareSpace>("change", input.data);
 export const askAssistant = (input: { data: { question: string } }) =>
   call<Understood | null>("ask", input.data);
+export const readMyWords = (input: { data: { words: string; newborn?: boolean } }) =>
+  call<string[]>("feel", input.data);
 export const getImpact = () => call<Impact>("impact", {});

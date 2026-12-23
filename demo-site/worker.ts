@@ -6,6 +6,7 @@ import {
   impactSchema,
   type CareSpace,
 } from "@/domain/care-foundation";
+import { choicesFor, feelingInstructions, readFeelings } from "@/domain/feelings";
 import { istDate, visitDateProblem } from "@/domain/care-view";
 
 declare const __SUPABASE_URL__: string;
@@ -64,6 +65,36 @@ async function topic(
   }
 }
 
+/** AI turns her words into ticks from the hospital's list. She sees them, and can change them, before anything is sent. */
+async function feelings(
+  words: string,
+  newborn: boolean,
+  space: CareSpace,
+  ai: Env["AI"],
+): Promise<string[]> {
+  if (!ai) return [];
+  const pregnant = space.pregnancies.some(
+    (p) => p["patient_id"] === space.activeId && p["status"] === "active",
+  );
+  const choices = choicesFor(space.symptoms, newborn ? "newborn" : "me", pregnant);
+  try {
+    const out = await Promise.race([
+      ai.run(MODEL, {
+        max_tokens: 60,
+        temperature: 0,
+        messages: [
+          { role: "system", content: feelingInstructions(choices) },
+          { role: "user", content: words },
+        ],
+      }),
+      new Promise<never>((_, no) => setTimeout(() => no(new Error("slow")), 5_000)),
+    ]);
+    return readFeelings(String(out.response ?? ""), choices);
+  } catch {
+    return [];
+  }
+}
+
 async function handle(
   name: string,
   data: Record<string, unknown>,
@@ -115,6 +146,13 @@ async function handle(
     if (!question || space.role !== "patient") throw new Shown("Write your question first.");
     return { token, result: await topic(question, space, ai) };
   }
+  if (name === "feel") {
+    const words = String(data["words"] ?? "")
+      .trim()
+      .slice(0, 300);
+    if (!words || space.role !== "patient") throw new Shown("Write how you feel first.");
+    return { token, result: await feelings(words, data["newborn"] === true, space, ai) };
+  }
   if (name === "impact")
     return { token, result: impactSchema.parse(await rpc("cc_results", { p_token: token })) };
   throw new Shown("Not available.");
@@ -131,7 +169,7 @@ const SECURITY = {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
-    const name = /^\/api\/(access|change|impact|ask)$/.exec(url.pathname)?.[1];
+    const name = /^\/api\/(access|change|impact|ask|feel)$/.exec(url.pathname)?.[1];
     if (!name) {
       const page = await env.ASSETS.fetch(request);
       const isAsset = url.pathname.startsWith("/assets/");

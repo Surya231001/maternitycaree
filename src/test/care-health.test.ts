@@ -6,6 +6,7 @@ import {
   matchReading,
   motherRisk,
   questionsFor,
+  questionsForAll,
   readingText,
   suggestRisks,
 } from "@/domain/care-health";
@@ -115,6 +116,34 @@ describe("symptom check", () => {
     expect(decide("routine", {}, [142, 88])).toBe("same_day");
     expect(decide("routine", {}, [142, 88], "mother-headache")).toBe("urgent");
     expect(decide("routine", {}, [165, 88])).toBe("urgent");
+  });
+});
+
+describe("more than one symptom", () => {
+  it("asks a shared question once and keeps its most serious meaning", () => {
+    const q = (id: string, symptom_code: string, if_yes: string) => ({
+      id,
+      symptom_code,
+      stage: "any",
+      position: 1,
+      question: "Have you fainted?",
+      if_yes,
+    });
+    const all = [q("one", "x", "same_day"), q("two", "y", "urgent")];
+    expect(questionsForAll(all, ["x", "y"], true).map(id)).toEqual(["two"]);
+  });
+  it("treats high pressure as urgent when any of them is a warning sign", () => {
+    const both = checkUrgency({
+      base: "same_day",
+      symptom: "mother-tiredness",
+      also: ["mother-headache"],
+      questions: [],
+      answers: {},
+      rules,
+      pregnant: true,
+      pressure: { systolic: 142, diastolic: 88 },
+    });
+    expect(both.urgency).toBe("urgent");
   });
 });
 

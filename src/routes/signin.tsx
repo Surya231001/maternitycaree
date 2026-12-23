@@ -31,7 +31,7 @@ export const USERS: {
     line: "31 weeks pregnant, at home with her phone",
     does: [
       "See her progress and results",
-      "Send readings, and report what feels wrong",
+      "Say how she feels, in ticks or her own words",
       "Book, change or cancel a visit",
       "Ask the AI assistant",
     ],

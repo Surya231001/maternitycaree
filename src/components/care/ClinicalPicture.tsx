@@ -73,6 +73,9 @@ export function ReportEvidence({ alert }: { alert: CareRow }) {
           )}
         </div>
       )}
+      {!sent && (
+        <p className="text-muted-foreground">She didn’t measure her blood pressure at home.</p>
+      )}
       {answers.length > 0 ? (
         <ul className="flex flex-wrap gap-x-5 gap-y-1">
           {answers.map((a) => (

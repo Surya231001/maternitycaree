@@ -279,6 +279,7 @@ export const careWriteSchema = z.discriminatedUnion("action", [
     action: z.literal("report_check"),
     request_key: uuid,
     symptom: z.string().min(1).max(80),
+    also: z.array(z.string().min(1).max(80)).max(12).optional(),
     severity: z.enum(["mild", "moderate", "severe"]),
     started_at: z.string().datetime(),
     note: z.string().max(500).optional(),

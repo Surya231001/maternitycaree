@@ -21,6 +21,7 @@ import { DayVisitCard } from "./DayVisitCard";
 import { Progress } from "./Progress";
 import { DayLog } from "./DayLog";
 import { BookVisit } from "./BookVisit";
+import { HowCanWeHelp } from "./HowCanWeHelp";
 import { Section, VisitItem } from "./bits";
 
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -28,7 +29,7 @@ const isOpen = (r: CareRow) => ["saved", "seen"].includes(field(r, "status"));
 
 /*
  * Requirement: Today answers three questions, in this order.
- * Has my doctor replied? What do I do if something feels wrong? What is next?
+ * Has my doctor replied? How can the hospital help me today? What is next?
  */
 export function PatientToday() {
   const { space: s } = useCare();
@@ -56,7 +57,7 @@ export function PatientToday() {
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
           <Link to="/demo/feel" search={{}} className="care-button care-button-primary">
-            Something feels wrong
+            I don’t feel right
           </Link>
           <Link to="/demo/ask" search={{}} className="care-button care-button-quiet">
             Ask your care team
@@ -139,35 +140,18 @@ export function PatientToday() {
               .map(report)}
           </ul>
         )}
-        {step === AT.home && <Progress />}
         <DayVisitCard guided={guided} />
-        {!guided && <Progress />}
+        {(!guided || step === AT.home) && (
+          <HowCanWeHelp guided={guided} onBook={() => setBooking(true)} />
+        )}
+        <p role="status" className="mt-3 font-semibold text-primary empty:hidden">
+          {notice}
+        </p>
+        {booking && <BookVisit onClose={() => setBooking(false)} onDone={setNotice} />}
         {!guided && current.length > 0 && (
           <ul className="mt-5 grid gap-3">{current.map(report)}</ul>
         )}
-        {!guided && (
-          <div className="mt-6">
-            <Link
-              to="/demo/feel"
-              search={{}}
-              className="care-button care-button-primary min-h-14 w-full px-7 text-lg sm:w-auto"
-            >
-              Something feels wrong
-            </Link>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button className="care-button care-button-quiet" onClick={() => setBooking(true)}>
-                Book a visit
-              </button>
-              <Link to="/demo/ask" search={{}} className="care-button care-button-quiet">
-                Ask the assistant
-              </Link>
-            </div>
-            <p role="status" className="mt-3 font-semibold text-primary">
-              {notice}
-            </p>
-            {booking && <BookVisit onClose={() => setBooking(false)} onDone={setNotice} />}
-          </div>
-        )}
+        {!guided && <Progress />}
       </section>
 
       {!guided && (next || visit || missed.length > 0) && (

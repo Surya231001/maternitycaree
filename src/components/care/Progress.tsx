@@ -8,7 +8,6 @@ import {
   readingsOf,
   type ReadingKind,
 } from "@/domain/care-health";
-import { AT, useStory } from "@/lib/story";
 import { useCare } from "./space";
 import { Pill } from "./bits";
 import { isPregnant } from "./HealthRecord";
@@ -32,7 +31,6 @@ function Bar({ label, value, of }: { label: string; value: number; of: number })
 /** How far along she is, what is done, her latest results, and the numbers only she can add at home. */
 export function Progress() {
   const { space: s, change } = useCare();
-  const guided = useStory() === AT.home;
   const [spec, setSpec] = useState<ActionSpec | null>(null);
   const today = s.today || istDate(new Date());
   const pregnancy = s.pregnancies.find((p) => field(p, "patient_id") === s.activeId);
@@ -62,7 +60,6 @@ export function Progress() {
         name: "bp",
         label: "Blood pressure, for example 120/80",
         type: "text",
-        initial: guided ? "148/96" : "",
       },
       { name: "weight", label: "Weight (kg)", type: "text" },
     ],
@@ -144,11 +141,8 @@ export function Progress() {
           ))}
         </dl>
       )}
-      <button
-        className={`care-button min-h-12 ${guided ? "care-button-primary" : "care-button-quiet"}`}
-        onClick={() => setSpec(add)}
-      >
-        Add a reading
+      <button className="care-button care-button-quiet min-h-12" onClick={() => setSpec(add)}>
+        Add a reading (optional)
       </button>
       <ActionDialog spec={spec} onClose={() => setSpec(null)} />
     </section>

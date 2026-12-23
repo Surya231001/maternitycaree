@@ -16,6 +16,7 @@ import {
 } from "@/domain/care-view";
 import { KIND, kindOf, matchReading, readingText, readingsOf } from "@/domain/care-health";
 import { clock } from "@/domain/ops";
+import { carryWords, choicesFor, feelingsInWords, say } from "@/domain/feelings";
 import { askAssistant } from "@/lib/care-space.functions";
 import { demoHead } from "@/lib/demo-head";
 import { AT, useStory } from "@/lib/story";
@@ -43,7 +44,7 @@ export const Route = createFileRoute("/demo/ask")({
 type Line = {
   id: number;
   mine?: string;
-  reply?: Understood | "danger" | "booked" | "sent";
+  reply?: Understood | "danger" | "feel" | "booked" | "sent";
   text?: string;
 };
 const DAYS = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -93,6 +94,14 @@ function Ask() {
     }
     setThinking(false);
     const words = topicByWords(q, s.articles);
+    // "I feel dizzy" is not a question. It goes to her doctor through the short check, with her words kept.
+    const about = found?.topic ?? words.topic;
+    if (
+      feelingsInWords(q, choicesFor(s.symptoms, "me", pregnant)).length > 0 &&
+      (!about ||
+        (about === "guidance" && !/\?|\b(what|how|which|can i|should|kya|kaise)\b/i.test(q)))
+    )
+      return add({ reply: "feel", text: q });
     add({ reply: found?.topic ? found : words, text: q });
   };
   const submit = (event: FormEvent) => {
@@ -162,6 +171,7 @@ function Ask() {
           <Link
             to="/demo/feel"
             search={{}}
+            onClick={() => carryWords(q)}
             className="care-button mt-3 w-full bg-card text-foreground"
           >
             Tell my doctor now
@@ -169,6 +179,28 @@ function Ask() {
         </div>
       );
     }
+    if (line.reply === "feel")
+      return (
+        <>
+          <p>
+            I’m sorry you feel this way:{" "}
+            {feelingsInWords(q, choicesFor(s.symptoms, "me", pregnant))
+              .flatMap((id) => s.symptoms.find((x) => x.id === id) ?? [])
+              .map((x) => say(x).toLowerCase())
+              .join(", ")}
+            . I can’t judge it, but your doctor can. A few short questions will show you how soon to
+            be seen.
+          </p>
+          <Link
+            to="/demo/feel"
+            search={{}}
+            onClick={() => carryWords(q)}
+            className="care-button care-button-primary mt-3"
+          >
+            Tell my doctor how I feel
+          </Link>
+        </>
+      );
     if (line.reply === "booked")
       return q ? (
         <>
@@ -404,7 +436,7 @@ function Ask() {
               search={{}}
               className="inline-flex min-h-11 items-center font-semibold text-primary underline"
             >
-              Something feels wrong
+              I don’t feel right
             </Link>
           </p>
         )}

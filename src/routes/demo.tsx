@@ -41,7 +41,7 @@ export const Route = createFileRoute("/demo")({
 
 /** One line on what this user's pages are for, shown on every one of them. */
 const PURPOSE = {
-  patient: "Your pregnancy, your visits and your questions.",
+  patient: "Your health, your visits and your questions.",
   caregiver: "What she chose to share with you, and how to help.",
   clinician: "Mothers in your care, the most urgent first.",
   coordinator: "Bookings and calls, so no mother is left waiting.",
@@ -137,12 +137,12 @@ function CareLayout() {
   const step = story !== null && owner(story).includes(s.activeId) ? story : null;
   const visit = s.day.visits.find((v) => v.id === "day-ritu");
   const ready =
-    (step === AT.home && s.readings.some((r) => field(r, "source") === "home")) ||
+    (step === AT.home && s.my_reports.some((r) => /dizz|tired/i.test(field(r, "symptom")))) ||
     (step === AT.alert &&
       s.queue.some(
         (a) =>
           field(a, "patient_id") === "ritu" &&
-          /blood pressure/i.test(field(a, "symptom")) &&
+          /dizz|tired/i.test(field(a, "symptom")) &&
           field(a, "status") === "answered",
       )) ||
     (step === AT.theatre &&

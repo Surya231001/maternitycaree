@@ -90,6 +90,20 @@ export const questionsFor = (questions: CareRow[], symptom: string, pregnant: bo
   questions
     .filter((q) => str(q, "symptom_code") === symptom && (str(q, "stage") === "any" || pregnant))
     .sort((a, b) => (numeric(a, "position") ?? 0) - (numeric(b, "position") ?? 0));
+/** Questions for everything she ticked. The same question is asked once, keeping its most serious meaning. */
+export const questionsForAll = (
+  questions: CareRow[],
+  symptoms: string[],
+  pregnant: boolean,
+): CareRow[] => {
+  const asked = new Map<string, CareRow>();
+  for (const q of symptoms.flatMap((x) => questionsFor(questions, x, pregnant))) {
+    const before = asked.get(str(q, "question"));
+    if (!before || (RANK[str(q, "if_yes")] ?? 3) < (RANK[str(before, "if_yes")] ?? 3))
+      asked.set(str(q, "question"), q);
+  }
+  return [...asked.values()];
+};
 
 /** Symptoms where a blood pressure reading helps the care team most. */
 const ASK_BLOOD_PRESSURE = new Set([
@@ -102,6 +116,7 @@ const ASK_BLOOD_PRESSURE = new Set([
   "mother-constant_vomiting",
   "mother-trouble_breathing",
   "mother-baby_moving_less",
+  "mother-dizziness",
 ]);
 export const asksBloodPressure = (symptom: string) => ASK_BLOOD_PRESSURE.has(symptom);
 const WITH_HIGH_PRESSURE = new Set([
@@ -116,6 +131,8 @@ const WITH_HIGH_PRESSURE = new Set([
 export const checkUrgency = (input: {
   base: Urgency;
   symptom: string;
+  /** Anything else she ticked. */
+  also?: string[];
   questions: CareRow[];
   answers: Record<string, Answer>;
   rules: CareRow[];
@@ -136,7 +153,8 @@ export const checkUrgency = (input: {
     const high = input.pressure.systolic >= 140 || input.pressure.diastolic >= 90;
     if (
       high &&
-      (WITH_HIGH_PRESSURE.has(input.symptom) || yes.some((q) => str(q, "source") === "FOGSI 2026"))
+      ([input.symptom, ...(input.also ?? [])].some((x) => WITH_HIGH_PRESSURE.has(x)) ||
+        yes.some((q) => str(q, "source") === "FOGSI 2026"))
     )
       urgency = "urgent";
   }

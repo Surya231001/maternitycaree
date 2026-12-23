@@ -213,8 +213,8 @@ export const GUIDANCE = {
     body: "If it’s closed or you feel worse, go to the nearest hospital.",
   },
   routine: {
-    title: "Saved for your care team.",
-    body: "We’ll review this during clinic hours. If you feel worse, get care now.",
+    title: "This doesn’t look urgent.",
+    body: "Your care team will read it during clinic hours. If you feel worse, or you’re not sure, get care now.",
   },
   offline: {
     title: "Not sent yet.",

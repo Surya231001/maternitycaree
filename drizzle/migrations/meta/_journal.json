@@ -183,6 +183,13 @@
       "when": 1797996000000,
       "tag": "0025_care_shared_day",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798000000000,
+      "tag": "0026_care_how_she_feels",
+      "breakpoints": true
     }
   ]
 }

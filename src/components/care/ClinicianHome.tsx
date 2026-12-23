@@ -120,7 +120,7 @@ export function ClinicianHome() {
   const isExample = (a: CareRow) =>
     step === AT.alert &&
     field(a, "patient_id") === "ritu" &&
-    /blood pressure/i.test(field(a, "symptom"));
+    /dizz|tired/i.test(field(a, "symptom"));
   const outcome = (a: CareRow): ActionSpec => ({
     title: `Reply to ${name(field(a, "patient_id"))}`,
     description: "She sees this in the app straight away.",
@@ -132,7 +132,7 @@ export function ClinicianHome() {
         type: "textarea",
         required: true,
         initial: isExample(a)
-          ? "Your blood pressure is high, so I want to see you today. Please don’t miss your visit. If you get a bad headache or blurred vision, come at once."
+          ? "Thank you for telling me. I want to see you today and check your blood. Please don’t miss your visit. If you faint, bleed or find it hard to breathe, come at once."
           : "",
       },
       {

@@ -73,7 +73,7 @@ export function MotherList({
           name: "blood_pressure",
           label: "Blood pressure, for example 120/80",
           type: "text",
-          initial: example ? "146/94" : "",
+          initial: example ? "118/76" : "",
         },
         {
           name: "haemoglobin",
@@ -86,7 +86,7 @@ export function MotherList({
           name: "urine_protein",
           label: "Protein in urine",
           type: "select",
-          initial: example ? "1" : "",
+          initial: example ? "0" : "",
           options: [
             { value: "0", label: "None" },
             ...["1", "2", "3", "4"].map((value) => ({ value, label: `${value}+` })),

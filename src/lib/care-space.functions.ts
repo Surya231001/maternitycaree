@@ -32,6 +32,15 @@ export const askAssistant = createServerFn({ method: "POST" })
   )
   .handler(async (): Promise<Understood | null> => null);
 
+/** The same for how she feels: AI may only add ticks from the hospital's list. */
+export const readMyWords = createServerFn({ method: "POST" })
+  .inputValidator((value: unknown) =>
+    z
+      .object({ words: z.string().trim().min(1).max(300), newborn: z.boolean().optional() })
+      .parse(value),
+  )
+  .handler(async (): Promise<string[]> => []);
+
 /** Aggregate totals for the hospital page. */
 export const getImpact = createServerFn({ method: "POST" }).handler(async () => {
   const { impactTotals } = await import("./care-space.server");

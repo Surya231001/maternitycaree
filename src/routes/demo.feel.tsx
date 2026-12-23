@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { Check } from "lucide-react";
 import { field } from "@/domain/care-foundation";
 import {
   GUIDANCE,
   higherUrgency,
   isSelfHarm,
-  urgencyFor,
   type CareRow,
   type Urgency,
 } from "@/domain/care-view";
@@ -13,10 +14,24 @@ import {
   asksBloodPressure,
   bloodPressureProblem,
   checkUrgency,
-  questionsFor,
+  questionsForAll,
   type Answer,
   type BloodPressure,
 } from "@/domain/care-health";
+import {
+  GROUPS,
+  OTHER,
+  alwaysUrgent,
+  choicesFor,
+  feelingsInWords,
+  highest,
+  rankFeelings,
+  say,
+  takeWords,
+} from "@/domain/feelings";
+import { readMyWords } from "@/lib/care-space.functions";
+import { AT, useStory } from "@/lib/story";
+import { BookVisit } from "@/components/care/BookVisit";
 import { isPregnant } from "@/components/care/HealthRecord";
 import { PressureFields } from "@/components/care/PressureFields";
 import { demoHead } from "@/lib/demo-head";
@@ -36,7 +51,9 @@ import {
 } from "@/components/ui/select";
 
 export const Route = createFileRoute("/demo/feel")({
-  head: demoHead("What feels wrong?", "Say what you notice and see what to do next."),
+  validateSearch: (search: Record<string, unknown>): { about?: "mind" } =>
+    search["about"] === "mind" ? { about: "mind" } : {},
+  head: demoHead("How do you feel?", "Say what you notice and see what to do next."),
   component: () => (
     <PatientOnly>
       <Feel />
@@ -53,33 +70,88 @@ type Sent = "sending" | "saved" | "offline";
 type Details = { answers: Record<string, Answer>; pressure?: BloodPressure | undefined };
 const NO_DETAILS: Details = { answers: {} };
 
+/** The one mother the story follows, in her own words. */
+const EXAMPLE = "Since yesterday I feel dizzy and very tired";
+const groupsOf = (ids: string[]) =>
+  GROUPS.filter((g) => g.codes.some((c) => ids.includes(c))).map((g) => g.id);
+const STRENGTH = [
+  ["mild", "A little"],
+  ["moderate", "A lot"],
+  ["severe", "I can’t bear it"],
+] as const;
+
 function Feel() {
   const { space: s, change } = useCare();
+  const { about } = Route.useSearch();
+  const guided = useStory() === AT.home;
+  const understand = useServerFn(readMyWords);
+  const pregnant = isPregnant(s, s.activeId);
   const [who, setWho] = useState("me");
-  const [symptom, setSymptom] = useState("");
-  const [severity, setSeverity] = useState("");
+  const list = choicesFor(s.symptoms, who === "me" ? "me" : "newborn", pregnant);
+  const [words, setWords] = useState(() => (guided ? EXAMPLE : takeWords()));
+  const [ticked, setTicked] = useState<string[]>(() => feelingsInWords(words, list));
+  // A group opens by itself when her words ticked something inside it.
+  const [opened, setOpened] = useState<string[]>(() => [
+    ...groupsOf(ticked),
+    ...(about === "mind" ? ["mind"] : []),
+  ]);
+  const [read, setRead] = useState(words);
+  const [reading, setReading] = useState(false);
+  const [heard, setHeard] = useState("");
+  const [severity, setSeverity] = useState(guided ? "moderate" : "");
   const [started, setStarted] = useState(localNow);
-  const [note, setNote] = useState("");
   const [problem, setProblem] = useState("");
   const [key] = useState(() => crypto.randomUUID());
-  const [result, setResult] = useState<{
-    urgency: Urgency;
-    symptomId: string;
-    selfHarm: boolean;
-  } | null>(null);
+  const [result, setResult] = useState<{ urgency: Urgency; selfHarm: boolean } | null>(null);
   const [asking, setAsking] = useState(false);
   const [details, setDetails] = useState<Details>(NO_DETAILS);
   const [answered, setAnswered] = useState(false);
+  const [booking, setBooking] = useState(false);
+  const [booked, setBooked] = useState("");
   const [sent, setSent] = useState<Sent>("sending");
-  const list = s.symptoms.filter((x) =>
-    who === "me" ? x.population !== "newborn" : x.population !== "mother",
-  );
   const owner = s.care_team.find((m) => field(m, "assignment_role") === "owner");
 
-  const pregnant = isPregnant(s, s.activeId);
-  const questions = who === "me" ? questionsFor(s.symptom_questions, symptom, pregnant) : [];
-  const wantsPressure = who === "me" && asksBloodPressure(symptom);
+  const chosen = list.filter((x) => ticked.includes(x.id));
+  const ranked = rankFeelings(chosen, severity);
+  // The most urgent thing leads the report. Everything else travels with it.
+  const main = ranked[0]?.id ?? "";
+  const also = ranked.slice(1).map((x) => x.id);
+  const questions =
+    who === "me" ? questionsForAll(s.symptom_questions, [main, ...also], pregnant) : [];
+  const wantsPressure = who === "me" && ticked.some(asksBloodPressure);
   const hasMore = questions.length > 0 || wantsPressure;
+  const emergency = chosen.some(alwaysUrgent);
+  const toggle = (id: string) => {
+    setProblem("");
+    setTicked((all) => (all.includes(id) ? all.filter((x) => x !== id) : [...all, id]));
+  };
+
+  /** Her words become ticks. Fixed word lists first, AI only when they find nothing. */
+  const readWords = async (): Promise<string[]> => {
+    const text = words.trim();
+    setRead(words);
+    let found = feelingsInWords(text, list);
+    if (found.length === 0) {
+      setReading(true);
+      try {
+        found = (
+          await understand({ data: { words: text.slice(0, 300), newborn: who !== "me" } })
+        ).filter((id) => list.some((x) => x.id === id));
+      } catch {
+        found = [];
+      }
+      setReading(false);
+    }
+    const added = (found.length > 0 ? found : [OTHER]).filter((id) => !ticked.includes(id));
+    setTicked((all) => [...new Set([...all, ...added])]);
+    setOpened((all) => [...new Set([...all, ...groupsOf(added)])]);
+    setHeard(
+      found.length > 0
+        ? "We ticked what we understood. Change anything that’s wrong."
+        : "Your doctor will read your words. Tick anything below that fits too.",
+    );
+    return added;
+  };
 
   const save = async (extra: Details) => {
     setSent("sending");
@@ -87,10 +159,11 @@ function Feel() {
       const fresh = await change({
         action: "report_check",
         request_key: key,
-        symptom,
+        symptom: main,
+        ...(also.length > 0 ? { also: also.slice(0, 12) } : {}),
         severity: severity as "mild" | "moderate" | "severe",
         started_at: new Date(started).toISOString(),
-        ...(note.trim() ? { note: note.trim() } : {}),
+        ...(words.trim() ? { note: words.trim() } : {}),
         ...(who !== "me" ? { child_id: who } : {}),
         answers: extra.answers,
         ...(extra.pressure ?? {}),
@@ -106,17 +179,22 @@ function Feel() {
       setSent("offline");
     }
   };
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const chosen = s.symptoms.find((x) => x.id === symptom);
-    if (!chosen) return setProblem("Choose what you are feeling.");
-    if (!severity) return setProblem("Choose how strong it is.");
+    if (reading) return;
+    // New words are always shown back to her as ticks before anything is sent.
+    if (words.trim() && words !== read) {
+      const added = await readWords();
+      if (added.length > 0) return;
+    }
+    if (chosen.length === 0) return setProblem("Tick what you notice, or write it in your words.");
+    if (!severity) return setProblem("Choose how much it troubles you.");
     const at = new Date(started);
     if (Number.isNaN(at.getTime()) || at.getTime() > Date.now() + 60_000)
       return setProblem("Choose when it started. It can’t be in the future.");
     setProblem("");
     // An urgent symptom gets its advice and is sent at once; questions wait until after.
-    if (urgencyFor(chosen.rules, severity) === "urgent" || !hasMore) finish(NO_DETAILS);
+    if (highest(ranked) === "urgent" || !hasMore) finish(NO_DETAILS);
     else {
       setAsking(true);
       window.scrollTo({ top: 0 });
@@ -124,11 +202,10 @@ function Feel() {
   };
   /** Guidance first, from the rules already in the page. Saving happens after. */
   const finish = (extra: Details) => {
-    const chosen = s.symptoms.find((x) => x.id === symptom);
-    if (!chosen) return;
     const decided = checkUrgency({
-      base: urgencyFor(chosen.rules, severity),
-      symptom,
+      base: highest(ranked),
+      symptom: main,
+      also,
       questions,
       answers: extra.answers,
       pressure: extra.pressure,
@@ -138,7 +215,7 @@ function Feel() {
     setDetails(extra);
     setAnswered(Object.keys(extra.answers).length > 0 || !!extra.pressure);
     setAsking(false);
-    setResult({ ...decided, symptomId: chosen.id });
+    setResult(decided);
     window.scrollTo({ top: 0 });
     void save(extra);
   };
@@ -158,7 +235,7 @@ function Feel() {
           <h1 className="text-3xl leading-tight sm:text-4xl">{g.title}</h1>
           <p className="mt-3 text-xl">{g.body}</p>
         </div>
-        {(isSelfHarm(result.symptomId) || result.selfHarm) && (
+        {(ticked.some(isSelfHarm) || result.selfHarm) && (
           <div className="mt-4 rounded-2xl border border-destructive p-6">
             <h2 className="text-2xl">{GUIDANCE.self_harm.title}</h2>
             <p className="mt-2 text-lg">{GUIDANCE.self_harm.body}</p>
@@ -174,7 +251,10 @@ function Feel() {
               <p className="text-lg font-semibold">
                 {owner ? `Sent to ${field(owner, "name")}.` : "Sent to your care team."}
               </p>
-              <p className="text-muted-foreground">You’ll see the reply on Today.</p>
+              <p className="text-muted-foreground">
+                You told us: {chosen.map((x) => say(x).toLowerCase()).join(", ")}. You’ll see the
+                reply on Today.
+              </p>
             </>
           )}
           {sent === "offline" && (
@@ -204,13 +284,34 @@ function Feel() {
             />
           </div>
         )}
-        <Link to="/demo" search={{}} className="care-button care-button-quiet mt-6">
-          Back to Today
-        </Link>
+        {!guided && (
+          <div className="mt-6 flex flex-wrap gap-3">
+            {result.urgency === "routine" && !booked && (
+              <button className="care-button care-button-primary" onClick={() => setBooking(true)}>
+                Book a visit to talk about it
+              </button>
+            )}
+            <Link to="/demo" search={{}} className="care-button care-button-quiet">
+              Back to Today
+            </Link>
+          </div>
+        )}
+        <p role="status" className="mt-3 font-semibold text-primary empty:hidden">
+          {booked}
+        </p>
+        {booking && <BookVisit onClose={() => setBooking(false)} onDone={setBooked} />}
       </section>
     );
   }
 
+  // Shown the moment something serious is ticked, before anything is asked or sent.
+  const support = ticked.some(isSelfHarm) ? GUIDANCE.self_harm : GUIDANCE.urgent;
+  const warning = (
+    <div role="alert" className="rounded-2xl bg-destructive p-4 text-destructive-foreground">
+      <strong className="block text-lg">{support.title}</strong>
+      <p>{support.body} You can still send this to your doctor.</p>
+    </div>
+  );
   if (asking)
     return (
       <section className="max-w-2xl py-7">
@@ -223,6 +324,7 @@ function Feel() {
           wantsPressure={wantsPressure}
           submitLabel="See what to do"
           needAll
+          allNo={guided}
           onDone={finish}
         />
         <button
@@ -239,11 +341,12 @@ function Feel() {
 
   return (
     <section className="max-w-2xl py-7">
-      <h1 className="text-3xl leading-tight sm:text-4xl">What feels wrong?</h1>
+      <h1 className="text-3xl leading-tight sm:text-4xl">How do you feel?</h1>
       <p className="mt-3 text-lg text-muted-foreground">
-        You’ll see what to do straight away, and your doctor will see it too.
+        You don’t need a machine or any numbers. You’ll see what to do, and your doctor will see it
+        too.
       </p>
-      <form onSubmit={submit} className="mt-6 grid gap-5" noValidate>
+      <form onSubmit={(e) => void submit(e)} className="mt-6 grid gap-6" noValidate>
         {s.children.length > 0 && (
           <div className="grid gap-2">
             <Label id="feel-who" className="text-base">
@@ -253,7 +356,9 @@ function Feel() {
               value={who}
               onValueChange={(v) => {
                 setWho(v);
-                setSymptom("");
+                setTicked([]);
+                setRead("");
+                setHeard("");
               }}
             >
               <SelectTrigger
@@ -274,45 +379,118 @@ function Feel() {
           </div>
         )}
         <div className="grid gap-2">
-          <Label id="feel-symptom" className="text-base">
-            What are you noticing?
+          <Label htmlFor="feel-words" className="text-lg font-semibold">
+            Say it in your own words
           </Label>
-          <Select value={symptom} onValueChange={setSymptom}>
-            <SelectTrigger
-              aria-labelledby="feel-symptom"
-              className="min-h-11 w-full bg-card text-base"
+          <p className="text-muted-foreground">
+            English or Hindi. The microphone on your keyboard works too.
+          </p>
+          <Textarea
+            id="feel-words"
+            rows={2}
+            maxLength={500}
+            placeholder="For example: mujhe chakkar aa rahe hain"
+            className="bg-card text-base"
+            value={words}
+            onChange={(e) => setWords(e.target.value)}
+          />
+          {words.trim() && words !== read && (
+            <button
+              type="button"
+              className="care-button care-button-quiet justify-self-start"
+              disabled={reading}
+              onClick={() => void readWords()}
             >
-              <SelectValue placeholder="Choose one" />
-            </SelectTrigger>
-            <SelectContent>
-              {list.map((x) => (
-                <SelectItem key={x.id} value={x.id}>
-                  {x.label.charAt(0).toUpperCase() + x.label.slice(1)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+              {reading ? "Reading…" : "Tick it for me"}
+            </button>
+          )}
+          <p role="status" className="font-semibold text-primary empty:hidden">
+            {heard}
+          </p>
+          {emergency && heard && warning}
         </div>
-        <div className="grid gap-2">
-          <Label id="feel-severity" className="text-base">
-            How strong is it?
-          </Label>
-          <div role="radiogroup" aria-labelledby="feel-severity" className="grid grid-cols-3 gap-2">
-            {["mild", "moderate", "severe"].map((v) => (
-              <Choice
-                key={v}
-                name="severity"
-                value={v}
-                label={v.charAt(0).toUpperCase() + v.slice(1)}
-                checked={severity === v}
-                onChoose={() => setSeverity(v)}
-              />
-            ))}
+        <fieldset className="grid min-w-0 gap-2">
+          <legend className="mb-1 text-lg font-semibold">Or tick what you notice</legend>
+          {who === "me" ? (
+            GROUPS.map((g) => {
+              const items = g.codes.flatMap((c) => list.find((x) => x.id === c) ?? []);
+              const count = items.filter((x) => ticked.includes(x.id)).length;
+              return items.length === 0 ? null : (
+                <details
+                  key={g.id}
+                  open={opened.includes(g.id)}
+                  onToggle={(e) => {
+                    const now = e.currentTarget.open;
+                    setOpened((all) => [...all.filter((x) => x !== g.id), ...(now ? [g.id] : [])]);
+                  }}
+                  className="rounded-2xl border border-border bg-card px-4"
+                >
+                  <summary className="cursor-pointer py-3 text-lg font-semibold">
+                    {g.title}
+                    {count > 0 && <span className="text-primary"> · {count} ticked</span>}
+                  </summary>
+                  <div className="flex flex-wrap gap-2 pb-4">
+                    {items.map((x) => (
+                      <Tick
+                        key={x.id}
+                        label={say(x)}
+                        checked={ticked.includes(x.id)}
+                        onToggle={() => toggle(x.id)}
+                      />
+                    ))}
+                  </div>
+                </details>
+              );
+            })
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {list
+                .filter((x) => x.id !== OTHER)
+                .map((x) => (
+                  <Tick
+                    key={x.id}
+                    label={say(x)}
+                    checked={ticked.includes(x.id)}
+                    onToggle={() => toggle(x.id)}
+                  />
+                ))}
+            </div>
+          )}
+          <div className="mt-1">
+            <Tick
+              label="Something else"
+              checked={ticked.includes(OTHER)}
+              onToggle={() => toggle(OTHER)}
+            />
           </div>
-        </div>
+        </fieldset>
+        {emergency && !heard && warning}
+        {chosen.length > 0 && (
+          <div className="grid gap-2">
+            <Label id="feel-severity" className="text-lg font-semibold">
+              How much does it trouble you?
+            </Label>
+            <div
+              role="radiogroup"
+              aria-labelledby="feel-severity"
+              className="grid grid-cols-3 gap-2"
+            >
+              {STRENGTH.map(([value, label]) => (
+                <Choice
+                  key={value}
+                  name="severity"
+                  value={value}
+                  label={label}
+                  checked={severity === value}
+                  onChoose={() => setSeverity(value)}
+                />
+              ))}
+            </div>
+          </div>
+        )}
         <details>
           <summary className="cursor-pointer py-2 font-semibold text-primary">
-            Add when it started or a note
+            It didn’t start just now
           </summary>
           <div className="mt-3 grid gap-5">
             <div className="grid gap-2">
@@ -328,19 +506,6 @@ function Feel() {
                 onChange={(e) => setStarted(e.target.value)}
               />
             </div>
-            <div className="grid gap-2">
-              <Label htmlFor="feel-note" className="text-base">
-                Anything to add? (optional)
-              </Label>
-              <Textarea
-                id="feel-note"
-                rows={3}
-                maxLength={500}
-                className="bg-card text-base"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-              />
-            </div>
           </div>
         </details>
         {problem && (
@@ -349,12 +514,35 @@ function Feel() {
           </p>
         )}
         <div>
-          <button type="submit" className="care-button care-button-primary min-h-14 px-7 text-lg">
-            {hasMore ? "Continue" : "See what to do"}
+          <button
+            type="submit"
+            disabled={reading}
+            className="care-button care-button-primary min-h-14 px-7 text-lg"
+          >
+            {hasMore && !emergency ? "Continue" : "See what to do"}
           </button>
         </div>
       </form>
     </section>
+  );
+}
+
+/** A symptom she can switch on or off. */
+function Tick({
+  label,
+  checked,
+  onToggle,
+}: {
+  label: string;
+  checked: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-border bg-background px-4 has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring">
+      <input type="checkbox" className="sr-only" checked={checked} onChange={onToggle} />
+      {checked && <Check size={16} aria-hidden="true" />}
+      {label}
+    </label>
   );
 }
 
@@ -392,15 +580,20 @@ function MoreQuestions({
   wantsPressure,
   submitLabel,
   needAll = false,
+  allNo = false,
   onDone,
 }: {
   questions: CareRow[];
   wantsPressure: boolean;
   submitLabel: string;
   needAll?: boolean;
+  /** The story answers No for her, so the visitor only has to look. */
+  allNo?: boolean;
   onDone: (details: Details) => void;
 }) {
-  const [answers, setAnswers] = useState<Record<string, Answer>>({});
+  const [answers, setAnswers] = useState<Record<string, Answer>>(() =>
+    allNo ? Object.fromEntries(questions.map((q) => [field(q, "id"), "no" as const])) : {},
+  );
   const [systolic, setSystolic] = useState("");
   const [diastolic, setDiastolic] = useState("");
   const [problem, setProblem] = useState("");
@@ -449,10 +642,10 @@ function MoreQuestions({
         );
       })}
       {wantsPressure && (
-        <fieldset>
-          <legend className="text-lg font-semibold">
-            Have you measured your blood pressure today? (optional)
-          </legend>
+        <details>
+          <summary className="cursor-pointer py-2 font-semibold text-primary">
+            I have a blood pressure machine (optional)
+          </summary>
           <div className="mt-2">
             <PressureFields
               systolic={systolic}
@@ -461,7 +654,7 @@ function MoreQuestions({
               onDiastolic={setDiastolic}
             />
           </div>
-        </fieldset>
+        </details>
       )}
       {problem && (
         <p role="alert" className="text-destructive">
