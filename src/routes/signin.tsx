@@ -140,7 +140,7 @@ function SignIn() {
             </Link>
             {u.others.length > 0 && (
               <details className="mt-3">
-                <summary className="cursor-pointer py-2 font-semibold text-primary">
+                <summary className="min-h-11 cursor-pointer py-2.5 font-semibold text-primary">
                   {u.role === "patient" ? "Other patients" : "Another doctor"}
                 </summary>
                 <ul>

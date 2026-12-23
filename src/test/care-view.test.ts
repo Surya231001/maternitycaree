@@ -3,6 +3,7 @@ import {
   ageLabel,
   allVisits,
   dueLabel,
+  isLate,
   isShared,
   missedSteps,
   nextStep,
@@ -255,5 +256,16 @@ describe("one list of visits", () => {
     expect(status({ state: "later", later_on: "2026-12-24", later_time: "10:00" })).toBe(
       "confirmed",
     );
+  });
+});
+
+describe("late replies", () => {
+  const now = new Date("2026-12-23T10:00:00Z");
+  const past = "2026-12-23T09:00:00Z";
+  it("counts a report as late until someone replies, even after a doctor opened it", () => {
+    expect(isLate({ status: "saved", due_at: past }, now)).toBe(true);
+    expect(isLate({ status: "seen", due_at: past }, now)).toBe(true);
+    expect(isLate({ status: "answered", due_at: past }, now)).toBe(false);
+    expect(isLate({ status: "seen", due_at: "2026-12-23T11:00:00Z" }, now)).toBe(false);
   });
 });

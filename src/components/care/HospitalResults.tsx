@@ -204,7 +204,7 @@ function Results({ d }: { d: Impact }) {
               ["Affected visits given a new time today", `${d.day_moved} of ${d.day_affected}`],
               ["Mothers asked where they’ll give birth", `${d.plans_known} of ${d.plans_total}`],
               [
-                `Typical wait on an urgent report (target ${d.urgent_minutes} min)`,
+                `Typical time before a doctor opens an urgent report (target ${d.urgent_minutes} min)`,
                 d.urgent_median_minutes === null ? "None yet" : `${d.urgent_median_minutes} min`,
               ],
               ["Calls and tasks past their date", `${d.tasks_overdue} of ${d.tasks_open}`],

@@ -30,6 +30,7 @@ import {
   takeWords,
 } from "@/domain/feelings";
 import { readMyWords } from "@/lib/care-space.functions";
+import { clock, seenToday } from "@/domain/ops";
 import { AT, useStory } from "@/lib/story";
 import { BookVisit } from "@/components/care/BookVisit";
 import { isPregnant } from "@/components/care/HealthRecord";
@@ -84,6 +85,9 @@ function Feel() {
   const { space: s, change } = useCare();
   const { about } = Route.useSearch();
   const guided = useStory() === AT.home;
+  const today = s.day.visits.find(
+    (v) => v.patient_id === s.activeId && v.state !== "arrived" && seenToday(s.day, v),
+  );
   const understand = useServerFn(readMyWords);
   const pregnant = isPregnant(s, s.activeId);
   const [who, setWho] = useState("me");
@@ -234,6 +238,11 @@ function Feel() {
         >
           <h1 className="text-3xl leading-tight sm:text-4xl">{g.title}</h1>
           <p className="mt-3 text-xl">{g.body}</p>
+          {result.urgency === "same_day" && today && (
+            <p className="mt-3 text-xl">
+              Your visit today is at {clock(today.time)}. Don’t miss it.
+            </p>
+          )}
         </div>
         {(ticked.some(isSelfHarm) || result.selfHarm) && (
           <div className="mt-4 rounded-2xl border border-destructive p-6">
@@ -489,7 +498,7 @@ function Feel() {
           </div>
         )}
         <details>
-          <summary className="cursor-pointer py-2 font-semibold text-primary">
+          <summary className="min-h-11 cursor-pointer py-2.5 font-semibold text-primary">
             It didn’t start just now
           </summary>
           <div className="mt-3 grid gap-5">
@@ -643,7 +652,7 @@ function MoreQuestions({
       })}
       {wantsPressure && (
         <details>
-          <summary className="cursor-pointer py-2 font-semibold text-primary">
+          <summary className="min-h-11 cursor-pointer py-2.5 font-semibold text-primary">
             I have a blood pressure machine (optional)
           </summary>
           <div className="mt-2">

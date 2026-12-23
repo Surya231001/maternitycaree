@@ -16,6 +16,8 @@ import {
   SIGNS,
   doctorFree,
   sortStays,
+  seenToday,
+  todayLine,
   stillToDo,
   suggestSlots,
 } from "@/domain/ops";
@@ -73,6 +75,27 @@ const day = (over: Partial<Day> = {}): Day => ({
   rules: null,
   ...over,
 });
+describe("today's visit on her doctor's page", () => {
+  const away = day({
+    status: [status("doc-latha", "doctor", "on_leave"), status("doc-meera", "doctor", "available")],
+  });
+  it("agrees with the care team when her doctor is away", () => {
+    const v = visit("sunita", "doc-latha", "10:00");
+    expect(todayLine(away, v)).toBe(
+      "Her 10:00 am visit today needs a new time. The care team is on it.",
+    );
+    expect(seenToday(away, v)).toBe(false);
+  });
+  it("shows the time when the visit can go ahead", () => {
+    const v = visit("ritu", "doc-meera", "11:30");
+    expect(todayLine(away, v)).toBe("Visit today at 11:30 am.");
+    expect(seenToday(away, v)).toBe(true);
+    expect(todayLine(away, visit("grace", "doc-latha", "10:30", { state: "arrived" }))).toBe(
+      "She is here now.",
+    );
+  });
+});
+
 describe("the hospital's day", () => {
   it("lists only the visits a change affects", () => {
     expect(problems(day()).map((p) => p.visit.id)).toEqual(["a"]);

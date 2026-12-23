@@ -197,6 +197,13 @@
       "when": 1798002000000,
       "tag": "0027_care_one_list_of_visits",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798040000000,
+      "tag": "0028_care_seen_is_not_answered",
+      "breakpoints": true
     }
   ]
 }

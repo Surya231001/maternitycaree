@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import {
   Outlet,
   Link,
@@ -9,7 +9,7 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { supabase } from "@/integrations/supabase/client";
@@ -31,9 +31,16 @@ function SkipLink() {
   );
 }
 
-/** Emergency numbers sit in the header only inside the app, where someone may need them. */
+/** Emergency numbers sit in the header only for a mother or her family. Staff are the help. */
 function AppHeader() {
-  const inApp = useLocation({ select: (l) => l.pathname.startsWith("/demo") });
+  const cache = useQueryClient();
+  const role = useSyncExternalStore(
+    (done) => cache.getQueryCache().subscribe(done),
+    () => cache.getQueryData<{ role?: string }>(["care-space"])?.role,
+    () => undefined,
+  );
+  const inDemo = useLocation({ select: (l) => l.pathname.startsWith("/demo") });
+  const inApp = inDemo && !["clinician", "coordinator", "admin"].includes(role ?? "");
   return (
     <header className="border-b border-border bg-card">
       <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-2 gap-y-1 px-4 py-3 sm:px-6">

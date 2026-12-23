@@ -187,17 +187,19 @@ function CareLayout() {
         {step !== null ? (
           <StoryNote step={step} ready={ready} who={me?.name ?? ""} />
         ) : (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-muted px-4 py-2">
-            <RoleMark role={s.role} />
-            <strong className="font-semibold">{me?.name}</strong>
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-2xl bg-muted px-4 py-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+              <RoleMark role={s.role} />
+              <strong className="font-semibold">{me?.name}</strong>
+            </div>
             <Link
               to="/signin"
               search={{}}
-              className="ml-auto inline-flex min-h-11 items-center font-semibold text-primary underline"
+              className="inline-flex min-h-11 items-center font-semibold text-primary underline"
             >
               Switch user
             </Link>
-            <p className="w-full pb-1 text-muted-foreground">{PURPOSE[s.role]}</p>
+            <p className="col-span-2 pb-1 text-muted-foreground">{PURPOSE[s.role]}</p>
           </div>
         )}
         {persona.isError && (

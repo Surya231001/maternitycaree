@@ -8,7 +8,7 @@ import {
   formatDateTime,
   formatDay,
   formatTime,
-  isPastDue,
+  isLate,
   isUnanswered,
   istDate,
   sortQueue,
@@ -185,7 +185,7 @@ export function ClinicianHome() {
   const row = (a: CareRow, actions: boolean) => {
     const status = field(a, "status");
     const urgent = field(a, "urgency") === "urgent";
-    const overdue = status === "saved" && isPastDue(field(a, "due_at"), now);
+    const overdue = isLate(a, now);
     return (
       <li
         key={field(a, "id")}

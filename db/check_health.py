@@ -6,7 +6,7 @@ H={'apikey':key,'Content-Type':'application/json','User-Agent':'CARE-Companion-I
 if not key.startswith('sb_'):H['Authorization']='Bearer '+key
 def rpc(fn,**d):
  with urllib.request.urlopen(urllib.request.Request(url+'rpc/'+fn,data=json.dumps(d).encode(),headers=H)) as r:return json.load(r)
-def do(t,action='read',**p):return rpc('cc_health',p_token=t,p_action=action,p_payload=p)
+def do(t,action='read',**p):return rpc('cc_ops',p_token=t,p_action=action,p_payload=p)
 def as_(t,who):rpc('cc_demo',p_token=t,p_action='switch',p_profile=who);return do(t)
 def refused(t,action,**p):
  try:do(t,action,**p)

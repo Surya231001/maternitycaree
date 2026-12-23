@@ -44,7 +44,7 @@ function DoneSteps({ steps, today }: { steps: CareRow[]; today: string }) {
   if (steps.length === 0) return null;
   return (
     <details className="mt-5">
-      <summary className="cursor-pointer py-2 font-semibold text-primary">
+      <summary className="min-h-11 cursor-pointer py-2.5 font-semibold text-primary">
         Done ({steps.length})
       </summary>
       <ol className="mt-3">

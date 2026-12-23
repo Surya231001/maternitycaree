@@ -194,7 +194,7 @@ export function PatientToday() {
         <section className="border-t border-border py-6">
           {earlier.length > 0 && (
             <details className="mb-4">
-              <summary className="cursor-pointer py-2 font-semibold text-primary">
+              <summary className="min-h-11 cursor-pointer py-2.5 font-semibold text-primary">
                 Earlier reports ({earlier.length})
               </summary>
               <ul className="mt-3 grid gap-3">{earlier.map(report)}</ul>

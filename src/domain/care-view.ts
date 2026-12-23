@@ -294,6 +294,9 @@ export const sortQueue = (queue: CareRow[]): CareRow[] =>
 /** Waiting means nobody has answered yet. */
 export const isUnanswered = (report: CareRow): boolean =>
   ["saved", "seen"].includes(str(report, "status"));
+/** Opening a report is not answering it. It stays late until someone replies. */
+export const isLate = (report: CareRow, now: Date): boolean =>
+  isUnanswered(report) && isPastDue(str(report, "due_at"), now);
 export const waitingLabel = (from: string, now: Date): string => {
   const mins = Math.max(0, Math.round((now.getTime() - new Date(from).getTime()) / 60_000));
   if (mins < 60) return `${mins} min`;

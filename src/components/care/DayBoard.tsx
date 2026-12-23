@@ -214,11 +214,11 @@ export function StatusList() {
           >
             <div className="min-w-0">
               <p className="font-semibold">{x.name}</p>
-              <p className="flex items-center gap-2">
+              <p className="flex items-start gap-2">
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "size-2.5 shrink-0 rounded-full",
+                    "mt-[0.45rem] size-2.5 shrink-0 rounded-full",
                     isGood(x.state) ? "bg-primary" : "bg-destructive",
                   )}
                 />
@@ -724,14 +724,12 @@ export function TodaysVisits() {
     <Section title={`All visits today (${s.day.visits.length})`}>
       <ul className="divide-y divide-border">
         {s.day.visits.map((v) => (
-          <li key={v.id} className="grid grid-cols-[5.5rem_minmax(0,1fr)_auto] gap-3 py-2">
+          <li
+            key={v.id}
+            className="grid grid-cols-[4.5rem_minmax(0,1fr)_auto] gap-x-3 py-2 sm:grid-cols-[5.5rem_minmax(0,1fr)_auto]"
+          >
             <span className="font-semibold">{clock(v.time)}</span>
-            <span className="min-w-0">
-              {v.name}
-              <span className="block text-muted-foreground">
-                {v.kind} · {s.day.status.find((x) => x.id === v.doctor_id)?.name}
-              </span>
-            </span>
+            <span className="min-w-0">{v.name}</span>
             <span className="text-right text-muted-foreground">
               {["booked", "moved"].includes(v.state) && visitProblem(s.day, v)
                 ? "Needs a new time"
@@ -742,6 +740,9 @@ export function TodaysVisits() {
                   {v.later_time && `, ${clock(v.later_time)}`}
                 </span>
               )}
+            </span>
+            <span className="col-span-2 col-start-2 text-muted-foreground">
+              {v.kind} · {s.day.status.find((x) => x.id === v.doctor_id)?.name}
             </span>
           </li>
         ))}

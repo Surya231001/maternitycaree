@@ -74,6 +74,19 @@ export const visitProblem = (day: Day, v: DayVisit): string | undefined =>
       : v.state === "booked" || v.state === "moved"
         ? blockedBy(day, v.doctor_id, v.time)
         : undefined;
+/** What her doctor reads about today's visit. It must agree with the care team's list. */
+export const todayLine = (day: Day, v: DayVisit): string => {
+  if (v.state === "arrived") return "She is here now.";
+  if (v.state === "offered") return "Choosing a new time for today’s visit.";
+  if (["booked", "moved"].includes(v.state))
+    return blockedBy(day, v.doctor_id, v.time)
+      ? `Her ${clock(v.time)} visit today needs a new time. The care team is on it.`
+      : `Visit today at ${clock(v.time)}.`;
+  return "The care team is changing today’s visit.";
+};
+/** She is here, or will be: her visit today can go ahead. */
+export const seenToday = (day: Day, v: DayVisit): boolean =>
+  ["booked", "moved", "arrived", "coming"].includes(v.state) && !visitProblem(day, v);
 export const problems = (day: Day) =>
   day.visits.flatMap((visit) => {
     const why = visitProblem(day, visit);

@@ -1,32 +1,27 @@
 # CARE Companion
 
-For maternity hospitals where two or three people run everything by phone and Excel: one shared view
-of the day for the care team, and one clear answer for each mother, so fewer leave before the birth.
-Requirements: https://claude.ai/artifact/9QZT5YrP4e6GYHNgpnFQwH. Built with TanStack Start, React 19,
-TypeScript, Tailwind CSS v4 and Supabase.
+One app where a maternity hospital's four users share the same day: patient, doctor, care coordinator
+and floor manager. When one acts, the others see it.
 
-## Phase 1
+- Demo: https://care-companion-demo.pages.dev/signin (no password, made-up patients)
+- Requirements: https://claude.ai/artifact/DFSpiLKMhXbDuWqHSR4DZ9
+- Rules for anyone changing the code: `AGENTS.md`
 
-The landing opens a private visitor space with the exact Part 2 starting records.
-Fifteen people cover five roles: patient, caregiver, clinician, coordinator and admin.
-Switching people and refreshing preserve the space. Reset restores its starting records.
-Later phase workflows are deliberately not exposed through the old demo screens.
-Legacy demo URLs redirect to the foundation workspace. Email/Google sign-in and account
-remain available by URL and use their existing, separate account tables.
+Built with TanStack Start, React 19, TypeScript, Tailwind CSS v4 and Supabase.
 
 ## Data and safety
 
 - Fictional people and records only; not for medical use.
 - `cc_*` tables keep the rebuild separate from existing account profiles and roles.
 - A 256-bit Secure HttpOnly cookie identifies a visitor; only its SHA-256 hash is stored.
-- Private tables enable RLS and deny direct public/authenticated table access.
-- The restricted `cc_demo` capability function validates the visitor and returns fixed
-  role projections. The caller cannot supply a sandbox or ownership ID.
+- Private tables enable RLS and deny direct public/authenticated table access. Visitors reach the
+  data through `cc_ops`, `cc_demo`, `cc_story` and `cc_results` only. Each one checks the visitor and
+  the role. The caller cannot supply a sandbox or ownership ID.
 - Caregivers receive consented published plans and visits, never symptom notes.
 - Clinicians see assigned records. Coordinators never receive symptom notes or alert
   outcome notes. Admin audit records exclude clinical payloads.
 - Published plans require a different approver and immutable published versions.
-- All 48 safety rules remain Draft and inactive. Articles retain Needs clinical review.
+- All 60 safety rules remain Draft. Articles retain Needs clinical review.
 - Spaces expire after seven days. Every request denies expired spaces; hourly SQL cleanup
   removes them. No health data is stored in browser storage or analytics.
 
@@ -64,7 +59,9 @@ credentials or visitor capabilities.
 
 `demo-site/` builds the same screens and database without accounts, as one folder
 with its own small server (`_worker.js`). Run `demo-site/build.sh` with `SUPABASE_URL` and
-`SUPABASE_PUBLISHABLE_KEY` set, zip `dist-demo/site`, and upload it as a new deployment.
+`SUPABASE_PUBLISHABLE_KEY` set, then `bunx wrangler pages deploy dist-demo/site --project-name
+care-companion-demo --branch main`. Apply new files in `drizzle/migrations` to the database first.
+Here `--branch main` is the Pages production name, not the Git branch.
 
 ## Health record and rules
 

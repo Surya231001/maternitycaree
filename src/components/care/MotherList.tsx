@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { field, type DayVisit } from "@/domain/care-foundation";
+import { field, type Day, type DayVisit } from "@/domain/care-foundation";
 import { formatDay, formatTime, istDate, upcomingVisits, type CareRow } from "@/domain/care-view";
 import { motherRisk, type ReadingKind } from "@/domain/care-health";
-import { clock } from "@/domain/ops";
+import { clock, seenToday, todayLine } from "@/domain/ops";
 import { AT, useStory } from "@/lib/story";
 import { useCare } from "./space";
 import { EmptyNote, Pill, Section } from "./bits";
@@ -40,8 +40,9 @@ export function MotherList({
       ...m,
       // Routine sorting stops after a loss.
       paused: field(pregnancy ?? {}, "status") === "loss",
-      here: onDay ? ["booked", "moved", "arrived", "coming"].includes(onDay.state) : !!here,
+      here: onDay ? seenToday(s.day, onDay) : !!here,
       visit: visitText(
+        s.day,
         onDay,
         here,
         s.appointments.filter((v) => field(v, "patient_id") === m.id && !field(v, "child_id")),
@@ -210,19 +211,16 @@ const LIMITS: Record<string, [label: string, low: number, high: number]> = {
 };
 /** One line that always agrees with the hospital's day and the booking list. */
 const visitText = (
+  day: Day,
   onDay: DayVisit | undefined,
   here: CareRow | undefined,
   all: CareRow[],
   today: string,
 ): string => {
   const at = (v: CareRow) => clock(formatTime(field(v, "confirmed_for")));
-  if (onDay && ["booked", "moved"].includes(onDay.state))
-    return `Visit today at ${clock(onDay.time)}.`;
-  if (onDay?.state === "arrived") return "She is here now.";
-  if (onDay?.state === "offered") return "Choosing a new time for today’s visit.";
   if (onDay?.state === "later" && onDay.later_on)
     return `Next visit: ${formatDay(onDay.later_on)}${onDay.later_time ? `, ${clock(onDay.later_time)}` : ""}.`;
-  if (onDay) return "The care team is changing today’s visit.";
+  if (onDay) return todayLine(day, onDay);
   if (here) return `Here today at ${at(here)} for her ${field(here, "type")}.`;
   const next = upcomingVisits(all, today).find((v) => field(v, "confirmed_for"));
   if (next) return `Next visit: ${formatDay(istDate(field(next, "confirmed_for")))}, ${at(next)}.`;

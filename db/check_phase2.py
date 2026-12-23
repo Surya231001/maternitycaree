@@ -10,7 +10,7 @@ def demo(t,action='read',profile=None):
  d={'p_token':t,'p_action':action}
  if profile:d['p_profile']=profile
  return call('cc_demo',d)
-def care(t,action='read',payload=None):return call('cc_care',{'p_token':t,'p_action':action,'p_payload':payload or {}})
+def care(t,action='read',payload=None):return call('cc_ops',{'p_token':t,'p_action':action,'p_payload':payload or {}})
 def refused(t,action,payload):
  try:care(t,action,payload)
  except urllib.error.HTTPError as e:assert e.code==400,e.code;return True
