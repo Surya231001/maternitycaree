@@ -59,11 +59,12 @@ export function ClinicianHome() {
       today,
     );
   const queue = sortQueue(s.queue);
-  // The story follows Ritu, so her report comes first there.
+  // The story follows Ritu. She comes first among equally urgent reports, never above an urgent one.
   if (step === AT.alert)
-    queue.sort(
-      (a, b) =>
-        Number(field(b, "patient_id") === "ritu") - Number(field(a, "patient_id") === "ritu"),
+    queue.sort((a, b) =>
+      field(a, "urgency") === field(b, "urgency")
+        ? Number(field(b, "patient_id") === "ritu") - Number(field(a, "patient_id") === "ritu")
+        : 0,
     );
   const open = queue.filter(isUnanswered);
   const answered = queue.filter((a) => field(a, "status") === "answered");

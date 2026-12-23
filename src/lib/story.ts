@@ -36,7 +36,7 @@ export const STORY: StoryStep[] = [
     time: "8:40 am",
     to: "/demo",
     title: "Dr. Meera answers her.",
-    text: "Ritu’s reading arrived with her earlier ones. She must be seen today.",
+    text: "Farah is more urgent. Nobody answered her in 15 minutes, so Dr. Kiran was told too. Ritu is next, and must be seen today.",
     todo: "Under Ritu, tap Reply, then Send reply.",
     done: "Ritu has her answer, and the care coordinator is asked to make sure she comes.",
     next: "Sign in as the floor manager",
