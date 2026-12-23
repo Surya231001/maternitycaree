@@ -23,7 +23,11 @@ const GROUPS = [
         "Neha, care coordinator",
         "The whole day on one page, visits to sort out, and where each mother plans to give birth.",
       ],
-      ["sam", "Sam, floor manager", "Which doctors, theatres and clinics are running today."],
+      [
+        "sam",
+        "Sam, floor manager",
+        "Which doctors, theatres and check-up rooms are running today.",
+      ],
       ["meera", "Dr. Meera, doctor", "Who needs a reply first, and each patient’s record."],
     ],
   },

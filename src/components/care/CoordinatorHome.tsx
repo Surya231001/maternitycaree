@@ -172,7 +172,7 @@ function FollowUps() {
         label: "Place",
         type: "text",
         required: true,
-        initial: field(v, "location") || "Antenatal clinic, first floor",
+        initial: field(v, "location") || "Check-up room 1, first floor",
       },
     ],
     check: (x) => {

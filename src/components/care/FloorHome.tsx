@@ -22,7 +22,7 @@ export function FloorHome() {
         </p>
       </section>
       <MayArrive />
-      <Section title="Clinics, doctors and theatres">
+      <Section title="Check-up rooms, doctors and theatres">
         <StatusList />
       </Section>
       <TodaysVisits />

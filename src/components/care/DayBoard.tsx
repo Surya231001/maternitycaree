@@ -40,7 +40,7 @@ const parse = (value: string): Slot => {
   return { doctor_id, time };
 };
 
-/** One form to change a doctor, theatre or clinic. Everyone on the team sees the change. */
+/** One form to change a doctor, theatre or check-up room. Everyone on the team sees the change. */
 export function useStatusChange() {
   const { change } = useCare();
   return (s: DayStatus, preset?: { state: string; until: string }): ActionSpec => ({
@@ -81,7 +81,7 @@ export function useStatusChange() {
   });
 }
 
-/** Clinics, doctors and theatres in one list. */
+/** Check-up rooms, doctors and theatres in one list. */
 export function StatusList() {
   const { space: s } = useCare();
   const guided = useStory() !== null;
@@ -444,7 +444,7 @@ export function VisitsToSort() {
       )}
       <Section title={`Visits to sort out (${list.length})`}>
         {list.length === 0 ? (
-          <EmptyNote>Every visit today has a doctor and an open clinic.</EmptyNote>
+          <EmptyNote>Every visit today has a doctor and an open room.</EmptyNote>
         ) : (
           <>
             {!guided && withApp.length > 1 && (

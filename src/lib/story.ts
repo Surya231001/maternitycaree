@@ -20,8 +20,8 @@ export const STORY: StoryStep[] = [
     as: "neha",
     to: "/demo",
     title: "Neha sees the whole day on one page.",
-    text: "She runs the care team by phone. Doctors, theatres, clinics and visits used to be in separate sheets.",
-    next: "Then a doctor is called away",
+    text: "She runs the care team by phone. Doctors, operation theatres, check-up rooms and visits used to be in separate sheets.",
+    next: "Then a doctor gets an emergency",
   },
   {
     as: "meera",

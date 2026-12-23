@@ -10,7 +10,7 @@ import { demoHead } from "@/lib/demo-head";
 export const Route = createFileRoute("/")({
   head: demoHead(
     "Keep more mothers, from first visit to birth",
-    "The whole hospital day on one page, so no visit is lost when a doctor is called away.",
+    "The whole hospital day on one page, so no visit is lost when a doctor gets an emergency.",
   ),
   component: Index,
 });
@@ -31,12 +31,12 @@ const CARD = "rounded-2xl border border-border bg-card px-4 py-2 text-lg";
 const STEPS: { title: string; text: string; picture: ReactNode }[] = [
   {
     title: "Everyone sees the same day",
-    text: "Doctors, theatres and clinics on one page. One tap changes it for the whole team.",
+    text: "Doctors, theatres and check-up rooms on one page. One tap changes it for the whole team.",
     picture: (
       <ul className={`${CARD} divide-y divide-border`}>
         <Line name="Dr. Meera" state="In theatre until 2 pm" good={false} />
         <Line name="Theatre 2" state="Free" good />
-        <Line name="Town clinic" state="Closed" good={false} />
+        <Line name="Check-up room 2" state="Closed" good={false} />
       </ul>
     ),
   },
@@ -94,8 +94,8 @@ function Index() {
         </h1>
         <p className="mt-6 text-xl leading-relaxed">
           CARE Companion is for maternity hospitals where two or three people run everything by
-          phone and Excel. It shows the whole day on one page, so when a doctor is called away, no
-          visit is lost and no mother is forgotten.
+          phone and Excel. It shows the whole day on one page, so when a doctor gets an emergency,
+          no visit is lost and no mother is forgotten.
         </p>
         <div className="mt-8">
           <StartButton />
