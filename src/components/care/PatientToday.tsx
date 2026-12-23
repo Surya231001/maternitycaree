@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { field, template } from "@/domain/care-foundation";
@@ -14,9 +15,11 @@ import {
   upcomingVisits,
   type CareRow,
 } from "@/domain/care-view";
-import { useStory } from "@/lib/story";
+import { AT, useStory } from "@/lib/story";
 import { useCare } from "./space";
 import { DayVisitCard } from "./DayVisitCard";
+import { Progress } from "./Progress";
+import { BookVisit } from "./BookVisit";
 import { Section, VisitItem } from "./bits";
 
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -28,7 +31,10 @@ const isOpen = (r: CareRow) => ["saved", "seen"].includes(field(r, "status"));
  */
 export function PatientToday() {
   const { space: s } = useCare();
-  const guided = useStory() !== null;
+  const step = useStory();
+  const guided = step !== null;
+  const [booking, setBooking] = useState(false);
+  const [notice, setNotice] = useState("");
   const today = s.today || istDate(new Date());
   const me = s.personas.find((p) => p.id === s.activeId);
   const first = firstName(me?.name ?? "");
@@ -124,7 +130,8 @@ export function PatientToday() {
             <p className="mt-2 text-lg">{GUIDANCE.urgent.body}</p>
           </div>
         )}
-        <DayVisitCard guided={guided} />
+        {step !== AT.home && <DayVisitCard guided={guided} />}
+        {(!guided || step === AT.home) && <Progress />}
         {!guided && current.length > 0 && (
           <ul className="mt-5 grid gap-3">{current.map(report)}</ul>
         )}
@@ -137,15 +144,18 @@ export function PatientToday() {
             >
               Something feels wrong
             </Link>
-            <p className="mt-3">
-              <Link
-                to="/demo/ask"
-                search={{}}
-                className="inline-flex min-h-11 items-center font-semibold text-primary underline"
-              >
-                Ask a question that can wait
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button className="care-button care-button-quiet" onClick={() => setBooking(true)}>
+                Book a visit
+              </button>
+              <Link to="/demo/ask" search={{}} className="care-button care-button-quiet">
+                Ask the assistant
               </Link>
+            </div>
+            <p role="status" className="mt-3 font-semibold text-primary">
+              {notice}
             </p>
+            {booking && <BookVisit onClose={() => setBooking(false)} onDone={setNotice} />}
           </div>
         )}
       </section>
@@ -158,7 +168,7 @@ export function PatientToday() {
               className="mb-4 rounded-2xl bg-accent p-4 text-accent-foreground"
             >
               Your {field(m, "title")} {dueLabel(field(m, "due_end"), today)} and hasn’t happened
-              yet. You can ask for a new time in Plan.
+              yet. Tap Book a visit to choose a time.
             </p>
           ))}
           {next && (

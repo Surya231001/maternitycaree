@@ -30,6 +30,23 @@ const CARD = "rounded-2xl border border-border bg-card px-4 py-2 text-lg";
 
 const STEPS: { title: string; text: string; picture: ReactNode }[] = [
   {
+    title: "It starts with the mother",
+    text: "On her phone she sees her progress, adds her readings, books her own visits and asks questions.",
+    picture: (
+      <div className={`${CARD} py-4`}>
+        <p className="font-semibold">When is my doctor free?</p>
+        <p className="mt-2 flex flex-wrap gap-2">
+          <span className="rounded-xl bg-primary px-4 py-2 text-primary-foreground">
+            Thu, 10:30 am
+          </span>
+          <span className="rounded-xl bg-primary px-4 py-2 text-primary-foreground">
+            Fri, 9:30 am
+          </span>
+        </p>
+      </div>
+    ),
+  },
+  {
     title: "Every check-up gives a risk level",
     text: "Blood pressure, haemoglobin and sugar go through fixed rules. High or low risk, always with the reason.",
     picture: (
@@ -92,13 +109,13 @@ function Index() {
           Find high-risk pregnancies early. See every mother on time.
         </h1>
         <p className="mt-6 text-xl leading-relaxed">
-          CARE Companion is for small maternity hospitals. Every check-up sorts the mother by risk,
-          her doctor is told at once, and her visits stay on track even when the doctor gets an
-          emergency.
+          CARE Companion joins the mother and her hospital. She sends readings, books visits and
+          asks questions. Every check-up sorts her by risk, her doctor is told at once, and her
+          visits stay on track.
         </p>
         <div className="mt-8">
           <StartButton />
-          <p className="mt-3 text-muted-foreground">Six short steps. No sign-up.</p>
+          <p className="mt-3 text-muted-foreground">Eight short steps. No sign-up.</p>
         </div>
       </section>
       <section aria-label="How it works" className="border-t border-border bg-secondary/50">

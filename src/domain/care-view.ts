@@ -35,6 +35,11 @@ export const formatTime = (stamp: string): string =>
     timeZone: IST,
   }).format(new Date(stamp));
 
+export const clock = (time: string): string => {
+  const [h = 0, m = 0] = time.split(":").map(Number);
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
+};
+
 export const firstName = (fullName: string): string =>
   fullName.replace(/^Dr\.\s+/, "").split(" ")[0] ?? fullName;
 
@@ -176,7 +181,7 @@ export const TEAM_ROLE: Record<string, string> = {
 };
 
 export const formatDateTime = (stamp: string): string =>
-  stamp ? `${formatDay(istDate(stamp))}, ${formatTime(stamp)}` : "";
+  stamp ? `${formatDay(istDate(stamp))}, ${clock(formatTime(stamp))}` : "";
 
 /* ---- Symptom check: fixed rules only. AI never decides urgency. ---- */
 export type Urgency = "urgent" | "same_day" | "routine";

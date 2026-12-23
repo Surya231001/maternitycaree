@@ -110,6 +110,7 @@ export function CoordinatorHome() {
       {tab === "today" && (
         <>
           <VisitsToSort />
+          {!guided && <FromMothers />}
           <Section title="Who and what is available">
             <StatusList />
           </Section>
@@ -119,6 +120,34 @@ export function CoordinatorHome() {
       {tab === "plans" && <BirthPlans />}
       {tab === "follow" && <FollowUps />}
     </>
+  );
+}
+
+/** What mothers did for themselves, so the care team never works from an old picture. */
+function FromMothers() {
+  const { space: s } = useCare();
+  const today = s.today || istDate(new Date());
+  const name = (id: string) => s.personas.find((p) => p.id === id)?.name ?? "";
+  const booked = s.appointments.filter(
+    (v) =>
+      field(v, "handled_by") === field(v, "patient_id") &&
+      field(v, "status") === "confirmed" &&
+      istDate(field(v, "updated_at")) === today,
+  );
+  if (booked.length === 0) return null;
+  return (
+    <Section title={`Booked by mothers today (${booked.length})`}>
+      <ul className="divide-y divide-border">
+        {booked.map((v) => (
+          <li key={field(v, "id")} className="py-3">
+            <p className="font-semibold">{name(field(v, "patient_id"))}</p>
+            <p className="text-muted-foreground">
+              {formatDateTime(field(v, "confirmed_for"))} · {field(v, "location").split(",")[0]}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </Section>
   );
 }
 
@@ -211,7 +240,7 @@ function FollowUps() {
         required: true,
         options: s.day.status
           .filter((x) => x.kind === "doctor")
-          .map((x) => ({ value: x.name, label: x.name })),
+          .map((x) => ({ value: x.id, label: x.name })),
       },
       {
         name: "text",
@@ -244,7 +273,8 @@ function FollowUps() {
         id: field(v, "id"),
         date: x["date"] ?? "",
         time: x["time"] ?? "",
-        text: `${x["doctor"] ?? ""}, ${x["text"] ?? ""}`,
+        text: `${s.day.status.find((d) => d.id === x["doctor"])?.name ?? ""}, ${x["text"] ?? ""}`,
+        doctor_id: x["doctor"] ?? "",
         ...(action === "visit_rebook" ? { request_key: crypto.randomUUID() } : {}),
       });
       // The call to rebook her is done too, so it doesn't stay on the list.
@@ -362,7 +392,7 @@ function FollowUps() {
         <p className="mt-1 text-sm text-muted-foreground">
           {i.kind === "task"
             ? `Due ${formatDay(istDate(field(r, "due_at")))}`
-            : `${field(r, "handled_by") ? `Handled by ${name(field(r, "handled_by"))}` : "Not yet handled"} · ${
+            : `${field(r, "handled_by") === field(r, "patient_id") ? "Booked by her in the app" : field(r, "handled_by") ? `Handled by ${name(field(r, "handled_by"))}` : "Not yet handled"} · ${
                 status === "confirmed"
                   ? formatDateTime(field(r, "confirmed_for"))
                   : status === "missed"

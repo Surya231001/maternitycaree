@@ -5,6 +5,7 @@ import { field, template } from "@/domain/care-foundation";
 import {
   VISIT_TYPES,
   addDays,
+  formatDay,
   istDate,
   sortSteps,
   visitDateProblem,
@@ -15,6 +16,8 @@ import { demoHead } from "@/lib/demo-head";
 import { PatientOnly } from "@/components/care/PatientOnly";
 import { SAVE_ERROR, useCare } from "@/components/care/space";
 import { EmptyNote, Section, StepItem, VisitItem } from "@/components/care/bits";
+import { BookVisit, canChange } from "@/components/care/BookVisit";
+import { ActionDialog, type ActionSpec } from "@/components/care/ActionDialog";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -56,9 +59,11 @@ function Plan() {
   const { space: s, change, saving } = useCare();
   const today = s.today || istDate(new Date());
   const [open, setOpen] = useState(false);
+  const [booking, setBooking] = useState<CareRow | "new" | null>(null);
+  const [spec, setSpec] = useState<ActionSpec | null>(null);
   const [key, setKey] = useState("");
   const [type, setType] = useState<string>(VISIT_TYPES[0].value);
-  const [who, setWho] = useState("me");
+  const [who, setWho] = useState("");
   const [day, setDay] = useState("");
   const [problem, setProblem] = useState("");
   const [notice, setNotice] = useState("");
@@ -80,6 +85,7 @@ function Plan() {
   const start = () => {
     // One key per opened form, so a double tap creates one request.
     setKey(crypto.randomUUID());
+    setWho(field(s.children[0] ?? {}, "id"));
     setDay("");
     setProblem("");
     setFailed("");
@@ -97,7 +103,7 @@ function Plan() {
         request_key: key,
         type: type === "follow-up" ? "follow-up" : "routine visit",
         date: day,
-        ...(who !== "me" ? { child_id: who } : {}),
+        ...(who ? { child_id: who } : {}),
       });
       setOpen(false);
       setNotice(template(s, "requested").title + " " + template(s, "requested").body);
@@ -116,6 +122,29 @@ function Plan() {
     }
   };
 
+  const drop = (v: CareRow): ActionSpec => ({
+    title: "Cancel this visit?",
+    description: `${formatDay(visitDay(v))}. Your care team will call you, so your care isn’t missed.`,
+    submit: "Cancel my visit",
+    fields: [
+      {
+        name: "text",
+        label: "Why?",
+        type: "select",
+        required: true,
+        options: [
+          "I can’t come that day",
+          "I feel well",
+          "I’ll go to another hospital",
+          "Something else",
+        ].map((value) => ({ value, label: value })),
+      },
+    ],
+    run: async (x) => {
+      await change({ action: "drop_visit", id: field(v, "id"), text: x["text"] ?? "" });
+      setNotice("Your visit is cancelled. Your care team will call you.");
+    },
+  });
   if (loss) {
     const text = template(s, "loss");
     return (
@@ -187,7 +216,7 @@ function Plan() {
                   {...(childName(field(v, "child_id"))
                     ? { who: childName(field(v, "child_id")) }
                     : {})}
-                  {...(field(v, "status") === "requested"
+                  {...(field(v, "child_id") && field(v, "status") === "requested"
                     ? {
                         action: (
                           <button
@@ -199,19 +228,53 @@ function Plan() {
                           </button>
                         ),
                       }
-                    : {})}
+                    : canChange(v, today)
+                      ? {
+                          action: (
+                            <div className="flex flex-wrap gap-2">
+                              <button
+                                className="care-button care-button-quiet"
+                                onClick={() => setBooking(v)}
+                              >
+                                {field(v, "confirmed_for") ? "Change time" : "Choose a time"}
+                              </button>
+                              <button
+                                className="care-button care-button-quiet"
+                                onClick={() => setSpec(drop(v))}
+                              >
+                                Cancel visit
+                              </button>
+                            </div>
+                          ),
+                        }
+                      : {})}
                 />
               ))}
           </ul>
         )}
-        <button className="care-button care-button-primary mt-5" onClick={start}>
-          <CalendarPlus size={18} aria-hidden="true" /> Request a visit
-        </button>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <button className="care-button care-button-primary" onClick={() => setBooking("new")}>
+            <CalendarPlus size={18} aria-hidden="true" /> Book a visit
+          </button>
+          {s.children.length > 0 && (
+            <button className="care-button care-button-quiet" onClick={start}>
+              Ask for a visit for your baby
+            </button>
+          )}
+        </div>
       </Section>
 
+      {booking && (
+        <BookVisit
+          visit={booking === "new" ? undefined : booking}
+          onClose={() => setBooking(null)}
+          onDone={setNotice}
+        />
+      )}
+      <ActionDialog spec={spec} onClose={() => setSpec(null)} />
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-[calc(100%-2rem)] rounded-2xl sm:max-w-md">
-          <DialogTitle>Request a visit</DialogTitle>
+          <DialogTitle>Ask for a visit for your baby</DialogTitle>
           <DialogDescription>
             Your coordinator confirms the day and time. A request is not a booking.
           </DialogDescription>
@@ -224,7 +287,6 @@ function Plan() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="me">Me</SelectItem>
                     {s.children.map((c) => (
                       <SelectItem key={field(c, "id")} value={field(c, "id")}>
                         {field(c, "name")}

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { CalendarDays, Check, CircleDashed, MapPin } from "lucide-react";
+import { clock } from "@/domain/ops";
 import { cn } from "@/lib/utils";
 import { field, type CareSpace } from "@/domain/care-foundation";
 import {
@@ -98,7 +99,7 @@ export function VisitItem({
         <p className="mt-1 text-muted-foreground">
           {status.booked ? "" : field(visit, "status") === "missed" ? "" : "Asked for "}
           {formatDay(visitDay(visit))}
-          {status.booked && confirmedFor ? `, ${formatTime(confirmedFor)}` : ""}
+          {status.booked && confirmedFor ? `, ${clock(formatTime(confirmedFor))}` : ""}
         </p>
         {field(visit, "location") && (
           <p className="mt-1 flex items-center gap-1 text-muted-foreground">

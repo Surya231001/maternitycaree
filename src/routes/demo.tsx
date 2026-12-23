@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, Baby, ListChecks, Sun, Users } from "lucide-react";
+import { Activity, Baby, ListChecks, MessageCircle, Sun, Users } from "lucide-react";
 import { accessCareSpace, changeCareSpace } from "@/lib/care-space.functions";
 import { entryPersona, type CareWrite } from "@/domain/care-foundation";
 import { demoHead } from "@/lib/demo-head";
@@ -38,11 +38,12 @@ export const Route = createFileRoute("/demo")({
 });
 
 const KEY = ["care-space"];
-/** Four tabs. A new mother has Baby in place of Family; her sharing choices stay in Contact and sharing. */
+/** Five tabs. A new mother has Baby in place of Family; her sharing choices stay in Contact and sharing. */
 const tabsFor = (hasChild: boolean) =>
   [
     { to: "/demo", label: "Today", icon: Sun },
     { to: "/demo/plan", label: "Plan", icon: ListChecks },
+    { to: "/demo/ask", label: "Ask", icon: MessageCircle },
     { to: "/demo/health", label: "Health", icon: Activity },
     hasChild
       ? { to: "/demo/baby", label: "Baby", icon: Baby }
@@ -120,13 +121,18 @@ function CareLayout() {
   const step =
     story !== null && story !== AT.results && STORY[story]?.as === s.activeId ? story : null;
   const ready =
+    (step === AT.home && s.readings.some((r) => field(r, "source") === "home")) ||
+    (step === AT.ask &&
+      s.appointments.some(
+        (v) => field(v, "handled_by") === s.activeId && field(v, "status") === "confirmed",
+      )) ||
     (step === AT.check &&
       s.readings.some(
         (r) => field(r, "patient_id") === "meenakshi" && field(r, "kind") === "haemoglobin",
       )) ||
     (step === AT.alert &&
       s.queue.some(
-        (a) => field(a, "patient_id") === "farah" && field(a, "status") === "answered",
+        (a) => field(a, "patient_id") === "asha" && field(a, "status") === "answered",
       )) ||
     (step === AT.theatre &&
       s.day.status.find((x) => x.staff_id === "meera")?.state === "in_theatre") ||
@@ -137,9 +143,9 @@ function CareLayout() {
     const to = STORY[step + 1];
     if (!to) return;
     window.scrollTo({ top: 0 });
-    if (to.to === "/impact") {
+    if (to.to !== "/demo") {
       setStory(step + 1);
-      void navigate({ to: "/impact" });
+      void navigate({ to: to.to });
     } else if (to.as === s.activeId) setStory(step + 1);
     else persona.mutate({ profile: to.as, step: step + 1 });
   };
@@ -171,7 +177,7 @@ function CareLayout() {
         {isPatient && step === null && (
           <nav
             aria-label="Your care"
-            className="sticky bottom-0 z-30 order-last -mx-5 mt-6 grid grid-cols-4 border-t border-border bg-card px-2 pb-[env(safe-area-inset-bottom)] sm:static sm:order-none sm:mx-0 sm:mt-2 sm:flex sm:gap-1 sm:border-t-0 sm:border-b sm:bg-transparent sm:px-0"
+            className="sticky bottom-0 z-30 order-last -mx-5 mt-6 grid grid-cols-5 border-t border-border bg-card px-2 pb-[env(safe-area-inset-bottom)] sm:static sm:order-none sm:mx-0 sm:mt-2 sm:flex sm:gap-1 sm:border-t-0 sm:border-b sm:bg-transparent sm:px-0"
           >
             {tabsFor(s.children.length > 0).map(({ to, label, icon: Icon }) => (
               <NavLink

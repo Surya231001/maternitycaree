@@ -169,6 +169,13 @@
       "when": 1797952305000,
       "tag": "0023_care_operation_times",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797994800000,
+      "tag": "0024_care_mothers_book",
+      "breakpoints": true
     }
   ]
 }

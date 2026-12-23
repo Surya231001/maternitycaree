@@ -58,6 +58,12 @@ export function ClinicianHome() {
       today,
     );
   const queue = sortQueue(s.queue);
+  // The story follows Asha, so her report comes first there.
+  if (step === AT.alert)
+    queue.sort(
+      (a, b) =>
+        Number(field(b, "patient_id") === "asha") - Number(field(a, "patient_id") === "asha"),
+    );
   const open = queue.filter(isUnanswered);
   const answered = queue.filter((a) => field(a, "status") === "answered");
   const approvals = s.plan_changes.filter(
@@ -109,7 +115,7 @@ export function ClinicianHome() {
           : { action: "day_decide", id: v.id, decision: "now" },
       ),
   });
-  const isExample = (a: CareRow) => step === AT.alert && field(a, "patient_id") === "farah";
+  const isExample = (a: CareRow) => step === AT.alert && field(a, "patient_id") === "asha";
   const outcome = (a: CareRow): ActionSpec => ({
     title: `Reply to ${name(field(a, "patient_id"))}`,
     description: "She sees this in the app straight away.",
@@ -128,7 +134,7 @@ export function ClinicianHome() {
         name: "follow_up",
         label: "Ask the coordinator to",
         type: "text",
-        initial: isExample(a) ? "Call Farah and check she is on her way" : "",
+        initial: isExample(a) ? "Call Asha and check she is on her way" : "",
       },
       { name: "date", label: "By", type: "date", initial: today, min: today },
     ],

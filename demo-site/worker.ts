@@ -1,5 +1,11 @@
 /** Server side of the public demo: keeps each visitor's key in an HttpOnly cookie and talks to Supabase. */
-import { careSpaceSchema, careWriteSchema, impactSchema } from "@/domain/care-foundation";
+import { danger, instructions, readTopic, type Understood } from "@/domain/assistant";
+import {
+  careSpaceSchema,
+  careWriteSchema,
+  impactSchema,
+  type CareSpace,
+} from "@/domain/care-foundation";
 import { istDate, visitDateProblem } from "@/domain/care-view";
 
 declare const __SUPABASE_URL__: string;
@@ -9,6 +15,8 @@ const API = { url: __SUPABASE_URL__, key: __SUPABASE_KEY__ };
 
 type Env = {
   ASSETS: { fetch: (request: Request) => Promise<Response> };
+  /** Cloudflare Workers AI, inside the free daily allowance. The demo works without it. */
+  AI?: { run: (model: string, input: unknown) => Promise<{ response?: unknown }> };
 };
 const TOKEN = /^[a-f0-9]{64}$/;
 const COOKIE = "care_visitor";
@@ -29,7 +37,39 @@ const newToken = () =>
     b.toString(16).padStart(2, "0"),
   ).join("");
 
-async function handle(name: string, data: Record<string, unknown>, cookie: string | null) {
+const MODEL = "@cf/meta/llama-3.1-8b-instruct-fast";
+/** AI picks a topic from a fixed list. It gets her sentence only: no name, no record. It never writes an answer. */
+async function topic(
+  question: string,
+  space: CareSpace,
+  ai: Env["AI"],
+): Promise<Understood | null> {
+  // Danger is checked again here, so words like bleeding are never left to AI.
+  if (!ai || danger(question, space.symptoms)) return null;
+  try {
+    const out = await Promise.race([
+      ai.run(MODEL, {
+        max_tokens: 12,
+        temperature: 0,
+        messages: [
+          { role: "system", content: instructions(space.articles) },
+          { role: "user", content: question },
+        ],
+      }),
+      new Promise<never>((_, no) => setTimeout(() => no(new Error("slow")), 5_000)),
+    ]);
+    return readTopic(String(out.response ?? ""), space.articles);
+  } catch {
+    return null;
+  }
+}
+
+async function handle(
+  name: string,
+  data: Record<string, unknown>,
+  cookie: string | null,
+  ai: Env["AI"],
+) {
   const token = cookie ?? newToken();
   const read = () => rpc("cc_ops", { p_token: token, p_action: "read" });
   const open = async () => {
@@ -68,6 +108,13 @@ async function handle(name: string, data: Record<string, unknown>, cookie: strin
     });
     return { token, result: careSpaceSchema.parse(await read()) };
   }
+  if (name === "ask") {
+    const question = String(data["question"] ?? "")
+      .trim()
+      .slice(0, 300);
+    if (!question || space.role !== "patient") throw new Shown("Write your question first.");
+    return { token, result: await topic(question, space, ai) };
+  }
   if (name === "impact")
     return { token, result: impactSchema.parse(await rpc("cc_results", { p_token: token })) };
   throw new Shown("Not available.");
@@ -84,7 +131,7 @@ const SECURITY = {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
-    const name = /^\/api\/(access|change|impact)$/.exec(url.pathname)?.[1];
+    const name = /^\/api\/(access|change|impact|ask)$/.exec(url.pathname)?.[1];
     if (!name) {
       const page = await env.ASSETS.fetch(request);
       const isAsset = url.pathname.startsWith("/assets/");
@@ -107,7 +154,12 @@ export default {
       const text = await request.text();
       if (text.length > MAX_BODY) return reply(413, { error: "That is too long." });
       const data = JSON.parse(text || "{}") as Record<string, unknown>;
-      const { token, result } = await handle(name, data, TOKEN.test(cookie) ? cookie : null);
+      const { token, result } = await handle(
+        name,
+        data,
+        TOKEN.test(cookie) ? cookie : null,
+        env.AI,
+      );
       return reply(
         200,
         { result },

@@ -4,7 +4,7 @@ import { AT, STORY, setStory } from "@/lib/story";
 afterEach(() => setStory(null));
 describe("guided story", () => {
   it("stays short and gives each step one thing to do", () => {
-    expect(STORY).toHaveLength(6);
+    expect(STORY).toHaveLength(8);
     for (const s of STORY) expect(Boolean(s.todo || s.next)).toBe(true);
   });
   it("remembers the step for a reload and forgets it on leaving", () => {
@@ -13,8 +13,8 @@ describe("guided story", () => {
     setStory(null);
     expect(sessionStorage.getItem("care-story")).toBeNull();
   });
-  it("opens on a check-up and ends on the results", () => {
-    expect(STORY[AT.check]?.as).toBe("meera");
+  it("opens on a mother and ends on the results", () => {
+    expect(STORY[AT.home]?.as).toBe("asha");
     expect(STORY.at(-1)?.to).toBe("/impact");
     expect(AT.results).toBe(STORY.length - 1);
   });

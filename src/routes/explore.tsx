@@ -34,17 +34,13 @@ const GROUPS = [
   {
     title: "At home",
     people: [
-      [
-        "ritu",
-        "Ritu, pregnant",
-        "31 weeks. She sees her visit today and picks a new time if it changes.",
-      ],
+      ["ritu", "Ritu, pregnant", "31 weeks. Her progress, booking a visit, and the assistant."],
       [
         "farah",
         "Farah, pregnant",
         "34 weeks. She reports what feels wrong and is told how soon she needs care.",
       ],
-      ["asha", "Asha, pregnant", "28 weeks, all going well. Her plan and next visit."],
+      ["asha", "Asha, pregnant", "28 weeks. She adds readings from home and sees her progress."],
       ["lakshmi", "Lakshmi, new mother", "5 weeks after birth, with her baby’s vaccine dates."],
       ["ravi", "Ravi, Asha’s husband", "Sees only what Asha shares, and how he can help."],
     ],
@@ -80,8 +76,8 @@ function Explore() {
         <>
           <h1 className="text-3xl leading-tight sm:text-4xl">That’s the whole idea.</h1>
           <p className="mt-4 text-lg">
-            Farah got help in time, and Ritu’s visit wasn’t lost because of it. Next, open the app
-            as anyone below.
+            The mother sends and asks, the hospital answers, and both see the same thing. Next, open
+            the app as anyone below.
           </p>
         </>
       ) : (
@@ -112,7 +108,7 @@ function Explore() {
                 <Link to="/impact" className={ROW}>
                   {row(
                     "Head of maternity",
-                    "How many mothers stay, why others leave, and what that costs.",
+                    "Is care on time, and why did some mothers give birth elsewhere?",
                   )}
                 </Link>
               </li>

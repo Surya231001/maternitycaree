@@ -84,6 +84,21 @@ const daySchema = z.object({
   visits: z.array(dayVisitSchema),
   /** For a mother: every free time later today, so the two offered are never her only choice. */
   free: z.array(slotSchema).default([]),
+  /** For a mother: free times on the next days, by doctor. */
+  slots: z
+    .array(z.object({ doctor_id: z.string(), date: z.string(), times: z.array(z.string()) }))
+    .default([]),
+  /** When each doctor sees mothers, every week. Monday is 1. */
+  hours: z
+    .array(
+      z.object({
+        doctor_id: z.string(),
+        weekday: z.number(),
+        from: z.string(),
+        until: z.string(),
+      }),
+    )
+    .default([]),
   /** Who checks a mother when no doctor is free today. */
   cover: z
     .object({ kind: z.enum(["doctor", "nurse", "partner"]), name: z.string() })
@@ -295,6 +310,8 @@ export const careWriteSchema = z.discriminatedUnion("action", [
     time: z.string().regex(/^\d{2}:\d{2}$/),
     text: z.string().trim().min(1).max(120),
     request_key: uuid.optional(),
+    /** Holds this doctor's time, so nobody else can book it. */
+    doctor_id: id60.optional(),
   }),
   z.object({
     action: z.literal("visit_decline"),
@@ -387,6 +404,27 @@ export const careWriteSchema = z.discriminatedUnion("action", [
       .regex(/^\d{2}:\d{2}$/)
       .optional(),
     doctor_id: id60.optional(),
+  }),
+  // Her own visits, booked from the doctors' free times.
+  z.object({
+    action: z.literal("book_visit"),
+    request_key: uuid,
+    type: z.enum(["routine visit", "follow-up"]),
+    doctor_id: id60,
+    date: day,
+    time: z.string().regex(/^\d{2}:\d{2}$/),
+  }),
+  z.object({
+    action: z.literal("change_visit"),
+    id: id60,
+    doctor_id: id60,
+    date: day,
+    time: z.string().regex(/^\d{2}:\d{2}$/),
+  }),
+  z.object({
+    action: z.literal("drop_visit"),
+    id: id60,
+    text: z.string().trim().min(1).max(200),
   }),
   // She turned down both times and wants another day. The care team calls her.
   z.object({

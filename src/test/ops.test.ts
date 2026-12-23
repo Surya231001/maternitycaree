@@ -65,6 +65,8 @@ const day = (over: Partial<Day> = {}): Day => ({
   ],
   visits: [visit("a", "m", "11:30"), visit("b", "m", "15:00"), visit("c", "k", "12:00")],
   free: [],
+  slots: [],
+  hours: [],
   cover: null,
   rules: null,
   ...over,
@@ -214,6 +216,8 @@ describe("results", () => {
     });
     const day = {
       free: [],
+      slots: [],
+      hours: [],
       cover: null,
       rules: null,
       date: "2026-12-22",
@@ -244,6 +248,8 @@ describe("results", () => {
     const other = visit("b", "meera", "12:30");
     const d = {
       free: [],
+      slots: [],
+      hours: [],
       cover: null,
       rules: null,
       date: "2026-12-22",

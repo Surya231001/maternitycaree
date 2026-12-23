@@ -1,4 +1,7 @@
+import { clock } from "./care-view";
 import type { Day, DayStatus, DayVisit } from "./care-foundation";
+
+export { clock };
 
 /** Pure rules for the hospital's day. The database checks the same rules again before saving. */
 export const STATE_LABEL: Record<string, string> = {
@@ -21,10 +24,6 @@ export const STATES: Record<DayStatus["kind"], string[]> = {
 export const hasSpan = (state: string) => ["in_theatre", "in_use", "cleaning"].includes(state);
 export const isGood = (state: string) => ["open", "available", "free"].includes(state);
 
-export const clock = (time: string): string => {
-  const [h = 0, m = 0] = time.split(":").map(Number);
-  return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
-};
 const span = (s: DayStatus): string =>
   s.from && s.until
     ? `from ${clock(s.from)} to ${clock(s.until)}`
